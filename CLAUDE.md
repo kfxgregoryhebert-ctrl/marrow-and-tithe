@@ -1,0 +1,33 @@
+# Marrow & Tithe
+
+A grim turn-based grid RPG, built as a browser game (TypeScript + Phaser 3) and later wrapped for desktop/Steam.
+
+## Source of truth
+
+Design lives in three Claude Docs owned by the project lead. Build from them; when they disagree with the code, the docs win.
+
+- Combat Rules Sheet: every combat number and rule. `src/core/data.ts` mirrors it.
+- World Bible: setting, factions, tone rules, decisions.
+- Story Outline: the three acts, choices, faction trust, endings, and what needs building.
+
+When a rule changes, change `src/core/data.ts` (or the core logic), add or update a test, and note it for the rules sheet's change log.
+
+## Layout
+
+- `src/core/` — the rules. Pure TypeScript: no Phaser, no DOM. Functions take a `BattleState`, mutate it and return `GameEvent[]` describing what happened, in order.
+  - `data.ts` numbers and unit/ability definitions · `battle.ts` set-up, player actions, enemy phase · `abilities.ts` targeting and effects · `effects.ts` damage, death, push, drag · `enemyAI.ts` enemy choices · `board.ts` grid helpers and the seeded RNG · `scenarios.ts` maps.
+- `src/view/` — presentation. `BattleScene.ts` (Phaser) draws the board and animates events; `controller.ts` holds state, undo and selection; `panel.ts` renders the DOM side panel; `textures.ts` draws placeholder unit art in code.
+- `tests/` — Vitest tests for the rules.
+
+## Commands
+
+- `npm install` once, then `npm run dev` to play locally.
+- `npm test` runs the rules tests. Run it before every commit.
+- `npm run build` type-checks and writes a single self-contained `dist/index.html`, which is what gets published as a playable link.
+
+## Conventions
+
+- Rules never import from `src/view`. Randomness only through `random(state)` so battles are reproducible from a seed.
+- Every rule change gets a test. Keep the "passive squad loses" test passing.
+- Placeholder art is code-drawn; real sprites will replace textures under the same `unit-<kind>` keys.
+- Commit messages say what changed for the player, not just the code.

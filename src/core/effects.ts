@@ -1,0 +1,90 @@
+// The primitive things that happen to units: damage, healing, death, being pushed or dragged.
+// Each records GameEvents so the view can animate them in order.
+import { inBounds, living, tileAt, unitAt } from './board';
+import { RULES } from './data';
+import type { BattleState, DeathCause, GameEvent, Pos, Unit } from './types';
+
+export interface Ctx {
+  s: BattleState;
+  events: GameEvent[];
+}
+
+export function damage(c: Ctx, u: Unit | undefined, amount: number): void {
+  if (!u || u.dead || amount <= 0) return;
+  u.hp -= amount;
+  c.events.push({ type: 'damage', unit: u.id, amount, hpAfter: Math.max(0, u.hp) });
+  if (u.hp <= 0) {
+    kill(c, u, 'slain');
+    return;
+  }
+  if (u.side === 'squad' && u.hp <= u.maxHp / 2 && !u.halfHpTriggered) {
+    u.halfHpTriggered = true;
+    addDread(u, RULES.dreadOnHalfHp);
+  }
+}
+
+export function heal(c: Ctx, u: Unit, amount: number): void {
+  const before = u.hp;
+  u.hp = Math.min(u.maxHp, u.hp + amount);
+  if (u.hp > u.maxHp / 2) u.halfHpTriggered = false;
+  if (u.hp > before) c.events.push({ type: 'heal', unit: u.id, amount: u.hp - before, hpAfter: u.hp });
+}
+
+export function addDread(u: Unit, amount: number): void {
+  u.dread = Math.max(0, Math.min(RULES.maxDread, u.dread + amount));
+}
+
+export function kill(c: Ctx, u: Unit, cause: DeathCause): void {
+  if (u.dead) return;
+  u.dead = true;
+  u.deathCause = cause;
+  c.s.strikes = c.s.strikes.filter((st) => st.by !== u.id);
+  c.events.push({ type: 'death', unit: u.id, cause });
+  if (u.side === 'squad') {
+    for (const a of living(c.s, 'squad')) addDread(a, RULES.dreadOnAllyLost);
+  } else {
+    for (const a of living(c.s, 'squad')) addDread(a, RULES.dreadOnEnemyKilled);
+  }
+}
+
+/** Move a unit by force (push or drag). An enemy that moves loses its strike; onto a pit, anything falls. */
+export function displace(c: Ctx, u: Unit, to: Pos): void {
+  const from = { x: u.x, y: u.y };
+  u.x = to.x;
+  u.y = to.y;
+  c.events.push({ type: 'move', unit: u.id, from, to, forced: true });
+  if (u.side === 'enemy' && c.s.strikes.some((st) => st.by === u.id)) {
+    c.s.strikes = c.s.strikes.filter((st) => st.by !== u.id);
+    c.events.push({ type: 'strikeCancelled', by: u.id });
+  }
+  if (tileAt(c.s, to) === 'pit') kill(c, u, 'fell');
+}
+
+/** Push one tile in direction (dx, dy). Walls and the edge deal bump damage; a unit in the way takes it too. */
+export function push(c: Ctx, u: Unit, dx: number, dy: number): void {
+  const to = { x: u.x + dx, y: u.y + dy };
+  if (!inBounds(c.s, to) || tileAt(c.s, to) === 'wall') {
+    c.events.push({ type: 'bump', unit: u.id, into: to });
+    damage(c, u, RULES.bumpDamage);
+    return;
+  }
+  const other = unitAt(c.s, to);
+  if (other) {
+    c.events.push({ type: 'bump', unit: u.id, into: to });
+    damage(c, u, RULES.bumpDamage);
+    damage(c, other, RULES.bumpDamage);
+    return;
+  }
+  displace(c, u, to);
+}
+
+/** Drag `u` toward `toward` one tile at a time until adjacent or blocked. Pits on the way swallow it. */
+export function drag(c: Ctx, u: Unit, toward: Pos): void {
+  const dx = Math.sign(toward.x - u.x);
+  const dy = Math.sign(toward.y - u.y);
+  while (!u.dead && Math.abs(toward.x - u.x) + Math.abs(toward.y - u.y) > 1) {
+    const next = { x: u.x + dx, y: u.y + dy };
+    if (!inBounds(c.s, next) || tileAt(c.s, next) === 'wall' || unitAt(c.s, next)) break;
+    displace(c, u, next);
+  }
+}

@@ -1,0 +1,222 @@
+// The battle state machine: set-up, player actions and the enemy phase.
+// Every function that changes the state returns the events it caused, in order.
+import { ABILITY_IMPL } from './abilities';
+import { hasPos, isOpen, living, random, reachable, samePos, unitAt, unitById } from './board';
+import { ABILITIES, ENEMIES, RULES, SQUAD } from './data';
+import { damage, kill, type Ctx } from './effects';
+import { planEnemies } from './enemyAI';
+import type { AbilityId, BattleState, EnemyKind, GameEvent, Pos, SquadKind, Tile, Unit, UnitKind } from './types';
+
+export interface Scenario {
+  name: string;
+  /** Rows of the map: '.' floor, '#' bone wall, 'O' pit. */
+  map: string[];
+  squad: { kind: SquadKind; x: number; y: number }[];
+  enemies: { kind: EnemyKind; x: number; y: number }[];
+  /** Rounds at whose start a reinforcement is marked; it arrives in the following enemy phase. */
+  spawnRounds: number[];
+}
+
+function makeUnit(s: BattleState, kind: UnitKind, x: number, y: number): Unit {
+  const isSquad = kind in SQUAD;
+  const hp = isSquad ? SQUAD[kind as SquadKind].hp : ENEMIES[kind as EnemyKind].hp;
+  return {
+    id: s.nextId++,
+    kind,
+    side: isSquad ? 'squad' : 'enemy',
+    x,
+    y,
+    hp,
+    maxHp: hp,
+    ap: isSquad ? RULES.actionsPerRound : 0,
+    dread: 0,
+    quieting: 0,
+    halfHpTriggered: false,
+    dead: false,
+  };
+}
+
+export function createBattle(sc: Scenario, seed: number): { state: BattleState; events: GameEvent[] } {
+  const tiles: Tile[][] = sc.map.map((row) => [...row].map((ch) => (ch === '#' ? 'wall' : ch === 'O' ? 'pit' : 'floor')));
+  const s: BattleState = {
+    width: tiles[0].length,
+    height: tiles.length,
+    tiles,
+    units: [],
+    strikes: [],
+    spawns: [],
+    round: 1,
+    ichor: RULES.ichorPool,
+    spasmIn: RULES.spasmInterval,
+    phase: 'player',
+    spawnRounds: [...sc.spawnRounds],
+    rng: (Math.abs(Math.floor(seed)) % 2147483646) + 1,
+    nextId: 1,
+  };
+  for (const u of sc.squad) s.units.push(makeUnit(s, u.kind, u.x, u.y));
+  for (const e of sc.enemies) s.units.push(makeUnit(s, e.kind, e.x, e.y));
+  const c: Ctx = { s, events: [] };
+  planEnemies(c);
+  return { state: s, events: c.events };
+}
+
+export function cloneState(s: BattleState): BattleState {
+  return structuredClone(s);
+}
+
+// ---- Queries -------------------------------------------------------------
+
+export function canAct(s: BattleState, u: Unit | undefined): u is Unit {
+  return !!u && !u.dead && u.side === 'squad' && u.ap > 0 && s.phase === 'player';
+}
+
+export function moveTargets(s: BattleState, unitId: number): Pos[] {
+  const u = unitById(s, unitId);
+  return canAct(s, u) ? reachable(s, u) : [];
+}
+
+export function abilityTargets(s: BattleState, unitId: number, ability: AbilityId): Pos[] {
+  const u = unitById(s, unitId);
+  if (!canAct(s, u)) return [];
+  if (!(SQUAD[u.kind as SquadKind]?.abilities as AbilityId[] | undefined)?.includes(ability)) return [];
+  if (ABILITIES[ability].ichor > s.ichor) return [];
+  return ABILITY_IMPL[ability].targets(s, u);
+}
+
+export function enemiesRemaining(s: BattleState): number {
+  return living(s, 'enemy').length + s.spawns.length;
+}
+
+// ---- Player actions ------------------------------------------------------
+
+export function performMove(s: BattleState, unitId: number, to: Pos): GameEvent[] {
+  const u = unitById(s, unitId);
+  if (!canAct(s, u) || !hasPos(reachable(s, u), to)) return [];
+  const from = { x: u.x, y: u.y };
+  u.x = to.x;
+  u.y = to.y;
+  u.ap--;
+  return [{ type: 'move', unit: u.id, from, to, forced: false }];
+}
+
+export function performAbility(s: BattleState, unitId: number, ability: AbilityId, target: Pos): GameEvent[] {
+  const u = unitById(s, unitId);
+  if (!canAct(s, u) || !hasPos(abilityTargets(s, unitId, ability), target)) return [];
+  const c: Ctx = { s, events: [{ type: 'ability', unit: u.id, ability, target }] };
+  u.ap--;
+  const cost = ABILITIES[ability].ichor;
+  s.ichor -= cost;
+  ABILITY_IMPL[ability].apply(c, u, target);
+  if (cost && !u.dead) {
+    u.quieting++;
+    c.events.push({ type: 'quieting', unit: u.id, level: u.quieting });
+    if (u.quieting >= RULES.maxQuieting) {
+      s.tiles[u.y][u.x] = 'wall';
+      kill(c, u, 'quiet');
+    }
+  }
+  checkEnd(c);
+  return c.events;
+}
+
+// ---- Enemy phase ---------------------------------------------------------
+
+export function endTurn(s: BattleState): GameEvent[] {
+  if (s.phase !== 'player') return [];
+  const c: Ctx = { s, events: [] };
+
+  // 1. Strikes land on whatever stands on the target tile.
+  for (const st of [...s.strikes]) {
+    const by = unitById(s, st.by);
+    if (!by || by.dead || !samePos(by, st.from)) continue;
+    const victim = unitAt(s, st.target);
+    c.events.push({ type: 'strikeLands', by: st.by, target: st.target, hit: victim?.id ?? null });
+    damage(c, victim, st.damage);
+  }
+  s.strikes = [];
+
+  // 2. Spasm: cracked tiles collapse into pits.
+  s.spasmIn--;
+  if (s.spasmIn <= 0) {
+    const collapsed: Pos[] = [];
+    for (let y = 0; y < s.height; y++)
+      for (let x = 0; x < s.width; x++)
+        if (s.tiles[y][x] === 'crack') {
+          s.tiles[y][x] = 'pit';
+          collapsed.push({ x, y });
+        }
+    c.events.push({ type: 'collapse', tiles: collapsed });
+    for (const p of collapsed) {
+      const u = unitAt(s, p);
+      if (u) kill(c, u, 'fell');
+    }
+    s.spasmIn = RULES.spasmInterval;
+  }
+
+  // 3. Reinforcements claw out, unless someone stands on the wound.
+  for (const sp of s.spawns) {
+    const blocker = unitAt(s, sp.at);
+    if (blocker) {
+      c.events.push({ type: 'spawnBlocked', at: sp.at, by: blocker.id });
+      damage(c, blocker, RULES.spawnBlockDamage);
+    } else {
+      const u = makeUnit(s, sp.kind, sp.at.x, sp.at.y);
+      s.units.push(u);
+      c.events.push({ type: 'spawn', unit: u.id });
+    }
+  }
+  s.spawns = [];
+  if (checkEnd(c)) return c.events;
+
+  // 4. Enemies move and declare their next strikes.
+  planEnemies(c);
+
+  // 5. Cracks appear one full round before the Spasm.
+  if (s.spasmIn === 1) crackTiles(c);
+
+  // 6. New round.
+  s.round++;
+  c.events.push({ type: 'round', round: s.round });
+  if (s.spawnRounds.includes(s.round)) markSpawn(c);
+  for (const u of living(s, 'squad')) u.ap = u.dread >= RULES.shakenAt ? RULES.shakenActions : RULES.actionsPerRound;
+  checkEnd(c);
+  return c.events;
+}
+
+function crackTiles(c: Ctx): void {
+  const s = c.s;
+  const candidates: Pos[] = [];
+  for (let y = 0; y < s.height; y++)
+    for (let x = 0; x < s.width; x++) if (s.tiles[y][x] === 'floor' && !unitAt(s, { x, y })) candidates.push({ x, y });
+  const picked: Pos[] = [];
+  for (let i = 0; i < RULES.cracksPerSpasm && candidates.length; i++) {
+    const p = candidates.splice(Math.floor(random(s) * candidates.length), 1)[0];
+    s.tiles[p.y][p.x] = 'crack';
+    picked.push(p);
+  }
+  c.events.push({ type: 'crack', tiles: picked });
+}
+
+function markSpawn(c: Ctx): void {
+  const s = c.s;
+  const edge: Pos[] = [];
+  for (let y = 0; y < s.height; y++)
+    for (let x = 0; x < s.width; x++)
+      if ((y === 0 || x === 0 || x === s.width - 1) && s.tiles[y][x] === 'floor' && isOpen(s, { x, y })) edge.push({ x, y });
+  if (!edge.length) return;
+  const at = edge[Math.floor(random(s) * edge.length)];
+  const kind: EnemyKind = random(s) < 0.5 ? 'husk' : 'inquisitor';
+  s.spawns.push({ at, kind });
+  c.events.push({ type: 'spawnMarked', at });
+}
+
+/** Win when no enemies and no reinforcements remain; lose when the whole squad is gone. */
+function checkEnd(c: Ctx): boolean {
+  const s = c.s;
+  if (s.phase !== 'player') return true;
+  if (!living(s, 'squad').length) s.phase = 'lost';
+  else if (!enemiesRemaining(s) && !s.spawnRounds.some((r) => r > s.round)) s.phase = 'won';
+  else return false;
+  c.events.push({ type: 'phase', phase: s.phase });
+  return true;
+}

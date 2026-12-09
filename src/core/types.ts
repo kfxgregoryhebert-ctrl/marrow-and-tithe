@@ -1,0 +1,98 @@
+// Core battle types. Nothing in src/core may import Phaser or touch the DOM:
+// the rules run the same in the game, in tests and in AI simulations.
+
+export type Side = 'squad' | 'enemy';
+export type Tile = 'floor' | 'wall' | 'pit' | 'crack';
+export type Phase = 'player' | 'won' | 'lost';
+
+export interface Pos {
+  x: number;
+  y: number;
+}
+
+export type SquadKind = 'warden' | 'leech' | 'tithe';
+export type EnemyKind = 'husk' | 'spitter' | 'penitent' | 'inquisitor';
+export type UnitKind = SquadKind | EnemyKind;
+
+export type DeathCause = 'slain' | 'fell' | 'quiet';
+
+export interface Unit {
+  id: number;
+  kind: UnitKind;
+  side: Side;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  /** Actions left this round (squad only). */
+  ap: number;
+  /** 0–5. At RULES.shakenAt or more the unit gets 1 action per round. */
+  dread: number;
+  /** 0–4. Raised by Ichor abilities. */
+  quieting: number;
+  /** Set once the unit has dropped to half HP, so Dread rises only once per drop. */
+  halfHpTriggered: boolean;
+  dead: boolean;
+  deathCause?: DeathCause;
+}
+
+/** A telegraphed enemy attack: lands on `target` next enemy phase unless cancelled. */
+export interface Strike {
+  by: number;
+  from: Pos;
+  target: Pos;
+  damage: number;
+}
+
+export interface PendingSpawn {
+  at: Pos;
+  kind: EnemyKind;
+}
+
+export interface BattleState {
+  width: number;
+  height: number;
+  tiles: Tile[][];
+  units: Unit[];
+  strikes: Strike[];
+  spawns: PendingSpawn[];
+  round: number;
+  ichor: number;
+  /** Enemy phases until the next Spasm. Cracks appear when this reaches 1. */
+  spasmIn: number;
+  phase: Phase;
+  /** Rounds (1-based) at whose start a reinforcement is marked. */
+  spawnRounds: number[];
+  rng: number;
+  nextId: number;
+}
+
+export type AbilityId =
+  | 'strike'
+  | 'shove'
+  | 'slam'
+  | 'drain'
+  | 'mend'
+  | 'hook'
+  | 'lash'
+  | 'toll';
+
+/** Everything that happens, in order, so the view can animate it and the log can describe it. */
+export type GameEvent =
+  | { type: 'move'; unit: number; from: Pos; to: Pos; forced: boolean }
+  | { type: 'bump'; unit: number; into: Pos }
+  | { type: 'damage'; unit: number; amount: number; hpAfter: number }
+  | { type: 'heal'; unit: number; amount: number; hpAfter: number }
+  | { type: 'death'; unit: number; cause: DeathCause }
+  | { type: 'ability'; unit: number; ability: AbilityId; target: Pos }
+  | { type: 'strikeLands'; by: number; target: Pos; hit: number | null }
+  | { type: 'strikeCancelled'; by: number }
+  | { type: 'crack'; tiles: Pos[] }
+  | { type: 'collapse'; tiles: Pos[] }
+  | { type: 'spawnMarked'; at: Pos }
+  | { type: 'spawn'; unit: number }
+  | { type: 'spawnBlocked'; at: Pos; by: number }
+  | { type: 'quieting'; unit: number; level: number }
+  | { type: 'enemyMove'; unit: number; from: Pos; to: Pos }
+  | { type: 'round'; round: number }
+  | { type: 'phase'; phase: Phase };

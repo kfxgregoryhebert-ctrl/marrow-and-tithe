@@ -1,0 +1,102 @@
+// The side panel, status bar and end screen, rendered as plain DOM from the controller.
+import { unitById } from '../core/board';
+import { ABILITIES, ENEMIES, RULES, SQUAD } from '../core/data';
+import { enemiesRemaining } from '../core/battle';
+import { abilityTargets } from '../core/battle';
+import type { EnemyKind, SquadKind } from '../core/types';
+import type { Controller, Mode } from './controller';
+
+const $ = (id: string) => document.getElementById(id)!;
+
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+export function bindPanel(ctl: Controller, restart: () => void): void {
+  $('tabs').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-unit]');
+    if (b) ctl.select(Number(b.dataset.unit));
+  });
+  $('acts').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-mode]');
+    if (b && !b.disabled) ctl.setMode(b.dataset.mode as Mode);
+  });
+  $('undo').addEventListener('click', () => ctl.undo());
+  $('end-turn').addEventListener('click', () => void ctl.endTurn());
+  $('restart').addEventListener('click', restart);
+  $('end').addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('[data-restart]')) restart();
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.target as HTMLElement).closest?.('input, textarea')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'e') void ctl.endTurn();
+    else if (k === 'z') ctl.undo();
+    else if (['1', '2', '3'].includes(k)) {
+      const u = ctl.state.units.filter((x) => x.side === 'squad')[Number(k) - 1];
+      if (u) ctl.select(u.id);
+    }
+  });
+  ctl.onChange(() => render(ctl));
+}
+
+function render(ctl: Controller): void {
+  const s = ctl.state;
+  const playing = s.phase === 'player' && !ctl.busy;
+
+  const pips = (n: number, on: number, cls: string) => Array.from({ length: n }, (_, i) => `<span class="${cls} ${i < on ? 'on' : ''}"></span>`).join('');
+  $('status').innerHTML =
+    `<span class="stat">Round <b>${s.round}</b></span>` +
+    `<span class="stat">Ichor <span class="pips">${pips(RULES.ichorPool, s.ichor, 'pip')}</span></span>` +
+    `<span class="stat">Spasm <span class="pips">${pips(RULES.spasmInterval, RULES.spasmInterval - s.spasmIn, 'seg')}</span>${s.spasmIn === 1 ? ' <b style="color:var(--crack)">next</b>' : ''}</span>` +
+    `<span class="stat">Enemies <b>${enemiesRemaining(s)}</b></span>`;
+
+  $('tabs').innerHTML = s.units
+    .filter((u) => u.side === 'squad')
+    .map((u) => `<button type="button" class="tab ${u.id === ctl.selected ? 'on' : ''}" data-unit="${u.id}" ${u.dead ? 'disabled' : ''}>${SQUAD[u.kind as SquadKind].name}<small>${u.dead ? (u.deathCause === 'quiet' ? 'Quiet' : 'lost') : `${u.ap} action${u.ap === 1 ? '' : 's'}`}</small></button>`)
+    .join('');
+
+  const u = ctl.selected !== null ? unitById(s, ctl.selected) : undefined;
+  if (!u || u.dead) {
+    $('card').innerHTML = '<p class="note">Select a unit.</p>';
+    $('acts').innerHTML = '';
+  } else {
+    const def = SQUAD[u.kind as SquadKind];
+    const meter = (label: string, v: number, max: number, color: string, note: string) =>
+      `<div class="meter"><span>${label}</span><div class="bar"><i style="width:${(Math.max(0, v) / max) * 100}%;background:${color}"></i></div><span class="note">${note}</span></div>`;
+    $('card').innerHTML =
+      `<h3>${def.name}</h3>` +
+      meter('Health', u.hp, u.maxHp, 'var(--bone)', `${u.hp}/${u.maxHp}`) +
+      meter('Dread', u.dread, RULES.maxDread, '#9a6fa0', u.dread >= RULES.shakenAt ? 'shaken' : `${u.dread}/${RULES.maxDread}`) +
+      meter('Quieting', u.quieting, RULES.maxQuieting, 'var(--ichor)', u.quieting >= RULES.quietingBonusAt ? `${u.quieting}/4, +1 dmg` : `${u.quieting}/4`);
+    const off = !playing || u.ap < 1;
+    let html = `<button type="button" class="act ${ctl.mode === 'move' ? 'on' : ''}" data-mode="move" ${off ? 'disabled' : ''}><b>Move</b><span class="cost">1 action</span><span class="desc">Up to ${def.move} tiles. Gold squares show where.</span></button>`;
+    for (const id of def.abilities) {
+      const a = ABILITIES[id];
+      const noIchor = a.ichor > s.ichor;
+      const none = !off && !noIchor && abilityTargets(s, u.id, id).length === 0;
+      html += `<button type="button" class="act ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" ${off || none || noIchor ? 'disabled' : ''}><b>${a.name}</b><span class="cost ${a.ichor ? 'ich' : ''}">1 action${a.ichor ? ' + 1 Ichor' : ''}</span><span class="desc">${a.description}${none ? ' No target in reach.' : ''}${noIchor ? ' No Ichor left.' : ''}</span></button>`;
+    }
+    $('acts').innerHTML = html;
+  }
+
+  ($('undo') as HTMLButtonElement).disabled = !ctl.canUndo();
+  ($('end-turn') as HTMLButtonElement).disabled = !playing;
+  $('log').innerHTML = ctl.log.map((l) => `<li>${esc(l)}</li>`).join('');
+
+  const foe = ctl.inspected !== null ? unitById(s, ctl.inspected) : undefined;
+  if (foe && !foe.dead) {
+    const def = ENEMIES[foe.kind as EnemyKind];
+    const strike = s.strikes.find((st) => st.by === foe.id);
+    $('foe').innerHTML = `<div class="foe"><b>${def.name}</b> · ${foe.hp}/${foe.maxHp} HP<br>${def.blurb}<br>${strike ? `Will strike for ${strike.damage} next turn.` : 'No strike planned.'}</div>`;
+  } else $('foe').innerHTML = '';
+
+  const end = $('end');
+  if (s.phase === 'player' || ctl.busy) end.hidden = true;
+  else {
+    const alive = s.units.filter((x) => x.side === 'squad' && !x.dead).length;
+    end.hidden = false;
+    end.innerHTML =
+      s.phase === 'won'
+        ? `<div><h2>The field is quiet</h2><p>Won in ${s.round} rounds with ${alive} of 3 standing and ${s.ichor} Ichor left.</p><button class="btn primary" type="button" data-restart>Fight again</button></div>`
+        : `<div><h2>The company is gone</h2><p>Fell on round ${s.round}.</p><button class="btn primary" type="button" data-restart>Fight again</button></div>`;
+  }
+}

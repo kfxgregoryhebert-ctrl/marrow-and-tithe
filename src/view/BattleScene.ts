@@ -1,0 +1,301 @@
+// Draws the board and plays GameEvents as animations. It owns no rules:
+// it reads state from the controller and reports clicked tiles back to it.
+import Phaser from 'phaser';
+import { unitById } from '../core/board';
+import type { BattleState, GameEvent, Pos, Unit } from '../core/types';
+import { makeUnitTextures, TEX } from './textures';
+
+export const TILE = 80;
+const GAP = 2;
+
+const C = {
+  bg: 0x0b0807,
+  floor: 0x3b2723,
+  floorAlt: 0x35221e,
+  wall: 0xcdbfa6,
+  wallShade: 0x9c8b72,
+  pit: 0x050303,
+  crack: 0xf08a3c,
+  crackFill: 0x5a2b18,
+  threat: 0xe04a35,
+  ichor: 0xf0b72f,
+  white: 0xffffff,
+  bone: 0xd9cbb4,
+  hpBack: 0x4a3732,
+};
+
+export interface Highlights {
+  tiles: Pos[];
+  kind: 'move' | 'target' | null;
+  selected: number | null;
+}
+
+interface Token {
+  root: Phaser.GameObjects.Container;
+  sprite: Phaser.GameObjects.Image;
+  hp: Phaser.GameObjects.Graphics;
+  badge: Phaser.GameObjects.Text;
+}
+
+export class BattleScene extends Phaser.Scene {
+  onTileClick: (p: Pos) => void = () => {};
+  private tilesG!: Phaser.GameObjects.Graphics;
+  private overlayG!: Phaser.GameObjects.Graphics;
+  private dmgTexts: Phaser.GameObjects.Text[] = [];
+  private tokens = new Map<number, Token>();
+  private ready!: Promise<void>;
+  private markReady!: () => void;
+
+  constructor() {
+    super('battle');
+    this.ready = new Promise((r) => (this.markReady = r));
+  }
+
+  whenReady(): Promise<void> {
+    return this.ready;
+  }
+
+  create(): void {
+    makeUnitTextures(this);
+    this.cameras.main.setBackgroundColor(C.bg);
+    this.tilesG = this.add.graphics().setDepth(0);
+    this.overlayG = this.add.graphics().setDepth(5);
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      const x = Math.floor(p.worldX / TILE);
+      const y = Math.floor(p.worldY / TILE);
+      this.onTileClick({ x, y });
+    });
+    this.markReady();
+  }
+
+  private cx(x: number) {
+    return x * TILE + TILE / 2;
+  }
+  private cy(y: number) {
+    return y * TILE + TILE / 2;
+  }
+
+  // ---- Static drawing ------------------------------------------------------
+
+  /** Redraw everything from state. Called after every animation finishes. */
+  sync(s: BattleState, h: Highlights): void {
+    this.drawTiles(s, h);
+    this.drawOverlay(s);
+    const alive = new Set<number>();
+    for (const u of s.units) {
+      if (u.dead) continue;
+      alive.add(u.id);
+      const t = this.tokens.get(u.id) ?? this.makeToken(u);
+      t.root.setPosition(this.cx(u.x), this.cy(u.y)).setAlpha(u.side === 'squad' && u.ap < 1 && s.phase === 'player' ? 0.55 : 1).setScale(1);
+      t.sprite.clearTint();
+      this.drawHp(t, u);
+      const badge = u.side === 'squad' ? `${u.quieting ? 'Q' + u.quieting : ''}${u.dread >= 3 ? ' !' : ''}`.trim() : '';
+      t.badge.setText(badge).setVisible(!!badge);
+      t.sprite.setScale(((TILE * 0.78) / TEX) * (u.id === h.selected ? 1.06 : 1));
+      if (u.id === h.selected) t.sprite.setTint(0xfff1c8);
+    }
+    for (const [id, t] of this.tokens) {
+      if (!alive.has(id)) {
+        t.root.destroy();
+        this.tokens.delete(id);
+      }
+    }
+  }
+
+  private last?: BattleState;
+
+  /** Remove move and target highlights while an animation plays, keeping the board as it was. */
+  clearHighlights(): void {
+    if (this.last) this.drawTiles(this.last, { tiles: [], kind: null, selected: null });
+  }
+
+  private drawTiles(s: BattleState, h: Highlights): void {
+    this.last = structuredClone(s);
+    const g = this.tilesG.clear();
+    const danger = new Map<string, number>();
+    for (const st of s.strikes) danger.set(`${st.target.x},${st.target.y}`, (danger.get(`${st.target.x},${st.target.y}`) ?? 0) + st.damage);
+    for (const t of this.dmgTexts) t.destroy();
+    this.dmgTexts = [];
+
+    for (let y = 0; y < s.height; y++) {
+      for (let x = 0; x < s.width; x++) {
+        const px = x * TILE + GAP / 2;
+        const py = y * TILE + GAP / 2;
+        const w = TILE - GAP;
+        const tile = s.tiles[y][x];
+        if (tile === 'wall') {
+          g.fillStyle(C.wallShade).fillRoundedRect(px, py, w, w, 4);
+          g.fillStyle(C.wall).fillRoundedRect(px, py, w, w - 7, 4);
+        } else if (tile === 'pit') {
+          g.fillStyle(0x1d100c).fillRoundedRect(px, py, w, w, 4);
+          g.fillStyle(C.pit).fillCircle(px + w / 2, py + w / 2, w * 0.42);
+        } else {
+          g.fillStyle((x + y) % 2 ? C.floorAlt : C.floor).fillRoundedRect(px, py, w, w, 4);
+          if (tile === 'crack') {
+            g.fillStyle(C.crackFill, 0.85);
+            for (let i = -w; i < w; i += 14) g.fillTriangle(px + Math.max(0, i), py + Math.max(0, -i), px + Math.min(w, i + 6 + w), py + Math.min(w, w - i - 6), px + Math.min(w, i + w), py + Math.min(w, w - i));
+            g.lineStyle(2, C.crack).strokeRoundedRect(px + 2, py + 2, w - 4, w - 4, 4);
+          }
+        }
+        const d = danger.get(`${x},${y}`);
+        if (d) {
+          g.fillStyle(C.threat, 0.38).fillRoundedRect(px, py, w, w, 4);
+          this.dmgTexts.push(this.add.text(px + w - 4, py + 2, `−${d}`, { fontFamily: 'Alegreya Sans, sans-serif', fontSize: '15px', fontStyle: 'bold', color: '#ffd9d2' }).setOrigin(1, 0).setDepth(6));
+        }
+      }
+    }
+    for (const sp of s.spawns) {
+      g.lineStyle(2, C.threat);
+      const cx = this.cx(sp.at.x);
+      const cy = this.cy(sp.at.y);
+      for (let a = 0; a < 12; a++) g.beginPath().arc(cx, cy, TILE * 0.32, (a / 12) * Math.PI * 2, ((a + 0.5) / 12) * Math.PI * 2).strokePath();
+    }
+    for (const p of h.tiles) {
+      const px = p.x * TILE + GAP / 2 + 3;
+      const py = p.y * TILE + GAP / 2 + 3;
+      const w = TILE - GAP - 6;
+      if (h.kind === 'move') g.fillStyle(C.ichor, 0.1).fillRoundedRect(px, py, w, w, 3).lineStyle(2, C.ichor, 0.85).strokeRoundedRect(px, py, w, w, 3);
+      else g.fillStyle(C.white, 0.15).fillRoundedRect(px, py, w, w, 3).lineStyle(2, C.white).strokeRoundedRect(px, py, w, w, 3);
+    }
+  }
+
+  /** Telegraph lines: from each enemy to its target, with an arrowhead. */
+  private drawOverlay(s: BattleState): void {
+    const g = this.overlayG.clear();
+    for (const st of s.strikes) {
+      const x1 = this.cx(st.from.x), y1 = this.cy(st.from.y);
+      const x2 = this.cx(st.target.x), y2 = this.cy(st.target.y);
+      const ang = Math.atan2(y2 - y1, x2 - x1);
+      const ex = x2 - Math.cos(ang) * 14, ey = y2 - Math.sin(ang) * 14;
+      g.lineStyle(4, C.threat, 0.95).lineBetween(x1, y1, ex, ey);
+      g.fillStyle(C.threat).fillTriangle(
+        ex + Math.cos(ang) * 10, ey + Math.sin(ang) * 10,
+        ex + Math.cos(ang + 2.4) * 10, ey + Math.sin(ang + 2.4) * 10,
+        ex + Math.cos(ang - 2.4) * 10, ey + Math.sin(ang - 2.4) * 10,
+      );
+    }
+  }
+
+  private makeToken(u: Unit): Token {
+    const sprite = this.add.image(0, -4, `unit-${u.kind}`).setScale((TILE * 0.78) / TEX);
+    const hp = this.add.graphics();
+    const badge = this.add.text(-TILE / 2 + 4, -TILE / 2 + 3, '', { fontFamily: 'Alegreya Sans, sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#f0b72f', backgroundColor: '#000000', padding: { x: 3, y: 1 } });
+    const root = this.add.container(this.cx(u.x), this.cy(u.y), [sprite, hp, badge]).setDepth(10);
+    const t = { root, sprite, hp, badge };
+    this.tokens.set(u.id, t);
+    return t;
+  }
+
+  private drawHp(t: Token, u: Unit): void {
+    const g = t.hp.clear();
+    const w = TILE * 0.8;
+    const seg = w / u.maxHp;
+    const y = TILE / 2 - 9;
+    for (let i = 0; i < u.maxHp; i++) {
+      const color = i < u.hp ? (u.side === 'squad' ? C.bone : C.threat) : C.hpBack;
+      g.fillStyle(color).fillRect(-w / 2 + i * seg, y, Math.max(1, seg - 1), 5);
+    }
+  }
+
+  // ---- Animation -----------------------------------------------------------
+
+  private tween(cfg: Phaser.Types.Tweens.TweenBuilderConfig): Promise<void> {
+    return new Promise((resolve) => this.tweens.add({ ...cfg, onComplete: () => resolve() }));
+  }
+
+  private wait(ms: number): Promise<void> {
+    return new Promise((r) => this.time.delayedCall(ms, r));
+  }
+
+  private floatText(x: number, y: number, text: string, color: string): void {
+    const t = this.add.text(x, y - 10, text, { fontFamily: 'Alegreya Sans, sans-serif', fontSize: '22px', fontStyle: 'bold', color, stroke: '#000', strokeThickness: 4 }).setOrigin(0.5).setDepth(20);
+    this.tweens.add({ targets: t, y: y - 44, alpha: 0, duration: 800, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
+  }
+
+  /**
+   * Play events in order. `paths` gives the walked route for voluntary moves.
+   * `before` is the state as it was before the events, used to create tokens for spawns.
+   */
+  async play(events: GameEvent[], after: BattleState, paths: Map<number, Pos[]> = new Map()): Promise<void> {
+    for (const e of events) {
+      switch (e.type) {
+        case 'move':
+        case 'enemyMove': {
+          const t = this.tokens.get(e.unit);
+          if (!t) break;
+          const route = e.type === 'move' && !e.forced ? paths.get(e.unit) ?? [e.to] : [e.to];
+          for (const p of route) await this.tween({ targets: t.root, x: this.cx(p.x), y: this.cy(p.y), duration: e.type === 'move' && e.forced ? 140 : 110, ease: 'Sine.easeInOut' });
+          break;
+        }
+        case 'bump': {
+          const t = this.tokens.get(e.unit);
+          if (!t) break;
+          const ox = t.root.x, oy = t.root.y;
+          await this.tween({ targets: t.root, x: ox + (this.cx(e.into.x) - ox) * 0.25, y: oy + (this.cy(e.into.y) - oy) * 0.25, duration: 70, yoyo: true });
+          break;
+        }
+        case 'strikeLands': {
+          const by = this.tokens.get(e.by);
+          if (by) await this.tween({ targets: by.root, x: by.root.x + (this.cx(e.target.x) - by.root.x) * 0.35, y: by.root.y + (this.cy(e.target.y) - by.root.y) * 0.35, duration: 90, yoyo: true });
+          if (e.hit === null) this.floatText(this.cx(e.target.x), this.cy(e.target.y), 'miss', '#a8978a');
+          break;
+        }
+        case 'damage': {
+          const t = this.tokens.get(e.unit);
+          if (!t) break;
+          this.floatText(t.root.x, t.root.y, `−${e.amount}`, '#ff7a66');
+          t.sprite.setTintFill(0xff4a35);
+          const u = unitById(after, e.unit);
+          if (u) this.drawHp(t, { ...u, hp: e.hpAfter });
+          await this.wait(110);
+          t.sprite.clearTint();
+          await this.wait(90);
+          break;
+        }
+        case 'heal': {
+          const t = this.tokens.get(e.unit);
+          if (t) this.floatText(t.root.x, t.root.y, `+${e.amount}`, '#f0b72f');
+          await this.wait(150);
+          break;
+        }
+        case 'death': {
+          const t = this.tokens.get(e.unit);
+          if (!t) break;
+          if (e.cause === 'fell') await this.tween({ targets: t.root, scale: 0.1, alpha: 0, angle: 90, duration: 380, ease: 'Cubic.easeIn' });
+          else if (e.cause === 'quiet') {
+            t.sprite.setTintFill(0xeeeae2);
+            await this.wait(450);
+          } else await this.tween({ targets: t.root, alpha: 0, duration: 280 });
+          t.root.destroy();
+          this.tokens.delete(e.unit);
+          break;
+        }
+        case 'collapse':
+          this.cameras.main.shake(380, 0.012);
+          this.drawTiles(after, { tiles: [], kind: null, selected: null });
+          await this.wait(420);
+          break;
+        case 'crack':
+          this.cameras.main.shake(200, 0.004);
+          break;
+        case 'spawn': {
+          const u = unitById(after, e.unit);
+          if (!u) break;
+          const t = this.makeToken(u);
+          this.drawHp(t, u);
+          t.root.setScale(0.2).setAlpha(0);
+          await this.tween({ targets: t.root, scale: 1, alpha: 1, duration: 260, ease: 'Back.easeOut' });
+          break;
+        }
+        case 'round': {
+          const banner = this.add.text(this.scale.width / 2, this.scale.height / 2, `Round ${e.round}`, { fontFamily: 'Grenze Gotisch, serif', fontSize: '56px', color: '#ece2d4', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5).setDepth(30).setAlpha(0);
+          await this.tween({ targets: banner, alpha: 1, duration: 160, yoyo: true, hold: 280 });
+          banner.destroy();
+          break;
+        }
+        default:
+          break;
+      }
+    }
+  }
+}
