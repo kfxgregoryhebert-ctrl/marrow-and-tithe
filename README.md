@@ -2,7 +2,7 @@
 
 A turn-based tactics RPG set on the corpse of a dying god-beast. Telegraphed grid battles, shoves into pits, a battlefield that collapses under you, and a blood tax you can never quite pay.
 
-**Status:** Phase 1, milestone 2. A short campaign: six contracts across three maps, with Lantern Gate, the Tithe, recruits, relics and the Ledger between battles.
+**Status:** Phase 1, milestone 3. Act 1, The Debt, is playable from Lantern Gate to the great Spasm: four story battles, the Chalk Mother boss, Coyle's skim and the Chalk Mother's fate as choices, one optional contract pair, and the first Tithe.
 
 ## Play locally
 

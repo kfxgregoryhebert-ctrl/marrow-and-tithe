@@ -3,9 +3,9 @@
 import { ABILITY_IMPL } from './abilities';
 import { hasPos, isOpen, living, random, reachable, samePos, unitAt, unitById } from './board';
 import { ABILITIES, ENEMIES, RULES, SQUAD } from './data';
-import { damage, kill, type Ctx } from './effects';
+import { addQuieting, damage, kill, type Ctx } from './effects';
 import { planEnemies } from './enemyAI';
-import type { AbilityId, BattleState, EnemyKind, GameEvent, Pos, SquadKind, Tile, Unit, UnitKind } from './types';
+import type { AbilityId, BattleState, EnemyKind, GameEvent, Objective, Pos, SquadKind, Tile, Unit, UnitKind } from './types';
 
 export interface Scenario {
   name: string;
@@ -15,6 +15,12 @@ export interface Scenario {
   enemies: { kind: EnemyKind; x: number; y: number }[];
   /** Rounds at whose start a reinforcement is marked; it arrives in the following enemy phase. */
   spawnRounds: number[];
+  /** What a reinforcement can be. Default: Husk or Inquisitor. */
+  spawnKinds?: EnemyKind[];
+  /** Default: rout (kill everything). */
+  objective?: Objective;
+  /** Enemy phases between Spasms. Default RULES.spasmInterval. */
+  spasmInterval?: number;
 }
 
 function makeUnit(s: BattleState, kind: UnitKind, x: number, y: number): Unit {
@@ -54,9 +60,12 @@ export function createBattle(sc: Scenario, seed: number, opts: BattleOptions = {
     spawns: [],
     round: 1,
     ichor: opts.ichor ?? RULES.ichorPool,
-    spasmIn: RULES.spasmInterval,
+    spasmIn: sc.spasmInterval ?? RULES.spasmInterval,
     phase: 'player',
     spawnRounds: [...sc.spawnRounds],
+    spawnKinds: sc.spawnKinds ?? ['husk', 'inquisitor'],
+    spasmInterval: sc.spasmInterval ?? RULES.spasmInterval,
+    objective: sc.objective ?? { type: 'rout' },
     rng: (Math.abs(Math.floor(seed)) % 2147483646) + 1,
     nextId: 1,
   };
@@ -123,14 +132,7 @@ export function performAbility(s: BattleState, unitId: number, ability: AbilityI
   const cost = ABILITIES[ability].ichor;
   s.ichor -= cost;
   ABILITY_IMPL[ability].apply(c, u, target);
-  if (cost && !u.dead) {
-    u.quieting++;
-    c.events.push({ type: 'quieting', unit: u.id, level: u.quieting });
-    if (u.quieting >= RULES.maxQuieting) {
-      s.tiles[u.y][u.x] = 'wall';
-      kill(c, u, 'quiet');
-    }
-  }
+  if (cost && !u.dead) addQuieting(c, u, 1);
   checkEnd(c);
   return c.events;
 }
@@ -141,13 +143,18 @@ export function endTurn(s: BattleState): GameEvent[] {
   if (s.phase !== 'player') return [];
   const c: Ctx = { s, events: [] };
 
-  // 1. Strikes land on whatever stands on the target tile.
+  // 1. Strikes land on whatever stands on the target tiles.
   for (const st of [...s.strikes]) {
     const by = unitById(s, st.by);
     if (!by || by.dead || !samePos(by, st.from)) continue;
     const victim = unitAt(s, st.target);
-    c.events.push({ type: 'strikeLands', by: st.by, target: st.target, hit: victim?.id ?? null });
-    damage(c, victim, st.damage);
+    c.events.push({ type: 'strikeLands', by: st.by, target: st.target, hit: victim?.id ?? null, area: st.area });
+    for (const p of [st.target, ...(st.area ?? [])]) {
+      const v = unitAt(s, p);
+      if (!v) continue;
+      damage(c, v, st.damage);
+      if (st.quieting && !v.dead) addQuieting(c, v, st.quieting, true);
+    }
   }
   s.strikes = [];
 
@@ -166,7 +173,7 @@ export function endTurn(s: BattleState): GameEvent[] {
       const u = unitAt(s, p);
       if (u) kill(c, u, 'fell');
     }
-    s.spasmIn = RULES.spasmInterval;
+    s.spasmIn = s.spasmInterval;
   }
 
   // 3. Reinforcements claw out, unless someone stands on the wound.
@@ -193,6 +200,11 @@ export function endTurn(s: BattleState): GameEvent[] {
   // 6. New round.
   s.round++;
   c.events.push({ type: 'round', round: s.round });
+  if (s.objective.type === 'survive' && s.round > s.objective.rounds && living(s, 'squad').length) {
+    s.phase = 'won';
+    c.events.push({ type: 'phase', phase: 'won' });
+    return c.events;
+  }
   if (s.spawnRounds.includes(s.round)) markSpawn(c);
   for (const u of living(s, 'squad')) u.ap = u.dread >= RULES.shakenAt ? RULES.shakenActions : RULES.actionsPerRound;
   checkEnd(c);
@@ -221,16 +233,26 @@ function markSpawn(c: Ctx): void {
       if ((y === 0 || x === 0 || x === s.width - 1) && s.tiles[y][x] === 'floor' && isOpen(s, { x, y })) edge.push({ x, y });
   if (!edge.length) return;
   const at = edge[Math.floor(random(s) * edge.length)];
-  const kind: EnemyKind = random(s) < 0.5 ? 'husk' : 'inquisitor';
+  const kind = s.spawnKinds[Math.floor(random(s) * s.spawnKinds.length)];
   s.spawns.push({ at, kind });
   c.events.push({ type: 'spawnMarked', at });
 }
 
-/** Win when no enemies and no reinforcements remain; lose when the whole squad is gone. */
+/** The boss of a boss battle, if there is one. */
+export function bossOf(s: BattleState): Unit | undefined {
+  return s.objective.type === 'boss' ? s.units.find((u) => u.side === 'enemy' && ENEMIES[u.kind as EnemyKind].heavy) : undefined;
+}
+
+/**
+ * Lose when the whole squad is gone. Win by the objective: rout when no enemies and no reinforcements remain;
+ * boss when the boss falls (the rest scatter); survive when the set number of rounds has passed (checked in endTurn).
+ */
 function checkEnd(c: Ctx): boolean {
   const s = c.s;
   if (s.phase !== 'player') return true;
+  const boss = bossOf(s);
   if (!living(s, 'squad').length) s.phase = 'lost';
+  else if (boss && boss.dead) s.phase = 'won';
   else if (!enemiesRemaining(s) && !s.spawnRounds.some((r) => r > s.round)) s.phase = 'won';
   else return false;
   c.events.push({ type: 'phase', phase: s.phase });

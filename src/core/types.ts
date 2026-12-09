@@ -11,7 +11,7 @@ export interface Pos {
 }
 
 export type SquadKind = 'warden' | 'leech' | 'tithe';
-export type EnemyKind = 'husk' | 'spitter' | 'penitent' | 'inquisitor';
+export type EnemyKind = 'husk' | 'spitter' | 'penitent' | 'inquisitor' | 'pikeman' | 'chanter' | 'chalkMother';
 export type UnitKind = SquadKind | EnemyKind;
 
 export type DeathCause = 'slain' | 'fell' | 'quiet';
@@ -43,8 +43,18 @@ export interface Strike {
   by: number;
   from: Pos;
   target: Pos;
+  /** Extra tiles hit along with the target (the Chalk Mother's Benediction). */
+  area?: Pos[];
   damage: number;
+  /** Quieting added to each squad unit hit. */
+  quieting: number;
 }
+
+/** What wins a battle. Every battle is also lost if the whole squad falls. */
+export type Objective =
+  | { type: 'rout' }
+  | { type: 'boss' }
+  | { type: 'survive'; rounds: number };
 
 export interface PendingSpawn {
   at: Pos;
@@ -65,6 +75,11 @@ export interface BattleState {
   phase: Phase;
   /** Rounds (1-based) at whose start a reinforcement is marked. */
   spawnRounds: number[];
+  /** Kinds a reinforcement can be. */
+  spawnKinds: EnemyKind[];
+  /** Enemy phases between Spasms in this battle. */
+  spasmInterval: number;
+  objective: Objective;
   rng: number;
   nextId: number;
 }
@@ -87,14 +102,15 @@ export type GameEvent =
   | { type: 'heal'; unit: number; amount: number; hpAfter: number }
   | { type: 'death'; unit: number; cause: DeathCause }
   | { type: 'ability'; unit: number; ability: AbilityId; target: Pos }
-  | { type: 'strikeLands'; by: number; target: Pos; hit: number | null }
+  | { type: 'strikeLands'; by: number; target: Pos; hit: number | null; area?: Pos[] }
   | { type: 'strikeCancelled'; by: number }
   | { type: 'crack'; tiles: Pos[] }
   | { type: 'collapse'; tiles: Pos[] }
   | { type: 'spawnMarked'; at: Pos }
   | { type: 'spawn'; unit: number }
   | { type: 'spawnBlocked'; at: Pos; by: number }
-  | { type: 'quieting'; unit: number; level: number }
+  | { type: 'quieting'; unit: number; level: number; byEnemy?: boolean }
+  | { type: 'unmoved'; unit: number }
   | { type: 'enemyMove'; unit: number; from: Pos; to: Pos }
   | { type: 'round'; round: number }
   | { type: 'phase'; phase: Phase };

@@ -1,11 +1,11 @@
 // The app: one company (campaign) moving between Lantern Gate and battles.
 // Saves to the browser after every change so a reload picks up where you left off.
-import { deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, recruit, takeContract, tonic, type CampaignState } from './core/campaign';
+import { choose, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, recruit, skipOptional, takeContract, tonic, type CampaignState } from './core/campaign';
 import type { BattleState, SquadKind } from './core/types';
 import type { Controller } from './view/controller';
 import { gateStatus, renderGate } from './view/gate';
 
-const SAVE_KEY = 'marrow-and-tithe/save-v2';
+const SAVE_KEY = 'marrow-and-tithe/save-v3';
 
 export interface SaveData {
   campaign: CampaignState;
@@ -70,7 +70,7 @@ export class App {
 
   private showGate() {
     document.body.dataset.screen = 'gate';
-    $('where').textContent = 'Lantern Gate · build 0.2';
+    $('where').textContent = 'Lantern Gate · build 0.3';
     $('status').innerHTML = gateStatus(this.campaign);
     renderGate($('gate'), this.campaign);
     this.save();
@@ -79,7 +79,7 @@ export class App {
 
   private showBattle(params: Parameters<Controller['start']>[0]) {
     document.body.dataset.screen = 'battle';
-    $('where').textContent = `${this.battleName} · build 0.2`;
+    $('where').textContent = `${this.battleName} · build 0.3`;
     this.ctl.names = Object.fromEntries(this.campaign.members.map((m) => [m.id, m.name]));
     this.ctl.start(params);
     this.save();
@@ -123,6 +123,8 @@ export class App {
     else if (d.tithe === 'ichor') payTitheIchor(c);
     else if (d.tithe === 'defer') deferTithe(c);
     else if (d.blood) payTitheBlood(c, Number(d.blood));
+    else if (d.choice !== undefined) choose(c, Number(d.choice));
+    else if (d.skip !== undefined) skipOptional(c);
     else if (d.new !== undefined) this.campaign = newCampaign(Date.now() % 2147483646);
     this.showGate();
   }

@@ -106,3 +106,12 @@ body[data-screen='battle'] #gate { display: none; }
 .abandon .confirm[hidden] { display: none; }
 .abandon .confirm p { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 15px; }
 .btn.danger { border-color: var(--threat); color: #ffd9d2; }
+.contract.story { border-color: #6a5249; }
+.contract.story .giver { color: var(--ichor); }
+.contract .intro { color: var(--ink); }
+.contract .goal b { color: var(--ink); }
+.event { background: var(--panel); border: 1px solid #6a5249; border-radius: 8px; padding: 16px; display: grid; gap: 10px; }
+.event p { margin: 0; font-size: 16px; line-height: 1.6; color: var(--ink); }
+.event .choices { display: grid; gap: 8px; margin-top: 4px; }
+.offers .lead { margin: 0; color: var(--muted); font-size: 15px; }
+.objective { color: var(--ichor); }

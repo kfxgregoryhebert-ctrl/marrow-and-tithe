@@ -31,8 +31,15 @@ export interface UnitDef {
 
 export interface EnemyDef extends UnitDef {
   damage: number;
-  /** 'melee' hits an adjacent tile; 'line' hits 2–3 tiles away in a straight line. */
-  reach: 'melee' | 'line';
+  /**
+   * melee: an adjacent tile · line: 2–3 tiles away in a straight line · pike: 1–2 tiles in a straight line ·
+   * chant: any squad unit within 3 tiles, adding Quieting · benediction: a squad unit within 3 tiles and the 4 tiles around it.
+   */
+  reach: 'melee' | 'line' | 'pike' | 'chant' | 'benediction';
+  /** Quieting each strike adds to a squad unit it hits. */
+  quieting?: number;
+  /** Cannot be shoved or dragged; it takes the bump damage instead. */
+  heavy?: boolean;
   blurb: string;
 }
 
@@ -47,6 +54,9 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   spitter: { name: 'Bile Spitter', hp: 3, move: 2, damage: 2, reach: 'line', blurb: 'Spits 2–3 tiles in a straight line for 2. Cannot hit adjacent tiles.' },
   penitent: { name: 'Chalk Penitent', hp: 7, move: 1, damage: 4, reach: 'melee', blurb: 'A half-Quieted pilgrim. Moves 1, hits for 4.' },
   inquisitor: { name: 'Inquisitor', hp: 6, move: 3, damage: 3, reach: 'melee', blurb: 'Church enforcer. Moves 3, hits for 3.' },
+  pikeman: { name: 'Baron Pikeman', hp: 5, move: 2, damage: 2, reach: 'pike', blurb: 'Coyle\'s soldier. Strikes 1–2 tiles away in a straight line for 2.' },
+  chanter: { name: 'Pilgrim Chanter', hp: 3, move: 2, damage: 0, quieting: 1, reach: 'chant', blurb: 'Sings the Quiet. Marks a squad unit within 3 tiles: it gains 1 Quieting unless the Chanter is moved or killed first.' },
+  chalkMother: { name: 'The Chalk Mother', hp: 14, move: 1, damage: 2, quieting: 1, reach: 'benediction', heavy: true, blurb: 'The Pilgrims\' leader. Her Benediction hits a squad unit within 3 tiles and the four tiles around it: 2 damage and 1 Quieting each. Too heavy to shove or drag.' },
 };
 
 export interface AbilityDef {

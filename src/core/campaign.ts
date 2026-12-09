@@ -1,36 +1,39 @@
-// The campaign layer: the company between battles. Pure TypeScript, like the rest of src/core.
-// Numbers live in CAMPAIGN below and are recorded in the Combat Rules Sheet's campaign section.
+// The campaign layer: the company between battles, following the Act 1 script in act1.ts.
+// Pure TypeScript, like the rest of src/core. Numbers live in CAMPAIGN below and are
+// recorded in the Combat Rules Sheet's campaign section.
+import { ACT_1, EVENTS, OPTIONAL_TITLES, STORY, type EventId, type Faction, type Step, type StoryId } from './act1';
 import type { BattleOptions, Scenario } from './battle';
 import { SQUAD } from './data';
 import { MAPS, type BattleMap } from './scenarios';
-import type { BattleState, EnemyKind, SquadKind } from './types';
+import type { BattleState, EnemyKind, Objective, SquadKind } from './types';
+
+export type { Faction } from './act1';
 
 export const CAMPAIGN = {
   startingIchor: 5,
   startingDebt: 300,
   /** Most Ichor a squad can carry into one battle. */
   battleIchor: 5,
-  contractsPerTithe: 3,
-  firstTithe: 6,
+  /** Act 1's Tithe takes most of the stock, as the Story Outline says. */
+  firstTithe: 8,
   titheIncrease: 2,
-  /** Ichor paid per contract, inclusive range. */
+  /** Ichor an optional contract pays, inclusive range. */
   rewardMin: 1,
   rewardMax: 3,
   /** Interest added to the debt at every Tithe, as a fraction. */
   debtInterest: 0.15,
   debtPaidPerContract: 20,
+  /** Optional contracts cost time: this many marks of interest accrue while the company works. */
+  optionalInterest: 15,
   restHealFraction: 0.5,
   restDreadRecovery: 1,
   tonicCost: 1,
   recruitCost: 2,
   relicHp: 2,
   shadowBattles: 2,
-  /** Contracts in this build before the end-of-build screen. */
-  buildLength: 6,
   rosterSize: 3,
+  maxTrust: 3,
 } as const;
-
-export type Faction = 'church' | 'barons' | 'pilgrims' | 'gutter';
 
 export interface Member {
   id: number;
@@ -52,6 +55,11 @@ export interface Contract {
   enemies: EnemyKind[];
   reward: number;
   spawnRounds: number[];
+  spawnKinds?: EnemyKind[];
+  objective?: Objective;
+  spasmInterval?: number;
+  /** Set for story battles; optional contracts have none. */
+  story?: StoryId;
 }
 
 export interface LedgerEntry {
@@ -65,6 +73,8 @@ export type CampaignPhase = 'gate' | 'battle' | 'over' | 'complete';
 
 export interface CampaignState {
   day: number;
+  /** Index into ACT_1. */
+  step: number;
   contractsDone: number;
   ichor: number;
   debt: number;
@@ -76,6 +86,7 @@ export interface CampaignState {
   /** Battles left in which an inquisitor shadows the company. */
   shadowed: number;
   trust: Record<Faction, number>;
+  flags: Record<string, boolean>;
   members: Member[];
   /** Relics waiting for a bearer: each is a fallen member's keepsake. */
   relics: string[];
@@ -106,15 +117,10 @@ const KEEPSAKES: Record<SquadKind, string[]> = {
   tithe: ['ledger hook', 'rusted chain link', 'tally stick'],
 };
 
-const CONTRACTS: Record<Faction, string[]> = {
-  church: ['Clear the shrine squatters', 'Escort the Tithe-cart', 'Purge a fouled tapping line'],
-  barons: ['Hold Coyle\'s ledge', 'Break a rival\'s tappers', 'Guard the night barrels'],
-  pilgrims: ['Carry the Quiet down', 'Keep the chanters safe'],
-  gutter: ['Open a way below', 'Bring back the lost'],
-};
+export type ShownFaction = 'church' | 'barons' | 'pilgrims';
 
-const TRUST_WORDS: Record<'church' | 'barons', string[]> = {
-  // Index 0 is trust −3, index 6 is +3. Church lines from the Story Outline.
+/** Index 0 is trust −3, index 6 is +3. The +2 line says the faction would follow the company: an ending has opened. */
+const TRUST_WORDS: Record<ShownFaction, string[]> = {
   church: [
     'The Church has struck the Tally from its books.',
     'Inquisitors ask after the Tally by name.',
@@ -133,9 +139,18 @@ const TRUST_WORDS: Record<'church' | 'barons', string[]> = {
     'Coyle would stand beside the Tally.',
     'The Barons drink to the Tally.',
   ],
+  pilgrims: [
+    'The Pilgrims sing the Tally\'s names as a curse.',
+    'The Pilgrims call the Tally butchers.',
+    'The Pilgrims fall silent when the Tally passes.',
+    'The Pilgrims do not know the Tally.',
+    'The Pilgrims leave chalk marks where the Tally sleeps.',
+    'The Pilgrims would follow the Tally into the Quiet.',
+    'The Pilgrims sing of the Tally at their altars.',
+  ],
 };
 
-export function trustWords(c: CampaignState, f: 'church' | 'barons'): string {
+export function trustWords(c: CampaignState, f: ShownFaction): string {
   return TRUST_WORDS[f][Math.max(-3, Math.min(3, c.trust[f])) + 3];
 }
 
@@ -159,9 +174,14 @@ function log(c: CampaignState, text: string, struck = false) {
   c.ledger.unshift({ day: c.day, text, struck });
 }
 
+function addTrust(c: CampaignState, f: Faction, n: number) {
+  c.trust[f] = Math.max(-CAMPAIGN.maxTrust, Math.min(CAMPAIGN.maxTrust, c.trust[f] + n));
+}
+
 export function newCampaign(seed: number): CampaignState {
   const c: CampaignState = {
     day: 1,
+    step: 0,
     contractsDone: 0,
     ichor: CAMPAIGN.startingIchor,
     debt: CAMPAIGN.startingDebt,
@@ -171,6 +191,7 @@ export function newCampaign(seed: number): CampaignState {
     titheDoubled: false,
     shadowed: 0,
     trust: { church: 0, barons: 0, pilgrims: 0, gutter: 0 },
+    flags: {},
     members: [],
     relics: [],
     offers: [],
@@ -182,28 +203,84 @@ export function newCampaign(seed: number): CampaignState {
   };
   for (const kind of ['warden', 'leech', 'tithe'] as SquadKind[]) c.members.push(newMember(c, kind));
   log(c, `The founder signs the family debt of ${CAMPAIGN.startingDebt} marks over to the Tally. The Church accepts it in labour.`);
-  makeOffers(c);
+  enterStep(c);
   return c;
 }
 
-/** Two contracts from rival factions. Difficulty grows with each contract completed. */
+// ---- The Act 1 script ------------------------------------------------------
+
+export function currentStep(c: CampaignState): Step | undefined {
+  return ACT_1[c.step];
+}
+
+export function currentEvent(c: CampaignState): EventId | null {
+  const st = currentStep(c);
+  return c.phase === 'gate' && st?.kind === 'event' ? st.id : null;
+}
+
+/** Set up whatever the current step needs: a story contract, an optional pair, or the Tithe. */
+function enterStep(c: CampaignState) {
+  const st = currentStep(c);
+  c.offers = [];
+  if (!st) return;
+  if (st.kind === 'story') {
+    const b = STORY[st.id];
+    c.offers = [{ id: c.nextId++, title: b.title, giver: b.giver, mapId: b.mapId, enemies: [...b.enemies], reward: b.reward, spawnRounds: b.spawnRounds, spawnKinds: b.spawnKinds, objective: b.objective, spasmInterval: b.spasmInterval, story: st.id }];
+  } else if (st.kind === 'optional') makeOffers(c);
+  else if (st.kind === 'tithe') {
+    c.titheDue = true;
+    log(c, `The Tithe is due: ${tithe(c)} Ichor, or blood. The Ledger shows the debt has grown since the contract was signed.`);
+  }
+}
+
+function advance(c: CampaignState) {
+  c.step++;
+  enterStep(c);
+}
+
+/** Make a choice in the current story event. */
+export function choose(c: CampaignState, index: number): boolean {
+  const id = currentEvent(c);
+  if (!id) return false;
+  const choice = EVENTS[id].choices[index];
+  if (!choice) return false;
+  const e = choice.effect;
+  for (const [f, n] of Object.entries(e.trust ?? {})) addTrust(c, f as Faction, n);
+  if (e.ichor) c.ichor += e.ichor;
+  if (e.flag) c.flags[e.flag] = true;
+  log(c, e.ledger);
+  if (e.endsAct) {
+    c.phase = 'complete';
+    return true;
+  }
+  advance(c);
+  return true;
+}
+
+/** Two optional contracts from rival factions. Taking one moves trust; skipping moves on. */
 export function makeOffers(c: CampaignState): void {
-  const givers: [Faction, Faction] = ['church', 'barons'];
+  const givers: ['church', 'barons'] = ['church', 'barons'];
+  const maps = MAPS.filter((m) => !m.storyOnly);
   c.offers = givers.map((giver) => {
-    const n = c.contractsDone;
-    const count = 4 + Math.floor((n + 1) / 2);
-    const pool: EnemyKind[] = n < 1 ? ['husk', 'husk', 'spitter', 'penitent'] : ['husk', 'husk', 'spitter', 'penitent', 'inquisitor'];
-    const enemies = Array.from({ length: count }, () => pick(c, pool));
+    const pool: EnemyKind[] = giver === 'barons' ? ['pikeman', 'pikeman', 'husk', 'inquisitor'] : ['husk', 'spitter', 'chanter', 'penitent'];
     return {
       id: c.nextId++,
-      title: pick(c, CONTRACTS[giver]),
+      title: pick(c, OPTIONAL_TITLES[giver]),
       giver,
-      mapId: pick(c, MAPS).id,
-      enemies,
+      mapId: pick(c, maps).id,
+      enemies: Array.from({ length: 5 }, () => pick(c, pool)),
       reward: CAMPAIGN.rewardMin + Math.floor(rand(c) * (CAMPAIGN.rewardMax - CAMPAIGN.rewardMin + 1)),
-      spawnRounds: n >= 4 ? [2, 4, 6] : [2, 4],
+      spawnRounds: [2, 4],
+      spawnKinds: giver === 'barons' ? ['pikeman', 'husk'] : ['husk', 'chanter'],
     };
   });
+}
+
+export function skipOptional(c: CampaignState): boolean {
+  if (c.phase !== 'gate' || currentStep(c)?.kind !== 'optional') return false;
+  log(c, 'The Tally passes over the work posted at the gate and presses on.');
+  advance(c);
+  return true;
 }
 
 // ---- Between battles -------------------------------------------------------
@@ -213,7 +290,8 @@ export function tithe(c: CampaignState): number {
 }
 
 export function canTakeContract(c: CampaignState): boolean {
-  return c.phase === 'gate' && !c.titheDue && c.members.length > 0;
+  const kind = currentStep(c)?.kind;
+  return c.phase === 'gate' && !c.titheDue && c.members.length > 0 && (kind === 'story' || kind === 'optional');
 }
 
 /** Drink an Ichor tonic: full heal, but +1 Quieting. At the maximum the member goes Quiet. */
@@ -223,10 +301,9 @@ export function tonic(c: CampaignState, memberId: number): boolean {
   c.ichor -= CAMPAIGN.tonicCost;
   m.hp = m.maxHp;
   m.quieting++;
-  if (m.quieting >= 4) {
-    loseMember(c, m, `${m.name} drank one tonic too many and went Quiet at Lantern Gate.`);
-  } else log(c, `${m.name} drinks an Ichor tonic and is whole again.`);
-  checkComplete(c);
+  if (m.quieting >= 4) loseMember(c, m, `${m.name} drank one tonic too many and went Quiet at Lantern Gate.`);
+  else log(c, `${m.name} drinks an Ichor tonic and is whole again.`);
+  checkStranded(c);
   return true;
 }
 
@@ -264,7 +341,8 @@ export function payTitheBlood(c: CampaignState, memberId: number): boolean {
   if (!c.titheDue || !m) return false;
   c.members = c.members.filter((x) => x.id !== m.id);
   log(c, `${m.name} is taken into Church service in payment of the Tithe.`, true);
-  c.trust.church = Math.min(3, c.trust.church + 1);
+  c.flags.paidInBlood = true;
+  addTrust(c, 'church', 1);
   closeTithe(c, 'The Tithe is paid in blood.');
   return true;
 }
@@ -275,8 +353,9 @@ export function deferTithe(c: CampaignState): boolean {
   c.titheDue = false;
   c.titheDoubled = true;
   c.shadowed = CAMPAIGN.shadowBattles;
-  c.trust.church = Math.max(-3, c.trust.church - 1);
+  addTrust(c, 'church', -1);
   log(c, 'The Tithe is deferred. It will be doubled, and an inquisitor now follows the Tally.');
+  advance(c);
   return true;
 }
 
@@ -287,7 +366,8 @@ function closeTithe(c: CampaignState, text: string) {
   c.debt += interest;
   c.titheAmount += CAMPAIGN.titheIncrease;
   log(c, `${text} The Church adds ${interest} marks of interest. The debt stands at ${c.debt}.`);
-  checkComplete(c);
+  advance(c);
+  checkStranded(c);
 }
 
 // ---- Battles ---------------------------------------------------------------
@@ -308,6 +388,9 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
       squad: members.map((m, i) => ({ kind: m.kind, ...map.squad[i] })),
       enemies: placed,
       spawnRounds: contract.spawnRounds,
+      spawnKinds: contract.spawnKinds,
+      objective: contract.objective,
+      spasmInterval: contract.spasmInterval,
     },
     options: {
       ichor: Math.min(c.ichor, CAMPAIGN.battleIchor),
@@ -325,7 +408,7 @@ export function takeContract(c: CampaignState, contractId: number): { scenario: 
   return { scenario, options, seed: Math.floor(rand(c) * 2147483646) + 1 };
 }
 
-/** Apply a finished battle to the company: losses, Ichor spent, rewards, rest, and the Tithe clock. */
+/** Apply a finished battle to the company: losses, Ichor spent, rewards, rest, then the next step. */
 export function finishBattle(c: CampaignState, b: BattleState): void {
   const contract = c.active;
   if (!contract) return;
@@ -340,7 +423,7 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
     m.battles++;
     if (u.dead) {
       const how = u.deathCause === 'fell' ? 'fell into the Wound' : u.deathCause === 'quiet' ? 'went Quiet' : 'was slain';
-      loseMember(c, m, `${m.name} ${how} at ${contract.title.toLowerCase()}.`);
+      loseMember(c, m, `${m.name} ${how}: ${contract.title.toLowerCase()}.`);
       continue;
     }
     m.hp = u.hp;
@@ -348,39 +431,47 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
     m.quieting = u.quieting;
   }
 
+  c.active = null;
   if (b.phase === 'lost' || !c.members.length) {
     c.phase = 'over';
-    c.active = null;
     log(c, 'The Tally is gone. The debt passes to the next of kin.', true);
     return;
   }
 
   c.contractsDone++;
-  c.ichor += contract.reward;
+  let reward = contract.reward;
+  if (contract.story) {
+    const story = STORY[contract.story];
+    if (story.par) {
+      if (b.round <= story.par) {
+        reward += story.parBonus ?? 0;
+        log(c, 'The Tally reaches the shrine before Vell\'s Lanterns. Ser Odile Vell salutes, and pays for the drinks.');
+      } else log(c, 'Vell\'s Lanterns reach the shrine first. The Church pays them in full and the Tally the usual rate.');
+    }
+    log(c, `${story.title}: done. +${reward} Ichor, ${CAMPAIGN.debtPaidPerContract} marks off the debt.`);
+  } else {
+    addTrust(c, contract.giver, 1);
+    c.debt += CAMPAIGN.optionalInterest;
+    log(c, `Work done: ${contract.title.toLowerCase()} for the ${FACTION_NAMES[contract.giver]}. +${reward} Ichor; the time cost ${CAMPAIGN.optionalInterest} marks in interest.`);
+  }
+  c.ichor += reward;
   c.debt = Math.max(0, c.debt - CAMPAIGN.debtPaidPerContract);
-  c.trust[contract.giver] = Math.min(3, c.trust[contract.giver] + 1);
   if (c.shadowed > 0) c.shadowed--;
-  log(c, `Contract done: ${contract.title.toLowerCase()} for the ${FACTION_NAMES[contract.giver]}. +${contract.reward} Ichor, ${CAMPAIGN.debtPaidPerContract} marks off the debt.`);
 
   for (const m of c.members) {
     m.hp = Math.min(m.maxHp, m.hp + Math.ceil(m.maxHp * CAMPAIGN.restHealFraction));
     m.dread = Math.max(0, m.dread - CAMPAIGN.restDreadRecovery);
   }
 
-  c.active = null;
   c.phase = 'gate';
-  if (c.contractsDone % CAMPAIGN.contractsPerTithe === 0) {
-    c.titheDue = true;
-    log(c, `The Tithe is due: ${tithe(c)} Ichor, or blood.`);
-  } else checkComplete(c);
-  makeOffers(c);
+  advance(c);
+  checkStranded(c);
 }
 
-function checkComplete(c: CampaignState) {
-  if (c.phase !== 'gate') return;
-  if (!c.members.length && c.ichor < CAMPAIGN.recruitCost) {
+/** With no one left and nothing to hire with, the company is finished. */
+function checkStranded(c: CampaignState) {
+  if (c.phase === 'gate' && !c.members.length && c.ichor < CAMPAIGN.recruitCost) {
     c.phase = 'over';
     log(c, 'No one is left to sign, and nothing is left to pay them with. The Tally is finished.', true);
-  } else if (c.contractsDone >= CAMPAIGN.buildLength && !c.titheDue) c.phase = 'complete';
+  }
 }
-

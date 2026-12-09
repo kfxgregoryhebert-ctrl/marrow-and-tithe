@@ -1,5 +1,6 @@
 // Lantern Gate: the company, the contracts on offer, the Tithe and the Ledger. Plain DOM.
-import { CAMPAIGN, FACTION_NAMES, canTakeContract, tithe, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
+import { ACT_1, EVENTS, STORY } from '../core/act1';
+import { CAMPAIGN, FACTION_NAMES, canTakeContract, currentEvent, currentStep, tithe, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
 import { ENEMIES, RULES, SQUAD } from '../core/data';
 import { MAPS } from '../core/scenarios';
 import type { EnemyKind, SquadKind } from '../core/types';
@@ -37,18 +38,22 @@ function emptySlot(c: CampaignState): string {
 function enemySummary(list: EnemyKind[]): string {
   const counts = new Map<EnemyKind, number>();
   for (const k of list) counts.set(k, (counts.get(k) ?? 0) + 1);
-  return [...counts].map(([k, n]) => `${n} ${ENEMIES[k].name}${n > 1 ? 's' : ''}`).join(', ');
+  const plural = (w: string) => (w.endsWith('man') ? `${w.slice(0, -3)}men` : `${w}s`);
+  return [...counts].map(([k, n]) => `${n} ${n > 1 ? plural(ENEMIES[k].name) : ENEMIES[k].name}`).join(', ');
 }
 
 function contractCard(c: CampaignState, o: Contract): string {
   const map = MAPS.find((m) => m.id === o.mapId) ?? MAPS[0];
   const can = canTakeContract(c);
-  return `<article class="contract">
-    <span class="giver">Offered by the ${FACTION_NAMES[o.giver]}</span>
+  const story = o.story ? STORY[o.story] : null;
+  return `<article class="contract ${story ? 'story' : ''}">
+    <span class="giver">${story ? 'Story' : `Optional work for the ${FACTION_NAMES[o.giver]}`}</span>
     <h3>${esc(o.title)}</h3>
+    ${story ? `<p class="intro">${esc(story.intro)}</p>` : ''}
     <p>${esc(map.name)}: ${esc(map.blurb)}</p>
-    <div class="facts"><span>Enemies: <b>${enemySummary(o.enemies)}</b>${c.shadowed > 0 ? ', and the inquisitor who follows you' : ''}</span><span>Reinforcement waves: <b>${o.spawnRounds.length}</b></span><span>Pay: <span class="reward">+${o.reward} Ichor</span>, ${CAMPAIGN.debtPaidPerContract} marks off the debt</span></div>
-    <button class="btn primary" type="button" data-contract="${o.id}" ${can ? '' : 'disabled'}>Take the contract</button>
+    ${story ? `<p class="goal"><b>Goal:</b> ${esc(story.goal)}</p>` : ''}
+    <div class="facts"><span>Enemies: <b>${enemySummary(o.enemies)}</b>${c.shadowed > 0 ? ', and the inquisitor who follows you' : ''}</span><span>Reinforcement waves: <b>${o.spawnRounds.length}</b></span><span>Pay: <span class="reward">+${o.reward} Ichor</span>, ${CAMPAIGN.debtPaidPerContract} marks off the debt${story ? '' : `, but ${CAMPAIGN.optionalInterest} marks of interest for the time`}</span></div>
+    <button class="btn primary" type="button" data-contract="${o.id}" ${can ? '' : 'disabled'}>${story ? 'Go' : 'Take the work'}</button>
   </article>`;
 }
 
@@ -67,10 +72,34 @@ function titheCard(c: CampaignState): string {
   </article>`;
 }
 
+function eventCard(c: CampaignState): string {
+  const id = currentEvent(c)!;
+  const ev = EVENTS[id];
+  return `<article class="event">
+    <h3>${esc(ev.title)}</h3>
+    ${ev.text(c.flags).map((p) => `<p>${esc(p)}</p>`).join('')}
+    <div class="choices">${ev.choices.map((ch, i) => `<button class="btn ${ev.choices.length === 1 ? 'primary' : ''}" type="button" data-choice="${i}">${esc(ch.label)}</button>`).join('')}</div>
+  </article>`;
+}
+
+function optionalSection(c: CampaignState): string {
+  return `<p class="lead">Two jobs are posted at the gate, one from each side of the Limb. Take one, or press on. Work pays, but the debt keeps growing while you do it.</p>
+    ${c.offers.map((o) => contractCard(c, o)).join('')}
+    <button class="btn" type="button" data-skip>Press on without taking work</button>`;
+}
+
+function mainSection(c: CampaignState): { title: string; body: string } {
+  const st = currentStep(c);
+  if (c.titheDue) return { title: 'The collector', body: titheCard(c) };
+  if (st?.kind === 'event') return { title: 'At the gate', body: eventCard(c) };
+  if (st?.kind === 'optional') return { title: 'Work posted at the gate', body: optionalSection(c) };
+  return { title: 'The next contract', body: c.offers.map((o) => contractCard(c, o)).join('') };
+}
+
 function ledger(c: CampaignState): string {
   return `<section class="ledger">
     <h2>The Ledger</h2>
-    <div class="standing"><span><b>Church:</b> ${trustWords(c, 'church')}</span><span><b>Barons:</b> ${trustWords(c, 'barons')}</span></div>
+    <div class="standing"><span><b>Church:</b> ${trustWords(c, 'church')}</span><span><b>Barons:</b> ${trustWords(c, 'barons')}</span><span><b>Pilgrims:</b> ${trustWords(c, 'pilgrims')}</span></div>
     <ol class="entries">${c.ledger.map((e) => `<li class="${e.struck ? 'struck' : ''}"><span>Day ${e.day}</span><span>${esc(e.text)}</span></li>`).join('')}</ol>
   </section>`;
 }
@@ -80,8 +109,8 @@ export function renderGate(el: HTMLElement, c: CampaignState): void {
     const won = c.phase === 'complete';
     el.innerHTML = `<div class="gate-cols">
       <section class="final">
-        <h2>${won ? 'The end of this build' : 'The Tally is gone'}</h2>
-        <p>${won ? `The company survived ${c.contractsDone} contracts in the Long Wound. Act 1's story battles, the Chalk Mother and the first great Spasm arrive in later builds.` : `The company fell after ${c.contractsDone} contract${c.contractsDone === 1 ? '' : 's'}, on day ${c.day}.`}</p>
+        <h2>${won ? 'End of Act 1: The Debt' : 'The Tally is gone'}</h2>
+        <p>${won ? `The Tally survived the Limb: ${c.contractsDone} battles, ${c.day} days. Act 2, the Gut and the Church's lie, comes in a later build.` : `The company fell after ${c.contractsDone} battle${c.contractsDone === 1 ? '' : 's'}, on day ${c.day}.`}</p>
         <p>Debt at the end: ${c.debt} marks. Ichor left: ${c.ichor}. Members standing: ${c.members.length}.</p>
         <button class="btn primary" type="button" data-new>Found a new company</button>
       </section>
@@ -90,10 +119,11 @@ export function renderGate(el: HTMLElement, c: CampaignState): void {
     return;
   }
   const slots = Array.from({ length: Math.max(0, CAMPAIGN.rosterSize - c.members.length) }, () => emptySlot(c)).join('');
+  const main = mainSection(c);
   el.innerHTML = `
     <section><h2>The company</h2><div class="company">${c.members.map((m) => memberCard(c, m)).join('')}${slots}</div></section>
     <div class="gate-cols">
-      <section><h2>${c.titheDue ? 'The collector' : 'Contracts posted at the gate'}</h2><div class="offers">${c.titheDue ? titheCard(c) : c.offers.map((o) => contractCard(c, o)).join('')}</div></section>
+      <section><h2>${main.title}</h2><div class="offers">${main.body}</div></section>
       ${ledger(c)}
     </div>
     <section class="abandon">
@@ -107,11 +137,12 @@ export function renderGate(el: HTMLElement, c: CampaignState): void {
 }
 
 export function gateStatus(c: CampaignState): string {
-  const left = CAMPAIGN.contractsPerTithe - (c.contractsDone % CAMPAIGN.contractsPerTithe);
+  const beat = Math.min(c.step + 1, ACT_1.length);
   return (
+    `<span class="stat">Act 1 <b>${beat}</b> of ${ACT_1.length}</span>` +
     `<span class="stat">Day <b>${c.day}</b></span>` +
     `<span class="stat">Ichor <b style="color:var(--ichor)">${c.ichor}</b></span>` +
     `<span class="stat">Debt <b>${c.debt}</b> marks</span>` +
-    `<span class="stat">${c.titheDue ? '<b style="color:var(--threat)">Tithe due</b>' : `Tithe in <b>${left}</b> contract${left === 1 ? '' : 's'}`}</span>`
+    (c.titheDue ? '<span class="stat"><b style="color:var(--threat)">Tithe due</b></span>' : '')
   );
 }

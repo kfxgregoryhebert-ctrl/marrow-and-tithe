@@ -1,11 +1,12 @@
 import { abilityTargets, createBattle, endTurn, moveTargets, performAbility, performMove, type Scenario } from '../src/core/battle';
 import { living, unitAt } from '../src/core/board';
 import { RULES } from '../src/core/data';
+import { strikeTargetsFrom } from '../src/core/enemyAI';
 import { DEFAULT_SEED, RIB_HOLLOW } from '../src/core/scenarios';
 import type { BattleState, EnemyKind, SquadKind, Unit } from '../src/core/types';
 
 const SQUAD_CH: Record<string, SquadKind> = { W: 'warden', L: 'leech', T: 'tithe' };
-const ENEMY_CH: Record<string, EnemyKind> = { H: 'husk', S: 'spitter', P: 'penitent', I: 'inquisitor' };
+const ENEMY_CH: Record<string, EnemyKind> = { H: 'husk', S: 'spitter', P: 'penitent', I: 'inquisitor', K: 'pikeman', C: 'chanter', M: 'chalkMother' };
 
 /** Build a scenario from a picture: . floor, # wall, O pit, W/L/T squad, H/S/P/I enemies. */
 function scenario(rows: string[], spawnRounds: number[] = []): Scenario {
@@ -21,8 +22,8 @@ function scenario(rows: string[], spawnRounds: number[] = []): Scenario {
 }
 
 /** Create a battle without the opening enemy move, so tests control positions exactly. */
-function battle(rows: string[], spawnRounds: number[] = []): BattleState {
-  const { state } = createBattle(scenario(rows, spawnRounds), 1);
+function battle(rows: string[], spawnRounds: number[] = [], extra: Partial<Scenario> = {}): BattleState {
+  const { state } = createBattle({ ...scenario(rows, spawnRounds), ...extra }, 1);
   // createBattle plans enemies; restore the drawn positions and clear strikes.
   const sc = scenario(rows, spawnRounds);
   const enemies = state.units.filter((u) => u.side === 'enemy');
@@ -74,7 +75,7 @@ describe('displacement', () => {
   it('a displaced enemy loses its telegraphed strike', () => {
     const s = battle(['......', 'WH....', '......', '.....I']);
     const husk = first(s, 'husk');
-    s.strikes = [{ by: husk.id, from: { x: 1, y: 1 }, target: { x: 0, y: 1 }, damage: 2 }];
+    s.strikes = [{ by: husk.id, from: { x: 1, y: 1 }, target: { x: 0, y: 1 }, damage: 2, quieting: 0 }];
     performAbility(s, first(s, 'warden').id, 'shove', { x: 1, y: 1 });
     expect(s.strikes).toHaveLength(0);
   });
@@ -93,7 +94,7 @@ describe('enemy phase', () => {
     const s = battle(['W.....', '.HI...', '......', '......']);
     const inq = first(s, 'inquisitor');
     const husk = first(s, 'husk');
-    s.strikes = [{ by: inq.id, from: { x: 2, y: 1 }, target: { x: 1, y: 1 }, damage: 3 }];
+    s.strikes = [{ by: inq.id, from: { x: 2, y: 1 }, target: { x: 1, y: 1 }, damage: 3, quieting: 0 }];
     endTurn(s);
     expect(husk.hp).toBe(husk.maxHp - 3);
   });
@@ -154,7 +155,7 @@ describe('Ichor, Quieting and Dread', () => {
     const s = battle(['WL......', '........', '.......H']);
     const l = first(s, 'leech');
     l.hp = 1;
-    s.strikes = [{ by: first(s, 'husk').id, from: { x: 7, y: 2 }, target: { x: 1, y: 0 }, damage: 2 }];
+    s.strikes = [{ by: first(s, 'husk').id, from: { x: 7, y: 2 }, target: { x: 1, y: 0 }, damage: 2, quieting: 0 }];
     endTurn(s);
     expect(l.dead).toBe(true);
     expect(first(s, 'warden').dread).toBe(RULES.dreadOnAllyLost);
@@ -192,5 +193,81 @@ describe('the Rib Hollow scenario', () => {
     expect(s.spawns).toHaveLength(1);
     endTurn(s); // it arrives
     expect(living(s, 'enemy')).toHaveLength(1);
+  });
+});
+
+describe('Act 1 enemies', () => {
+  it('a Pikeman strikes 1–2 tiles away in a straight line, but not 3', () => {
+    const s = battle(['W.K.....', '........', '.......H']);
+    const pike = first(s, 'pikeman');
+    expect(strikeTargetsFrom({ s, events: [] }, pike, { x: 2, y: 0 })).toContainEqual({ x: 0, y: 0 });
+    expect(strikeTargetsFrom({ s, events: [] }, pike, { x: 3, y: 0 })).toHaveLength(0);
+  });
+
+  it("a Chanter's mark adds Quieting instead of damage", () => {
+    const s = battle(['W.C.....', '........', '.......H']);
+    const w = first(s, 'warden');
+    const ch = first(s, 'chanter');
+    s.strikes = [{ by: ch.id, from: { x: 2, y: 0 }, target: { x: 0, y: 0 }, damage: 0, quieting: 1 }];
+    endTurn(s);
+    expect(w.quieting).toBe(1);
+    expect(w.hp).toBe(w.maxHp);
+  });
+
+  it('a Quieting strike on a unit at Quieting 3 turns it to chalk', () => {
+    const s = battle(['WL.C....', '........', '.......H']);
+    const w = first(s, 'warden');
+    w.quieting = 3;
+    s.strikes = [{ by: first(s, 'chanter').id, from: { x: 3, y: 0 }, target: { x: 0, y: 0 }, damage: 0, quieting: 1 }];
+    endTurn(s);
+    expect(w.deathCause).toBe('quiet');
+    expect(s.tiles[0][0]).toBe('wall');
+  });
+
+  it('the Benediction hits its target and the four tiles around it', () => {
+    const s = battle(['WL......', '........', '.....M..']);
+    const l = first(s, 'leech');
+    const m = first(s, 'chalkMother');
+    s.strikes = [{ by: m.id, from: { x: 5, y: 2 }, target: { x: 0, y: 0 }, area: [{ x: 1, y: 0 }, { x: 0, y: 1 }], damage: 2, quieting: 1 }];
+    endTurn(s);
+    expect(l.hp).toBe(l.maxHp - 2);
+    expect(l.quieting).toBe(1);
+  });
+
+  it('the Chalk Mother is too heavy to shove: she stays and takes the bump', () => {
+    const s = battle(['WMO.....', '........', '.......H']);
+    const m = first(s, 'chalkMother');
+    performAbility(s, first(s, 'warden').id, 'shove', { x: 1, y: 0 });
+    expect([m.x, m.y]).toEqual([1, 0]);
+    expect(m.hp).toBe(m.maxHp - RULES.bumpDamage);
+  });
+
+  it('a Hook cannot drag the Chalk Mother', () => {
+    const s = battle(['T..M....', '........', '.......H']);
+    performAbility(s, first(s, 'tithe').id, 'hook', { x: 3, y: 0 });
+    expect(first(s, 'chalkMother').x).toBe(3);
+  });
+});
+
+describe('objectives', () => {
+  it('a boss battle is won when the boss falls, even with other enemies standing', () => {
+    const s = battle(['WM......', '........', '.......H'], [], { objective: { type: 'boss' } });
+    first(s, 'chalkMother').hp = 1;
+    performAbility(s, first(s, 'warden').id, 'strike', { x: 1, y: 0 });
+    expect(s.phase).toBe('won');
+  });
+
+  it('a survive battle is won once its rounds have passed', () => {
+    const s = battle(['W.......', '........', '........', '........', '........', '.......P'], [], { objective: { type: 'survive', rounds: 2 } });
+    endTurn(s);
+    expect(s.phase).toBe('player');
+    endTurn(s);
+    expect(s.phase).toBe('won');
+  });
+
+  it('a battle can set its own Spasm interval', () => {
+    const s = battle(['W.......', '........', '.......P'], [], { spasmInterval: 2 });
+    endTurn(s);
+    expect(s.tiles.flat()).toContain('crack');
   });
 });

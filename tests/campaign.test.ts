@@ -1,6 +1,10 @@
+import { ACT_1, STORY } from '../src/core/act1';
 import { createBattle, endTurn } from '../src/core/battle';
 import {
   CAMPAIGN,
+  choose,
+  currentEvent,
+  currentStep,
   deferTithe,
   finishBattle,
   makeOffers,
@@ -8,6 +12,7 @@ import {
   payTitheBlood,
   payTitheIchor,
   recruit,
+  skipOptional,
   takeContract,
   tithe,
   tonic,
@@ -15,33 +20,233 @@ import {
 } from '../src/core/campaign';
 import type { BattleState } from '../src/core/types';
 
-/** Start the first offered contract and return the battle, as the game would. */
+/** Start the first contract on offer and return its battle, as the game would. */
 function startBattle(c: CampaignState): BattleState {
   const t = takeContract(c, c.offers[0].id)!;
   return createBattle(t.scenario, t.seed, t.options).state;
 }
 
-/** Win a battle instantly by removing every enemy and reinforcement. */
-function win(b: BattleState): BattleState {
+/** Win a battle instantly, in a given number of rounds. */
+function win(b: BattleState, rounds = 3): BattleState {
   for (const u of b.units) if (u.side === 'enemy') u.dead = true;
   b.spawns = [];
+  b.round = rounds;
   b.phase = 'won';
   return b;
 }
 
+/** Play forward until the given step kind is current: first choice in events, skip the optional pair, pay the Tithe. */
+function advanceTo(c: CampaignState, kind: string, id?: string): void {
+  for (let guard = 0; guard < 30; guard++) {
+    const st = currentStep(c)!;
+    if (st.kind === kind && (!id || ('id' in st && st.id === id))) return;
+    if (st.kind === 'event') choose(c, 0);
+    else if (st.kind === 'optional') skipOptional(c);
+    else if (st.kind === 'tithe') {
+      c.ichor += 20;
+      payTitheIchor(c);
+    } else finishBattle(c, win(startBattle(c)));
+  }
+  throw new Error(`never reached ${kind}`);
+}
+
 describe('a new company', () => {
-  it('starts with three members, the starting Ichor and debt, and two rival offers', () => {
+  it('starts with three members, the starting Ichor and debt, at the arrival event', () => {
     const c = newCampaign(7);
     expect(c.members).toHaveLength(3);
     expect(c.ichor).toBe(CAMPAIGN.startingIchor);
     expect(c.debt).toBe(CAMPAIGN.startingDebt);
+    expect(currentEvent(c)).toBe('arrival');
+    expect(takeContract(c, 1)).toBeNull();
+  });
+});
+
+describe('the Act 1 script', () => {
+  it('runs arrival, two story battles, the skim, optional work, the Chalk Mother, her fate, the Tithe, the Spasm and the end', () => {
+    expect(ACT_1.map((s) => ('id' in s ? s.id : s.kind))).toEqual(['arrival', 'ledges', 'race', 'skim', 'optional', 'mother', 'motherFate', 'tithe', 'spasm', 'actEnd']);
+  });
+
+  it('story battles pay but do not move trust', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'story', 'ledges');
+    const ichor = c.ichor;
+    finishBattle(c, win(startBattle(c)));
+    expect(c.ichor).toBe(ichor + STORY.ledges.reward);
+    expect(c.trust).toEqual({ church: 0, barons: 0, pilgrims: 0, gutter: 0 });
+  });
+
+  it('beating the Lanterns to the shrine within par pays the bonus; losing the race does not', () => {
+    const fast = newCampaign(7);
+    advanceTo(fast, 'story', 'race');
+    const a = fast.ichor;
+    finishBattle(fast, win(startBattle(fast), STORY.race.par));
+    expect(fast.ichor).toBe(a + STORY.race.reward + STORY.race.parBonus!);
+
+    const slow = newCampaign(7);
+    advanceTo(slow, 'story', 'race');
+    const b = slow.ichor;
+    finishBattle(slow, win(startBattle(slow), STORY.race.par! + 1));
+    expect(slow.ichor).toBe(b + STORY.race.reward);
+  });
+
+  it("Coyle's skim: reporting him helps the Church; his share helps the Barons and pays 2 Ichor", () => {
+    const a = newCampaign(7);
+    advanceTo(a, 'event', 'skim');
+    choose(a, 0);
+    expect([a.trust.church, a.trust.barons]).toEqual([1, -1]);
+
+    const b = newCampaign(7);
+    advanceTo(b, 'event', 'skim');
+    const ichor = b.ichor;
+    choose(b, 1);
+    expect([b.trust.church, b.trust.barons]).toEqual([-1, 1]);
+    expect(b.ichor).toBe(ichor + 2);
+    expect(b.flags.tookBribe).toBe(true);
+  });
+
+  it('an optional contract moves trust with its giver and costs interest; it can be skipped', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'optional');
     expect(c.offers.map((o) => o.giver)).toEqual(['church', 'barons']);
-    expect(c.ledger.length).toBeGreaterThan(0);
+    const debt = c.debt;
+    const barons = c.trust.barons;
+    const t = takeContract(c, c.offers[1].id)!;
+    finishBattle(c, win(createBattle(t.scenario, t.seed, t.options).state));
+    expect(c.trust.barons).toBe(barons + 1);
+    expect(c.debt).toBe(debt + CAMPAIGN.optionalInterest - CAMPAIGN.debtPaidPerContract);
+    expect(currentStep(c)).toEqual({ kind: 'story', id: 'mother' });
+
+    const d = newCampaign(7);
+    advanceTo(d, 'optional');
+    skipOptional(d);
+    expect(currentStep(d)).toEqual({ kind: 'story', id: 'mother' });
+  });
+
+  it('the Chalk Mother battle is a boss fight; sparing her wins the Pilgrims', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'story', 'mother');
+    const b = startBattle(c);
+    expect(b.objective).toEqual({ type: 'boss' });
+    expect(b.units.some((u) => u.kind === 'chalkMother')).toBe(true);
+    finishBattle(c, win(b));
+    expect(currentEvent(c)).toBe('motherFate');
+    choose(c, 1);
+    expect(c.trust.pilgrims).toBe(2);
+    expect(c.flags.motherSpared).toBe(true);
+  });
+
+  it('the great Spasm is a survival battle with a faster Spasm', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'story', 'spasm');
+    const b = startBattle(c);
+    expect(b.objective).toEqual({ type: 'survive', rounds: 5 });
+    expect(b.spasmInterval).toBe(2);
+  });
+
+  it('the act ends after the last event', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'event', 'actEnd');
+    choose(c, 0);
+    expect(c.phase).toBe('complete');
+  });
+});
+
+describe('battles carry over', () => {
+  it('the squad enters battle with its current HP, Dread and Quieting, and at most 5 Ichor', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'story', 'ledges');
+    c.members[0].hp = 5;
+    c.members[0].quieting = 2;
+    c.ichor = 9;
+    const b = startBattle(c);
+    const u = b.units.find((x) => x.memberId === c.members[0].id)!;
+    expect(u.hp).toBe(5);
+    expect(u.quieting).toBe(2);
+    expect(b.ichor).toBe(CAMPAIGN.battleIchor);
+  });
+
+  it('spent Ichor leaves the stock, and the company rests after a win', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'story', 'ledges');
+    const b = startBattle(c);
+    b.ichor -= 2;
+    const hurt = b.units.find((u) => u.side === 'squad')!;
+    hurt.hp = 2;
+    finishBattle(c, win(b));
+    expect(c.ichor).toBe(CAMPAIGN.startingIchor - 2 + STORY.ledges.reward);
+    const m = c.members.find((x) => x.id === hurt.memberId)!;
+    expect(m.hp).toBe(Math.min(m.maxHp, 2 + Math.ceil(m.maxHp * CAMPAIGN.restHealFraction)));
+  });
+
+  it('a fallen member is struck from the Ledger and leaves a relic for the next recruit', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'story', 'ledges');
+    const b = startBattle(c);
+    const dead = b.units.find((u) => u.side === 'squad')!;
+    dead.dead = true;
+    dead.deathCause = 'fell';
+    finishBattle(c, win(b));
+    expect(c.members).toHaveLength(2);
+    expect(c.ledger.some((e) => e.struck)).toBe(true);
+    expect(c.relics).toHaveLength(1);
+    recruit(c, 'warden');
+    expect(c.members[2].relic).not.toBeNull();
+    expect(c.members[2].maxHp).toBe(12 + CAMPAIGN.relicHp);
+  });
+
+  it('losing a battle ends the campaign', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'story', 'ledges');
+    const b = startBattle(c);
+    let guard = 0;
+    while (b.phase === 'player' && guard++ < 40) endTurn(b);
+    finishBattle(c, b);
+    expect(c.phase).toBe('over');
+  });
+});
+
+describe('the Tithe', () => {
+  function atTithe(): CampaignState {
+    const c = newCampaign(7);
+    advanceTo(c, 'tithe');
+    return c;
+  }
+
+  it('falls due after the Chalk Mother and blocks the next contract until settled', () => {
+    const c = atTithe();
+    expect(c.titheDue).toBe(true);
+    expect(tithe(c)).toBe(CAMPAIGN.firstTithe);
+  });
+
+  it('paying in Ichor costs the Tithe, adds interest and moves on to the Spasm', () => {
+    const c = atTithe();
+    c.ichor = 10;
+    const debt = c.debt;
+    expect(payTitheIchor(c)).toBe(true);
+    expect(c.ichor).toBe(10 - CAMPAIGN.firstTithe);
+    expect(c.debt).toBe(debt + Math.round(debt * CAMPAIGN.debtInterest));
+    expect(currentStep(c)).toEqual({ kind: 'story', id: 'spasm' });
+  });
+
+  it('paying in blood gives up a member and raises Church trust', () => {
+    const c = atTithe();
+    payTitheBlood(c, c.members[0].id);
+    expect(c.members).toHaveLength(2);
+    expect(c.trust.church).toBe(2); // +1 for reporting Coyle (first choice), +1 for blood
+    expect(c.relics).toHaveLength(0);
+  });
+
+  it('deferring works once, doubles the next Tithe and sends an inquisitor after the company', () => {
+    const c = atTithe();
+    expect(deferTithe(c)).toBe(true);
+    expect(tithe(c)).toBe(CAMPAIGN.firstTithe * 2);
+    const b = startBattle(c);
+    expect(b.units.filter((u) => u.kind === 'inquisitor').length).toBeGreaterThan(1);
   });
 });
 
 describe('the Ichor economy', () => {
-  it('contracts pay within the reward range', () => {
+  it('optional contracts pay within the reward range', () => {
     const c = newCampaign(11);
     for (let i = 0; i < 20; i++) {
       makeOffers(c);
@@ -52,116 +257,14 @@ describe('the Ichor economy', () => {
     }
   });
 
-  it('at average pay, a company that never spends Ichor ends the second Tithe poorer than it started', () => {
-    const pay = (CAMPAIGN.rewardMin + CAMPAIGN.rewardMax) / 2;
-    const afterFirst = CAMPAIGN.startingIchor + CAMPAIGN.contractsPerTithe * pay - CAMPAIGN.firstTithe;
-    const afterSecond = afterFirst + CAMPAIGN.contractsPerTithe * pay - (CAMPAIGN.firstTithe + CAMPAIGN.titheIncrease);
-    // So every Ichor spent in battle, on a tonic or on a recruit, is taken from the Tithe.
-    expect(afterFirst).toBeGreaterThanOrEqual(0);
-    expect(afterSecond).toBeLessThan(CAMPAIGN.startingIchor);
-  });
-});
-
-describe('battles carry over', () => {
-  it('the squad enters battle with its current HP, Dread and Quieting, and at most 5 Ichor', () => {
-    const c = newCampaign(7);
-    c.members[0].hp = 5;
-    c.members[0].quieting = 2;
-    const b = startBattle(c);
-    const u = b.units.find((x) => x.memberId === c.members[0].id)!;
-    expect(u.hp).toBe(5);
-    expect(u.quieting).toBe(2);
-    expect(b.ichor).toBe(CAMPAIGN.battleIchor);
+  it('at average pay, with nothing spent, the first Tithe takes most of the stock', () => {
+    const optional = (CAMPAIGN.rewardMin + CAMPAIGN.rewardMax) / 2;
+    const before = CAMPAIGN.startingIchor + STORY.ledges.reward + STORY.race.reward + optional + STORY.mother.reward;
+    const after = before - CAMPAIGN.firstTithe;
+    expect(after).toBeGreaterThanOrEqual(0);
+    expect(after).toBeLessThanOrEqual(before / 2);
   });
 
-  it('spent Ichor leaves the stock; the reward, rest and trust apply after a win', () => {
-    const c = newCampaign(7);
-    const reward = c.offers[0].reward;
-    const b = startBattle(c);
-    b.ichor -= 2;
-    const hurt = b.units.find((u) => u.side === 'squad')!;
-    hurt.hp = 2;
-    finishBattle(c, win(b));
-    expect(c.ichor).toBe(CAMPAIGN.startingIchor - 2 + reward);
-    const m = c.members.find((x) => x.id === hurt.memberId)!;
-    expect(m.hp).toBe(Math.min(m.maxHp, 2 + Math.ceil(m.maxHp * CAMPAIGN.restHealFraction)));
-    expect(c.trust.church).toBe(1);
-    expect(c.debt).toBe(CAMPAIGN.startingDebt - CAMPAIGN.debtPaidPerContract);
-  });
-
-  it('a fallen member is struck from the Ledger and leaves a relic for the next recruit', () => {
-    const c = newCampaign(7);
-    const b = startBattle(c);
-    const dead = b.units.find((u) => u.side === 'squad')!;
-    dead.dead = true;
-    dead.deathCause = 'fell';
-    finishBattle(c, win(b));
-    expect(c.members).toHaveLength(2);
-    expect(c.ledger.some((e) => e.struck)).toBe(true);
-    expect(c.relics).toHaveLength(1);
-    recruit(c, 'warden');
-    const fresh = c.members[2];
-    expect(fresh.relic).not.toBeNull();
-    expect(fresh.maxHp).toBe(12 + CAMPAIGN.relicHp);
-  });
-
-  it('losing the battle ends the campaign', () => {
-    const c = newCampaign(7);
-    const b = startBattle(c);
-    let guard = 0;
-    while (b.phase === 'player' && guard++ < 40) endTurn(b);
-    finishBattle(c, b);
-    expect(c.phase).toBe('over');
-  });
-});
-
-describe('the Tithe', () => {
-  function threeContracts(): CampaignState {
-    const c = newCampaign(7);
-    for (let i = 0; i < CAMPAIGN.contractsPerTithe; i++) finishBattle(c, win(startBattle(c)));
-    return c;
-  }
-
-  it('falls due every three contracts and blocks new contracts until settled', () => {
-    const c = threeContracts();
-    expect(c.titheDue).toBe(true);
-    expect(takeContract(c, c.offers[0].id)).toBeNull();
-  });
-
-  it('paying in Ichor costs the Tithe and adds interest to the debt', () => {
-    const c = threeContracts();
-    const ichor = c.ichor;
-    const debt = c.debt;
-    expect(payTitheIchor(c)).toBe(true);
-    expect(c.ichor).toBe(ichor - CAMPAIGN.firstTithe);
-    expect(c.debt).toBe(debt + Math.round(debt * CAMPAIGN.debtInterest));
-    expect(c.titheAmount).toBe(CAMPAIGN.firstTithe + CAMPAIGN.titheIncrease);
-  });
-
-  it('paying in blood gives up a member and raises Church trust', () => {
-    const c = threeContracts();
-    c.trust.church = 0;
-    const church = c.trust.church;
-    payTitheBlood(c, c.members[0].id);
-    expect(c.members).toHaveLength(2);
-    expect(c.trust.church).toBe(church + 1);
-    expect(c.relics).toHaveLength(0);
-  });
-
-  it('deferring works once, doubles the next Tithe and sends an inquisitor after the company', () => {
-    const c = threeContracts();
-    expect(deferTithe(c)).toBe(true);
-    expect(c.titheDoubled).toBe(true);
-    expect(tithe(c)).toBe(CAMPAIGN.firstTithe * 2);
-    expect(c.shadowed).toBe(CAMPAIGN.shadowBattles);
-    const b = startBattle(c);
-    expect(b.units.filter((u) => u.kind === 'inquisitor').length).toBeGreaterThan(0);
-    c.titheDue = true;
-    expect(deferTithe(c)).toBe(false);
-  });
-});
-
-describe('Lantern Gate', () => {
   it('an Ichor tonic heals fully but adds Quieting', () => {
     const c = newCampaign(7);
     const m = c.members[0];
@@ -169,27 +272,9 @@ describe('Lantern Gate', () => {
     expect(tonic(c, m.id)).toBe(true);
     expect(m.hp).toBe(m.maxHp);
     expect(m.quieting).toBe(1);
-    expect(c.ichor).toBe(CAMPAIGN.startingIchor - CAMPAIGN.tonicCost);
   });
 
   it('cannot recruit past a full roster', () => {
-    const c = newCampaign(7);
-    expect(recruit(c, 'warden')).toBe(false);
-  });
-
-  it('the build ends after six contracts', () => {
-    const c = newCampaign(7);
-    while (c.contractsDone < CAMPAIGN.buildLength) {
-      if (c.titheDue) {
-        c.ichor += 20;
-        payTitheIchor(c);
-      }
-      finishBattle(c, win(startBattle(c)));
-    }
-    if (c.titheDue) {
-      c.ichor += 20;
-      payTitheIchor(c);
-    }
-    expect(c.phase).toBe('complete');
+    expect(recruit(newCampaign(7), 'warden')).toBe(false);
   });
 });

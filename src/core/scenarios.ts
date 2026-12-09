@@ -40,6 +40,8 @@ export interface BattleMap {
   squad: { x: number; y: number }[];
   /** Enemies start on floor tiles in these rows. */
   enemyRows: number[];
+  /** Used only by story battles, never by optional contracts. */
+  storyOnly?: boolean;
 }
 
 export const MAPS: BattleMap[] = [
@@ -96,5 +98,49 @@ export const MAPS: BattleMap[] = [
       { x: 5, y: 7 },
     ],
     enemyRows: [0, 1, 3],
+  },
+  {
+    id: 'pilgrim-shrine',
+    name: 'The Pilgrim Shrine',
+    blurb: 'A chalk altar on a ledge of white, still flesh, where the Pilgrims sing the Quiet.',
+    map: [
+      '..#..#..',
+      '........',
+      '.O....O.',
+      '...##...',
+      '........',
+      '.#....#.',
+      '........',
+      '........',
+    ],
+    squad: [
+      { x: 2, y: 7 },
+      { x: 4, y: 7 },
+      { x: 5, y: 6 },
+    ],
+    enemyRows: [0, 1],
+    storyOnly: true,
+  },
+  {
+    id: 'spasm-split',
+    name: 'The Split',
+    blurb: 'The Limb tears open as the Sleeper convulses. The ground will not hold for long.',
+    map: [
+      '........',
+      '..O..O..',
+      '........',
+      '#......#',
+      '...OO...',
+      '........',
+      '.#....#.',
+      '........',
+    ],
+    squad: [
+      { x: 1, y: 7 },
+      { x: 3, y: 7 },
+      { x: 6, y: 7 },
+    ],
+    enemyRows: [0, 2],
+    storyOnly: true,
   },
 ];

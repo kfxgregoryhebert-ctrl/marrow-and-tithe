@@ -18,6 +18,7 @@ const C = {
   crack: 0xf08a3c,
   crackFill: 0x5a2b18,
   threat: 0xe04a35,
+  quiet: 0xa47fd1,
   ichor: 0xf0b72f,
   white: 0xffffff,
   bone: 0xd9cbb4,
@@ -91,7 +92,7 @@ export class BattleScene extends Phaser.Scene {
       this.drawHp(t, u);
       const badge = u.side === 'squad' ? `${u.quieting ? 'Q' + u.quieting : ''}${u.dread >= 3 ? ' !' : ''}`.trim() : '';
       t.badge.setText(badge).setVisible(!!badge);
-      t.sprite.setScale(((TILE * 0.78) / TEX) * (u.id === h.selected ? 1.06 : 1));
+      t.sprite.setScale(this.tokenScale(u) * (u.id === h.selected ? 1.06 : 1));
       if (u.id === h.selected) t.sprite.setTint(0xfff1c8);
     }
     for (const [id, t] of this.tokens) {
@@ -120,8 +121,17 @@ export class BattleScene extends Phaser.Scene {
   private drawTiles(s: BattleState, h: Highlights): void {
     this.last = structuredClone(s);
     const g = this.tilesG.clear();
-    const danger = new Map<string, number>();
-    for (const st of s.strikes) danger.set(`${st.target.x},${st.target.y}`, (danger.get(`${st.target.x},${st.target.y}`) ?? 0) + st.damage);
+    // What will land on each tile next enemy phase: damage and Quieting, added up across strikes.
+    const danger = new Map<string, { dmg: number; q: number }>();
+    for (const st of s.strikes)
+      for (const p of [st.target, ...(st.area ?? [])]) {
+        if (p.x < 0 || p.y < 0 || p.x >= s.width || p.y >= s.height) continue;
+        const k = `${p.x},${p.y}`;
+        const d = danger.get(k) ?? { dmg: 0, q: 0 };
+        d.dmg += st.damage;
+        d.q += st.quieting;
+        danger.set(k, d);
+      }
     for (const t of this.dmgTexts) t.destroy();
     this.dmgTexts = [];
 
@@ -147,8 +157,9 @@ export class BattleScene extends Phaser.Scene {
         }
         const d = danger.get(`${x},${y}`);
         if (d) {
-          g.fillStyle(C.threat, 0.38).fillRoundedRect(px, py, w, w, 4);
-          this.dmgTexts.push(this.add.text(px + w - 4, py + 2, `−${d}`, { fontFamily: 'Alegreya Sans, sans-serif', fontSize: '15px', fontStyle: 'bold', color: '#ffd9d2' }).setOrigin(1, 0).setDepth(6));
+          g.fillStyle(d.dmg ? C.threat : C.quiet, d.dmg ? 0.38 : 0.32).fillRoundedRect(px, py, w, w, 4);
+          const label = [d.dmg ? `−${d.dmg}` : '', d.q ? `Q+${d.q}` : ''].filter(Boolean).join(' ');
+          this.dmgTexts.push(this.add.text(px + w - 4, py + 2, label, { fontFamily: 'Alegreya Sans, sans-serif', fontSize: '15px', fontStyle: 'bold', color: d.dmg ? '#ffd9d2' : '#e6d8fb' }).setOrigin(1, 0).setDepth(6));
         }
       }
     }
@@ -175,8 +186,9 @@ export class BattleScene extends Phaser.Scene {
       const x2 = this.cx(st.target.x), y2 = this.cy(st.target.y);
       const ang = Math.atan2(y2 - y1, x2 - x1);
       const ex = x2 - Math.cos(ang) * 14, ey = y2 - Math.sin(ang) * 14;
-      g.lineStyle(4, C.threat, 0.95).lineBetween(x1, y1, ex, ey);
-      g.fillStyle(C.threat).fillTriangle(
+      const color = st.damage ? C.threat : C.quiet;
+      g.lineStyle(4, color, 0.95).lineBetween(x1, y1, ex, ey);
+      g.fillStyle(color).fillTriangle(
         ex + Math.cos(ang) * 10, ey + Math.sin(ang) * 10,
         ex + Math.cos(ang + 2.4) * 10, ey + Math.sin(ang + 2.4) * 10,
         ex + Math.cos(ang - 2.4) * 10, ey + Math.sin(ang - 2.4) * 10,
@@ -184,8 +196,13 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  /** Bosses stand a little larger than everyone else. */
+  private tokenScale(u: Unit): number {
+    return ((TILE * (u.kind === 'chalkMother' ? 0.94 : 0.78)) / TEX);
+  }
+
   private makeToken(u: Unit): Token {
-    const sprite = this.add.image(0, -4, `unit-${u.kind}`).setScale((TILE * 0.78) / TEX);
+    const sprite = this.add.image(0, -4, `unit-${u.kind}`).setScale(this.tokenScale(u));
     const hp = this.add.graphics();
     const badge = this.add.text(-TILE / 2 + 4, -TILE / 2 + 3, '', { fontFamily: 'Alegreya Sans, sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#f0b72f', backgroundColor: '#000000', padding: { x: 3, y: 1 } });
     const root = this.add.container(this.cx(u.x), this.cy(u.y), [sprite, hp, badge]).setDepth(10);
@@ -258,6 +275,21 @@ export class BattleScene extends Phaser.Scene {
           await this.wait(110);
           t.sprite.clearTint();
           await this.wait(90);
+          break;
+        }
+        case 'unmoved': {
+          const t = this.tokens.get(e.unit);
+          if (!t) break;
+          this.floatText(t.root.x, t.root.y - 16, 'unmoved', '#cfc6b8');
+          await this.tween({ targets: t.root, x: t.root.x + 4, duration: 50, yoyo: true, repeat: 2 });
+          break;
+        }
+        case 'quieting': {
+          const t = this.tokens.get(e.unit);
+          if (t && e.byEnemy) {
+            this.floatText(t.root.x, t.root.y - 18, `Q${e.level}`, '#c9b2ec');
+            await this.wait(160);
+          }
           break;
         }
         case 'heal': {

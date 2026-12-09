@@ -1,8 +1,8 @@
 // The primitive things that happen to units: damage, healing, death, being pushed or dragged.
 // Each records GameEvents so the view can animate them in order.
 import { inBounds, living, tileAt, unitAt } from './board';
-import { RULES } from './data';
-import type { BattleState, DeathCause, GameEvent, Pos, Unit } from './types';
+import { ENEMIES, RULES } from './data';
+import type { BattleState, DeathCause, EnemyKind, GameEvent, Pos, Unit } from './types';
 
 export interface Ctx {
   s: BattleState;
@@ -29,6 +29,19 @@ export function heal(c: Ctx, u: Unit, amount: number): void {
   if (u.hp > u.maxHp / 2) u.halfHpTriggered = false;
   if (u.hp > before) c.events.push({ type: 'heal', unit: u.id, amount: u.hp - before, hpAfter: u.hp });
 }
+
+/** Add Quieting to a squad unit. At the maximum it turns to chalk where it stands and becomes a wall. */
+export function addQuieting(c: Ctx, u: Unit, amount: number, byEnemy = false): void {
+  if (u.dead || u.side !== 'squad' || amount <= 0) return;
+  u.quieting = Math.min(RULES.maxQuieting, u.quieting + amount);
+  c.events.push({ type: 'quieting', unit: u.id, level: u.quieting, byEnemy });
+  if (u.quieting >= RULES.maxQuieting) {
+    c.s.tiles[u.y][u.x] = 'wall';
+    kill(c, u, 'quiet');
+  }
+}
+
+export const isHeavy = (u: Unit) => u.side === 'enemy' && !!ENEMIES[u.kind as EnemyKind].heavy;
 
 export function addDread(u: Unit, amount: number): void {
   u.dread = Math.max(0, Math.min(RULES.maxDread, u.dread + amount));
@@ -63,6 +76,11 @@ export function displace(c: Ctx, u: Unit, to: Pos): void {
 /** Push one tile in direction (dx, dy). Walls and the edge deal bump damage; a unit in the way takes it too. */
 export function push(c: Ctx, u: Unit, dx: number, dy: number): void {
   const to = { x: u.x + dx, y: u.y + dy };
+  if (isHeavy(u)) {
+    c.events.push({ type: 'unmoved', unit: u.id });
+    damage(c, u, RULES.bumpDamage);
+    return;
+  }
   if (!inBounds(c.s, to) || tileAt(c.s, to) === 'wall') {
     c.events.push({ type: 'bump', unit: u.id, into: to });
     damage(c, u, RULES.bumpDamage);
@@ -80,6 +98,10 @@ export function push(c: Ctx, u: Unit, dx: number, dy: number): void {
 
 /** Drag `u` toward `toward` one tile at a time until adjacent or blocked. Pits on the way swallow it. */
 export function drag(c: Ctx, u: Unit, toward: Pos): void {
+  if (isHeavy(u)) {
+    c.events.push({ type: 'unmoved', unit: u.id });
+    return;
+  }
   const dx = Math.sign(toward.x - u.x);
   const dy = Math.sign(toward.y - u.y);
   while (!u.dead && Math.abs(toward.x - u.x) + Math.abs(toward.y - u.y) > 1) {

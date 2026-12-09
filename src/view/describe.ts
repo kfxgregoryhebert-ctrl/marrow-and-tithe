@@ -38,7 +38,10 @@ export function describe(e: GameEvent, s: BattleState): string | null {
     case 'spawnBlocked':
       return `${name(e.by)} blocks the wound.`;
     case 'quieting':
+      if (e.byEnemy) return `${name(e.unit)} grows quieter (${e.level}/4).`;
       return e.level === 2 ? `${name(e.unit)} grows strong on ichor (+1 damage).` : null;
+    case 'unmoved':
+      return `${name(e.unit)} does not budge.`;
     case 'round':
       return `Round ${e.round}.`;
     case 'phase':

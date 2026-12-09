@@ -67,6 +67,36 @@ const DRAW: Record<UnitKind, Draw> = {
     g.fillPoints(mitre, true).strokePoints(mitre, true);
     g.lineStyle(s(3), ICHOR).lineBetween(s(20), s(10), s(20), s(30)).lineBetween(s(14), s(17), s(26), s(17));
   },
+  pikeman: (g) => {
+    // A Baron soldier: kettle helm over a rust tabard, a pike slanting behind.
+    g.lineStyle(s(2.5), 0x8a7a63).lineBetween(s(31), s(3), s(12), s(37));
+    g.fillStyle(0xb7b0a2).fillTriangle(s(31), s(1), s(34), s(6), s(28), s(6));
+    g.fillStyle(RUST).lineStyle(s(2), BRUISE_DARK);
+    g.fillRoundedRect(s(10), s(20), s(20), s(17), s(3)).strokeRoundedRect(s(10), s(20), s(20), s(17), s(3));
+    g.fillStyle(0x9a948a).fillEllipse(s(20), s(15), s(24), s(8)).strokeEllipse(s(20), s(15), s(24), s(8));
+    g.fillCircle(s(20), s(12), s(7));
+    g.fillStyle(BRUISE_DARK).fillRect(s(15), s(17), s(10), s(3));
+  },
+  chanter: (g) => {
+    // A thin pale pilgrim, mouth open in song, ringed by the Quiet.
+    g.lineStyle(s(1.5), 0xb9a6d1, 0.9).strokeCircle(s(20), s(19), s(17));
+    g.fillStyle(CHALK).lineStyle(s(2), BRUISE_DARK);
+    const robe = pts(20, 6, 30, 36, 10, 36);
+    g.fillPoints(robe, true).strokePoints(robe, true);
+    g.fillCircle(s(20), s(13), s(7)).strokeCircle(s(20), s(13), s(7));
+    g.fillStyle(BRUISE_DARK).fillEllipse(s(20), s(15), s(4), s(5)).fillCircle(s(17.5), s(11.5), s(1.2)).fillCircle(s(22.5), s(11.5), s(1.2));
+  },
+  chalkMother: (g) => {
+    // The Pilgrims' leader: a broad chalk figure under a halo of ichor-gold.
+    g.lineStyle(s(2), ICHOR).strokeEllipse(s(20), s(7), s(22), s(6));
+    g.fillStyle(0xe8e2d6).lineStyle(s(2), BRUISE_DARK);
+    g.fillRoundedRect(s(5), s(20), s(30), s(18), s(4)).strokeRoundedRect(s(5), s(20), s(30), s(18), s(4));
+    g.fillCircle(s(20), s(19), s(12)).strokeCircle(s(20), s(19), s(12));
+    g.fillRect(s(6), s(21), s(28), s(15));
+    g.fillStyle(BRUISE_DARK).fillEllipse(s(20), s(21), s(12), s(15));
+    g.fillStyle(ICHOR).fillCircle(s(17), s(19), s(1.6)).fillCircle(s(23), s(19), s(1.6));
+    g.lineStyle(s(1.2), 0xb0a796).lineBetween(s(10), s(26), s(13), s(34)).lineBetween(s(30), s(25), s(27), s(33));
+  },
 };
 
 export function makeUnitTextures(scene: Phaser.Scene): void {

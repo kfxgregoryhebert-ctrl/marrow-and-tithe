@@ -16,8 +16,9 @@ When a rule changes, change `src/core/data.ts` (or the core logic), add or updat
 
 - `src/core/` — the rules. Pure TypeScript: no Phaser, no DOM. Functions take a `BattleState`, mutate it and return `GameEvent[]` describing what happened, in order.
   - `data.ts` numbers and unit/ability definitions · `battle.ts` set-up, player actions, enemy phase · `abilities.ts` targeting and effects · `effects.ts` damage, death, push, drag · `enemyAI.ts` enemy choices · `board.ts` grid helpers and the seeded RNG · `scenarios.ts` maps.
+  - `act1.ts` Act 1's script: the order of beats, story battles, events and their choices, and all their words. Writers can edit it without touching rules.
   - `campaign.ts` the company between battles: roster, Ichor stock, debt, the Tithe, contracts, relics, recruits, Ledger. Its numbers are in `CAMPAIGN` at the top.
-- `src/app.ts` — switches between Lantern Gate and battles, and saves the game in the browser (`localStorage`, key `marrow-and-tithe/save-v2`; bump the version when the save shape changes).
+- `src/app.ts` — switches between Lantern Gate and battles, and saves the game in the browser (`localStorage`, key `marrow-and-tithe/save-v3`; bump the version when the save shape changes).
 - `src/view/` — presentation. `gate.ts` renders Lantern Gate. `BattleScene.ts` (Phaser) draws the board and animates events; `controller.ts` holds state, undo and selection; `panel.ts` renders the DOM side panel; `textures.ts` draws placeholder unit art in code.
 - `tests/` — Vitest tests for the rules.
 

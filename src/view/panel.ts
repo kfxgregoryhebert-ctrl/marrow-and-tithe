@@ -1,7 +1,7 @@
 // The side panel, status bar and end screen, rendered as plain DOM from the controller.
 import { unitById } from '../core/board';
 import { ABILITIES, ENEMIES, RULES, SQUAD } from '../core/data';
-import { enemiesRemaining } from '../core/battle';
+import { bossOf, enemiesRemaining } from '../core/battle';
 import { abilityTargets } from '../core/battle';
 import type { EnemyKind, SquadKind } from '../core/types';
 import type { Controller, Mode } from './controller';
@@ -38,6 +38,17 @@ export function bindPanel(ctl: Controller, onReturn: () => void): void {
   ctl.onChange(() => render(ctl));
 }
 
+/** The battle's win condition, in a few words for the status bar. */
+function goal(s: Controller['state']): string {
+  const o = s.objective;
+  if (o.type === 'survive') return `Survive: round ${Math.min(s.round, o.rounds)} of ${o.rounds}`;
+  if (o.type === 'boss') {
+    const b = bossOf(s);
+    return b ? `Boss: ${ENEMIES[b.kind as EnemyKind].name} ${Math.max(0, b.hp)}/${b.maxHp}` : 'Bring down the boss';
+  }
+  return 'Kill every enemy';
+}
+
 function render(ctl: Controller): void {
   const s = ctl.state;
   const playing = s.phase === 'player' && !ctl.busy;
@@ -46,8 +57,9 @@ function render(ctl: Controller): void {
   $('status').innerHTML =
     `<span class="stat">Round <b>${s.round}</b></span>` +
     `<span class="stat">Ichor <span class="pips">${pips(RULES.ichorPool, s.ichor, 'pip')}</span></span>` +
-    `<span class="stat">Spasm <span class="pips">${pips(RULES.spasmInterval, RULES.spasmInterval - s.spasmIn, 'seg')}</span>${s.spasmIn === 1 ? ' <b style="color:var(--crack)">next</b>' : ''}</span>` +
-    `<span class="stat">Enemies <b>${enemiesRemaining(s)}</b></span>`;
+    `<span class="stat">Spasm <span class="pips">${pips(s.spasmInterval, s.spasmInterval - s.spasmIn, 'seg')}</span>${s.spasmIn === 1 ? ' <b style="color:var(--crack)">next</b>' : ''}</span>` +
+    `<span class="stat">Enemies <b>${enemiesRemaining(s)}</b></span>` +
+    `<span class="stat objective">${goal(s)}</span>`;
 
   $('tabs').innerHTML = s.units
     .filter((u) => u.side === 'squad')
