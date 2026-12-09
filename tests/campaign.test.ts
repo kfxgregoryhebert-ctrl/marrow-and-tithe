@@ -3,6 +3,7 @@ import {
   CAMPAIGN,
   deferTithe,
   finishBattle,
+  makeOffers,
   newCampaign,
   payTitheBlood,
   payTitheIchor,
@@ -36,6 +37,28 @@ describe('a new company', () => {
     expect(c.debt).toBe(CAMPAIGN.startingDebt);
     expect(c.offers.map((o) => o.giver)).toEqual(['church', 'barons']);
     expect(c.ledger.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the Ichor economy', () => {
+  it('contracts pay within the reward range', () => {
+    const c = newCampaign(11);
+    for (let i = 0; i < 20; i++) {
+      makeOffers(c);
+      for (const o of c.offers) {
+        expect(o.reward).toBeGreaterThanOrEqual(CAMPAIGN.rewardMin);
+        expect(o.reward).toBeLessThanOrEqual(CAMPAIGN.rewardMax);
+      }
+    }
+  });
+
+  it('at average pay, a company that never spends Ichor ends the second Tithe poorer than it started', () => {
+    const pay = (CAMPAIGN.rewardMin + CAMPAIGN.rewardMax) / 2;
+    const afterFirst = CAMPAIGN.startingIchor + CAMPAIGN.contractsPerTithe * pay - CAMPAIGN.firstTithe;
+    const afterSecond = afterFirst + CAMPAIGN.contractsPerTithe * pay - (CAMPAIGN.firstTithe + CAMPAIGN.titheIncrease);
+    // So every Ichor spent in battle, on a tonic or on a recruit, is taken from the Tithe.
+    expect(afterFirst).toBeGreaterThanOrEqual(0);
+    expect(afterSecond).toBeLessThan(CAMPAIGN.startingIchor);
   });
 });
 

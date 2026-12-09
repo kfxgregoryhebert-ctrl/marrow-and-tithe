@@ -6,13 +6,16 @@ import { MAPS, type BattleMap } from './scenarios';
 import type { BattleState, EnemyKind, SquadKind } from './types';
 
 export const CAMPAIGN = {
-  startingIchor: 8,
+  startingIchor: 5,
   startingDebt: 300,
   /** Most Ichor a squad can carry into one battle. */
   battleIchor: 5,
   contractsPerTithe: 3,
-  firstTithe: 4,
-  titheIncrease: 1,
+  firstTithe: 6,
+  titheIncrease: 2,
+  /** Ichor paid per contract, inclusive range. */
+  rewardMin: 1,
+  rewardMax: 3,
   /** Interest added to the debt at every Tithe, as a fraction. */
   debtInterest: 0.15,
   debtPaidPerContract: 20,
@@ -197,7 +200,7 @@ export function makeOffers(c: CampaignState): void {
       giver,
       mapId: pick(c, MAPS).id,
       enemies,
-      reward: 3 + Math.floor(rand(c) * 3),
+      reward: CAMPAIGN.rewardMin + Math.floor(rand(c) * (CAMPAIGN.rewardMax - CAMPAIGN.rewardMin + 1)),
       spawnRounds: n >= 4 ? [2, 4, 6] : [2, 4],
     };
   });
