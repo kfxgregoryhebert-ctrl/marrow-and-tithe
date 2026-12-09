@@ -32,6 +32,8 @@ export interface Unit {
   quieting: number;
   /** Set once the unit has dropped to half HP, so Dread rises only once per drop. */
   halfHpTriggered: boolean;
+  /** The company member this unit represents, when the battle is part of a campaign. */
+  memberId?: number;
   dead: boolean;
   deathCause?: DeathCause;
 }

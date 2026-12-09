@@ -1,6 +1,6 @@
 // Holds the battle state, the undo history and what the player has selected.
 // It calls the rules in src/core and asks the scene to animate the results.
-import { abilityTargets, cloneState, createBattle, endTurn, moveTargets, performAbility, performMove, type Scenario } from '../core/battle';
+import { abilityTargets, cloneState, createBattle, endTurn, moveTargets, performAbility, performMove, type BattleOptions, type Scenario } from '../core/battle';
 import { living, pathTo, samePos, unitAt, unitById } from '../core/board';
 import type { AbilityId, BattleState, GameEvent, Pos } from '../core/types';
 import type { BattleScene, Highlights } from './BattleScene';
@@ -15,14 +15,12 @@ export class Controller {
   inspected: number | null = null;
   log: string[] = [];
   busy = false;
+  /** Company member names by member id, for the panel. */
+  names: Record<number, string> = {};
   private history: BattleState[] = [];
   private listeners: (() => void)[] = [];
 
-  constructor(
-    private scene: BattleScene,
-    private scenario: Scenario,
-    private seed: number,
-  ) {}
+  constructor(private scene: BattleScene) {}
 
   onChange(fn: () => void) {
     this.listeners.push(fn);
@@ -33,14 +31,18 @@ export class Controller {
     for (const fn of this.listeners) fn();
   }
 
-  start(saved?: BattleState) {
-    if (saved) this.state = saved;
-    else {
-      const { state, events } = createBattle(this.scenario, this.seed);
+  /** Begin a new battle, or resume a saved one (with its log). */
+  start(params: { scenario: Scenario; seed: number; options?: BattleOptions } | { saved: BattleState; log?: string[] }) {
+    this.scene.reset();
+    if ('saved' in params) {
+      this.state = params.saved;
+      this.log = params.log ?? [];
+    } else {
+      const { state, events } = createBattle(params.scenario, params.seed, params.options);
       this.state = state;
       this.log = [];
       this.record(events);
-      this.addLog('Round 1. Red lines show each enemy\'s next strike.');
+      this.addLog(`${params.scenario.name}. Round 1. Red lines show each enemy's next strike.`);
     }
     this.history = [];
     this.selected = living(this.state, 'squad')[0]?.id ?? null;

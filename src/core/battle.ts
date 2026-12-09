@@ -36,7 +36,14 @@ function makeUnit(s: BattleState, kind: UnitKind, x: number, y: number): Unit {
   };
 }
 
-export function createBattle(sc: Scenario, seed: number): { state: BattleState; events: GameEvent[] } {
+/** Campaign carry-over: the squad's current condition and the Ichor brought into battle. */
+export interface BattleOptions {
+  ichor?: number;
+  /** One entry per scenario squad slot, in order. */
+  members?: { memberId: number; kind: SquadKind; hp: number; maxHp: number; dread: number; quieting: number }[];
+}
+
+export function createBattle(sc: Scenario, seed: number, opts: BattleOptions = {}): { state: BattleState; events: GameEvent[] } {
   const tiles: Tile[][] = sc.map.map((row) => [...row].map((ch) => (ch === '#' ? 'wall' : ch === 'O' ? 'pit' : 'floor')));
   const s: BattleState = {
     width: tiles[0].length,
@@ -46,14 +53,23 @@ export function createBattle(sc: Scenario, seed: number): { state: BattleState; 
     strikes: [],
     spawns: [],
     round: 1,
-    ichor: RULES.ichorPool,
+    ichor: opts.ichor ?? RULES.ichorPool,
     spasmIn: RULES.spasmInterval,
     phase: 'player',
     spawnRounds: [...sc.spawnRounds],
     rng: (Math.abs(Math.floor(seed)) % 2147483646) + 1,
     nextId: 1,
   };
-  for (const u of sc.squad) s.units.push(makeUnit(s, u.kind, u.x, u.y));
+  if (opts.members) {
+    opts.members.forEach((m, i) => {
+      const slot = sc.squad[i];
+      if (!slot) return;
+      const u = makeUnit(s, m.kind, slot.x, slot.y);
+      Object.assign(u, { hp: m.hp, maxHp: m.maxHp, dread: m.dread, quieting: m.quieting, memberId: m.memberId, halfHpTriggered: m.hp <= m.maxHp / 2 });
+      u.ap = u.dread >= RULES.shakenAt ? RULES.shakenActions : RULES.actionsPerRound;
+      s.units.push(u);
+    });
+  } else for (const u of sc.squad) s.units.push(makeUnit(s, u.kind, u.x, u.y));
   for (const e of sc.enemies) s.units.push(makeUnit(s, e.kind, e.x, e.y));
   const c: Ctx = { s, events: [] };
   planEnemies(c);

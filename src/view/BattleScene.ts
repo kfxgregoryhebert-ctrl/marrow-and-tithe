@@ -104,6 +104,14 @@ export class BattleScene extends Phaser.Scene {
 
   private last?: BattleState;
 
+  /** Forget every token, ready for a new battle (unit ids restart at 1). */
+  reset(): void {
+    for (const t of this.tokens.values()) t.root.destroy();
+    this.tokens.clear();
+    // The board may have been hidden behind Lantern Gate; re-measure it now that it shows.
+    requestAnimationFrame(() => this.scale.refresh());
+  }
+
   /** Remove move and target highlights while an animation plays, keeping the board as it was. */
   clearHighlights(): void {
     if (this.last) this.drawTiles(this.last, { tiles: [], kind: null, selected: null });

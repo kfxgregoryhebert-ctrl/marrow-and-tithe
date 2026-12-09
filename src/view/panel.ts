@@ -10,7 +10,7 @@ const $ = (id: string) => document.getElementById(id)!;
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function bindPanel(ctl: Controller, restart: () => void): void {
+export function bindPanel(ctl: Controller, onReturn: () => void): void {
   $('tabs').addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-unit]');
     if (b) ctl.select(Number(b.dataset.unit));
@@ -21,12 +21,12 @@ export function bindPanel(ctl: Controller, restart: () => void): void {
   });
   $('undo').addEventListener('click', () => ctl.undo());
   $('end-turn').addEventListener('click', () => void ctl.endTurn());
-  $('restart').addEventListener('click', restart);
   $('end').addEventListener('click', (e) => {
-    if ((e.target as HTMLElement).closest('[data-restart]')) restart();
+    if ((e.target as HTMLElement).closest('[data-return]')) onReturn();
   });
   document.addEventListener('keydown', (e) => {
     if ((e.target as HTMLElement).closest?.('input, textarea')) return;
+    if (document.body.dataset.screen !== 'battle') return;
     const k = e.key.toLowerCase();
     if (k === 'e') void ctl.endTurn();
     else if (k === 'z') ctl.undo();
@@ -51,7 +51,7 @@ function render(ctl: Controller): void {
 
   $('tabs').innerHTML = s.units
     .filter((u) => u.side === 'squad')
-    .map((u) => `<button type="button" class="tab ${u.id === ctl.selected ? 'on' : ''}" data-unit="${u.id}" ${u.dead ? 'disabled' : ''}>${SQUAD[u.kind as SquadKind].name}<small>${u.dead ? (u.deathCause === 'quiet' ? 'Quiet' : 'lost') : `${u.ap} action${u.ap === 1 ? '' : 's'}`}</small></button>`)
+    .map((u) => `<button type="button" class="tab ${u.id === ctl.selected ? 'on' : ''}" data-unit="${u.id}" ${u.dead ? 'disabled' : ''}>${esc(u.memberId !== undefined && ctl.names[u.memberId] ? ctl.names[u.memberId].split(' ')[0] : SQUAD[u.kind as SquadKind].name)}<small>${u.dead ? (u.deathCause === 'quiet' ? 'Quiet' : 'lost') : `${u.ap} action${u.ap === 1 ? '' : 's'}`}</small></button>`)
     .join('');
 
   const u = ctl.selected !== null ? unitById(s, ctl.selected) : undefined;
@@ -63,7 +63,7 @@ function render(ctl: Controller): void {
     const meter = (label: string, v: number, max: number, color: string, note: string) =>
       `<div class="meter"><span>${label}</span><div class="bar"><i style="width:${(Math.max(0, v) / max) * 100}%;background:${color}"></i></div><span class="note">${note}</span></div>`;
     $('card').innerHTML =
-      `<h3>${def.name}</h3>` +
+      (u.memberId !== undefined && ctl.names[u.memberId] ? `<h3>${esc(ctl.names[u.memberId])}</h3><p class="note role">${def.name}</p>` : `<h3>${def.name}</h3>`) +
       meter('Health', u.hp, u.maxHp, 'var(--bone)', `${u.hp}/${u.maxHp}`) +
       meter('Dread', u.dread, RULES.maxDread, '#9a6fa0', u.dread >= RULES.shakenAt ? 'shaken' : `${u.dread}/${RULES.maxDread}`) +
       meter('Quieting', u.quieting, RULES.maxQuieting, 'var(--ichor)', u.quieting >= RULES.quietingBonusAt ? `${u.quieting}/4, +1 dmg` : `${u.quieting}/4`);
@@ -96,7 +96,7 @@ function render(ctl: Controller): void {
     end.hidden = false;
     end.innerHTML =
       s.phase === 'won'
-        ? `<div><h2>The field is quiet</h2><p>Won in ${s.round} rounds with ${alive} of 3 standing and ${s.ichor} Ichor left.</p><button class="btn primary" type="button" data-restart>Fight again</button></div>`
-        : `<div><h2>The company is gone</h2><p>Fell on round ${s.round}.</p><button class="btn primary" type="button" data-restart>Fight again</button></div>`;
+        ? `<div><h2>The field is quiet</h2><p>Won in ${s.round} rounds with ${alive} standing and ${s.ichor} Ichor left unspent.</p><button class="btn primary" type="button" data-return>Return to Lantern Gate</button></div>`
+        : `<div><h2>The company is gone</h2><p>Fell on round ${s.round}.</p><button class="btn primary" type="button" data-return>Read the Ledger</button></div>`;
   }
 }

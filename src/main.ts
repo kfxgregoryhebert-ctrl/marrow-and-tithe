@@ -1,13 +1,12 @@
 import Phaser from 'phaser';
 import './style.css';
-import { DEFAULT_SEED, RIB_HOLLOW } from './core/scenarios';
-import type { BattleState } from './core/types';
+import { App } from './app';
 import { BattleScene, TILE } from './view/BattleScene';
 import { Controller } from './view/controller';
 import { bindPanel } from './view/panel';
 
 const scene = new BattleScene();
-const size = TILE * RIB_HOLLOW.map.length;
+const size = TILE * 8; // every battle map is 8×8
 
 new Phaser.Game({
   type: Phaser.AUTO,
@@ -21,19 +20,18 @@ new Phaser.Game({
   banner: false,
 });
 
-// Hot-reload support for the published page: keep the battle across reloads of the same build.
+// Hot-reload support for the published page: keep the company across reloads of the same build.
 type Hot = { snapshot?: (fn: () => unknown) => void; ready?: (fn: (d: unknown) => void) => void; data?: unknown };
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
 
 scene.whenReady().then(() => {
-  const ctl = new Controller(scene, RIB_HOLLOW, DEFAULT_SEED);
-  scene.onTileClick = (p) => void ctl.clickTile(p);
-  bindPanel(ctl, () => ctl.start());
-  hot?.snapshot?.(() => ctl.state);
-  const boot = (d: unknown) => {
-    const saved = d && typeof d === 'object' && 'units' in d ? (d as BattleState) : undefined;
-    ctl.start(saved);
+  const ctl = new Controller(scene);
+  const app = new App(ctl);
+  scene.onTileClick = (p) => {
+    if (document.body.dataset.screen === 'battle') void ctl.clickTile(p);
   };
-  if (hot?.ready) hot.ready(boot);
-  else boot(hot?.data);
+  bindPanel(ctl, () => app.returnFromBattle());
+  hot?.snapshot?.(() => app.snapshot());
+  if (hot?.ready) hot.ready((d) => app.boot(d));
+  else app.boot(hot?.data);
 });

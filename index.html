@@ -14,11 +14,12 @@
       <header>
         <div>
           <h1>Marrow &amp; Tithe</h1>
-          <p class="sub" id="scenario-name">The Rib Hollow · build 0.1</p>
+          <p class="sub" id="where">Lantern Gate · build 0.2</p>
         </div>
         <div class="status" id="status"></div>
       </header>
-      <div class="game">
+      <section id="gate" class="gate" hidden></section>
+      <div class="game" id="battle">
         <div class="boardwrap">
           <div id="board"></div>
           <div id="end" class="end" hidden></div>
@@ -33,10 +34,9 @@
           </div>
           <ol class="log" id="log"></ol>
           <div id="foe"></div>
-          <button class="btn" id="restart" type="button">Restart battle</button>
         </aside>
       </div>
-      <section class="help">
+      <section class="help" id="help">
         <h2>How a round works</h2>
         <p><b>Telegraph.</b> Each enemy marks its target with a red line. The strike lands at the start of the enemy turn on whatever stands there, ally or enemy.</p>
         <p><b>Displace.</b> A shoved or hooked enemy loses its strike. Pits kill anything that falls in. Bumping a wall or unit deals 1 damage.</p>

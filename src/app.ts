@@ -1,0 +1,117 @@
+// The app: one company (campaign) moving between Lantern Gate and battles.
+// Saves to the browser after every change so a reload picks up where you left off.
+import { deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, recruit, takeContract, tonic, type CampaignState } from './core/campaign';
+import type { BattleState, SquadKind } from './core/types';
+import type { Controller } from './view/controller';
+import { gateStatus, renderGate } from './view/gate';
+
+const SAVE_KEY = 'marrow-and-tithe/save-v2';
+
+export interface SaveData {
+  campaign: CampaignState;
+  battle?: BattleState;
+  battleLog?: string[];
+  battleName?: string;
+}
+
+const $ = (id: string) => document.getElementById(id)!;
+
+export class App {
+  campaign!: CampaignState;
+  private battleName = '';
+
+  constructor(private ctl: Controller) {
+    $('gate').hidden = false;
+    $('gate').addEventListener('click', (e) => this.onGateClick(e));
+    ctl.onChange(() => {
+      if (document.body.dataset.screen === 'battle') this.save();
+    });
+  }
+
+  snapshot(): SaveData {
+    const onBattle = this.campaign.phase === 'battle';
+    return { campaign: this.campaign, battle: onBattle ? this.ctl.state : undefined, battleLog: onBattle ? this.ctl.log : undefined, battleName: onBattle ? this.battleName : undefined };
+  }
+
+  boot(data?: unknown) {
+    const saved = this.isSave(data) ? data : this.load();
+    if (saved) {
+      this.campaign = saved.campaign;
+      if (saved.campaign.phase === 'battle' && saved.battle) {
+        this.battleName = saved.battleName ?? '';
+        this.showBattle({ saved: saved.battle, log: saved.battleLog });
+        return;
+      }
+      if (saved.campaign.phase === 'battle') saved.campaign.phase = 'gate';
+    } else this.campaign = newCampaign(Date.now() % 2147483646);
+    this.showGate();
+  }
+
+  private isSave(d: unknown): d is SaveData {
+    return !!d && typeof d === 'object' && 'campaign' in d;
+  }
+
+  private load(): SaveData | null {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      return raw ? (JSON.parse(raw) as SaveData) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private save() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(this.snapshot()));
+    } catch {
+      /* storage unavailable: the game still runs, it just won't resume after a reload */
+    }
+  }
+
+  private showGate() {
+    document.body.dataset.screen = 'gate';
+    $('where').textContent = 'Lantern Gate · build 0.2';
+    $('status').innerHTML = gateStatus(this.campaign);
+    renderGate($('gate'), this.campaign);
+    this.save();
+    window.scrollTo({ top: 0 });
+  }
+
+  private showBattle(params: Parameters<Controller['start']>[0]) {
+    document.body.dataset.screen = 'battle';
+    $('where').textContent = `${this.battleName} · build 0.2`;
+    this.ctl.names = Object.fromEntries(this.campaign.members.map((m) => [m.id, m.name]));
+    this.ctl.start(params);
+    this.save();
+    window.scrollTo({ top: 0 });
+  }
+
+  /** Called from the battle's end screen. */
+  returnFromBattle() {
+    if (this.campaign.phase !== 'battle' || this.ctl.state.phase === 'player') return;
+    finishBattle(this.campaign, this.ctl.state);
+    this.showGate();
+  }
+
+  private onGateClick(e: Event) {
+    const t = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+    if (!t || t.disabled) return;
+    const c = this.campaign;
+    const d = t.dataset;
+    if (d.contract) {
+      const offer = c.offers.find((o) => o.id === Number(d.contract));
+      const battle = takeContract(c, Number(d.contract));
+      if (!battle || !offer) return;
+      this.battleName = `${offer.title} · ${battle.scenario.name}`;
+      this.showBattle({ scenario: battle.scenario, seed: battle.seed, options: battle.options });
+      return;
+    }
+    if (d.tonic) tonic(c, Number(d.tonic));
+    else if (d.recruit) recruit(c, d.recruit as SquadKind);
+    else if (d.tithe === 'ichor') payTitheIchor(c);
+    else if (d.tithe === 'defer') deferTithe(c);
+    else if (d.blood) payTitheBlood(c, Number(d.blood));
+    else if (d.new !== undefined) this.campaign = newCampaign(Date.now() % 2147483646);
+    this.showGate();
+  }
+}

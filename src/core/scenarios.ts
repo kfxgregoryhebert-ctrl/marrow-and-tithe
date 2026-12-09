@@ -29,3 +29,72 @@ export const RIB_HOLLOW: Scenario = {
 };
 
 export const DEFAULT_SEED = 20261203;
+
+/** A battlefield without fixed enemies: contracts fill in enemies by difficulty. */
+export interface BattleMap {
+  id: string;
+  name: string;
+  blurb: string;
+  map: string[];
+  /** Squad start tiles, in roster order. */
+  squad: { x: number; y: number }[];
+  /** Enemies start on floor tiles in these rows. */
+  enemyRows: number[];
+}
+
+export const MAPS: BattleMap[] = [
+  {
+    id: 'rib-hollow',
+    name: 'The Rib Hollow',
+    blurb: 'A hollow between two ribs, its floor already giving way.',
+    map: RIB_HOLLOW.map,
+    squad: [
+      { x: 2, y: 6 },
+      { x: 3, y: 7 },
+      { x: 5, y: 6 },
+    ],
+    enemyRows: [0, 1, 2],
+  },
+  {
+    id: 'tapping-ledges',
+    name: 'The Tapping Ledges',
+    blurb: 'Narrow terraces cut into the wound, pits along every edge.',
+    map: [
+      '........',
+      '.##..##.',
+      '........',
+      'O..O...O',
+      '........',
+      '..#..#..',
+      '........',
+      '........',
+    ],
+    squad: [
+      { x: 2, y: 7 },
+      { x: 4, y: 7 },
+      { x: 6, y: 6 },
+    ],
+    enemyRows: [0, 2],
+  },
+  {
+    id: 'bleeding-steps',
+    name: 'The Bleeding Steps',
+    blurb: 'Stairs of raw muscle running down toward the Gut.',
+    map: [
+      '...#....',
+      '.O....O.',
+      '...##...',
+      '........',
+      '#..O....',
+      '......#.',
+      '.O......',
+      '........',
+    ],
+    squad: [
+      { x: 1, y: 7 },
+      { x: 3, y: 7 },
+      { x: 5, y: 7 },
+    ],
+    enemyRows: [0, 1, 3],
+  },
+];
