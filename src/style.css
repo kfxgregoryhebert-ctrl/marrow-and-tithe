@@ -101,3 +101,8 @@ body[data-screen='battle'] #gate { display: none; }
 .final { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 20px; display: grid; gap: 12px; }
 .final p { margin: 0; color: var(--muted); }
 .card .role { margin: -6px 0 8px; }
+.abandon { border-top: 1px solid var(--line); padding-top: 16px; display: grid; justify-items: start; gap: 10px; }
+.abandon .confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.abandon .confirm[hidden] { display: none; }
+.abandon .confirm p { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 15px; }
+.btn.danger { border-color: var(--threat); color: #ffd9d2; }

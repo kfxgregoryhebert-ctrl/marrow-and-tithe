@@ -95,7 +95,15 @@ export function renderGate(el: HTMLElement, c: CampaignState): void {
     <div class="gate-cols">
       <section><h2>${c.titheDue ? 'The collector' : 'Contracts posted at the gate'}</h2><div class="offers">${c.titheDue ? titheCard(c) : c.offers.map((o) => contractCard(c, o)).join('')}</div></section>
       ${ledger(c)}
-    </div>`;
+    </div>
+    <section class="abandon">
+      <button class="btn small" type="button" data-abandon>Abandon this company</button>
+      <div class="confirm" hidden>
+        <p>Strike the whole Tally from the Ledger and start again with a new company? This run cannot be recovered.</p>
+        <button class="btn small danger" type="button" data-new>Yes, found a new company</button>
+        <button class="btn small" type="button" data-cancel>Keep playing</button>
+      </div>
+    </section>`;
 }
 
 export function gateStatus(c: CampaignState): string {

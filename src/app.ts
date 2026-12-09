@@ -98,6 +98,18 @@ export class App {
     if (!t || t.disabled) return;
     const c = this.campaign;
     const d = t.dataset;
+    // Abandoning asks first, in the page itself (browser confirm dialogs are blocked here).
+    const confirmBox = $('gate').querySelector<HTMLElement>('.abandon .confirm');
+    if (d.abandon !== undefined && confirmBox) {
+      confirmBox.hidden = false;
+      t.hidden = true;
+      return;
+    }
+    if (d.cancel !== undefined && confirmBox) {
+      confirmBox.hidden = true;
+      $('gate').querySelector<HTMLElement>('[data-abandon]')!.hidden = false;
+      return;
+    }
     if (d.contract) {
       const offer = c.offers.find((o) => o.id === Number(d.contract));
       const battle = takeContract(c, Number(d.contract));
