@@ -1,5 +1,5 @@
 import { abilityTargets, createBattle, endTurn, moveTargets, performAbility, performMove, type Scenario } from '../src/core/battle';
-import { living, unitAt } from '../src/core/board';
+import { living, reachable, unitAt } from '../src/core/board';
 import { RULES } from '../src/core/data';
 import { planEnemies, strikeTargetsFrom } from '../src/core/enemyAI';
 import { DEFAULT_SEED, RIB_HOLLOW } from '../src/core/scenarios';
@@ -355,5 +355,47 @@ describe('the ground around a boss', () => {
       const boss = s.units.find((u) => u.kind === 'chalkMother')!;
       for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) expect(s.tiles[boss.y + dy]?.[boss.x + dx]).not.toBe('crack');
     }
+  });
+});
+
+describe('protected people', () => {
+  const corridor = (): BattleState => {
+    const s = createBattle(
+      { name: 't', map: ['#####', '.....', '#####'], squad: [{ kind: 'warden', x: 0, y: 1 }], enemies: [{ kind: 'spitter', x: 4, y: 1 }], neutrals: [{ kind: 'tapper', x: 1, y: 1 }], spawnRounds: [] },
+      1,
+    ).state;
+    // Put the spitter back at the far end, whatever it chose at set-up.
+    s.units.find((u) => u.kind === 'spitter')!.x = 4;
+    s.strikes = [];
+    return s;
+  };
+
+  it('squad members walk through them but cannot stop on a distant one', () => {
+    const s = corridor();
+    const w = s.units.find((u) => u.kind === 'warden')!;
+    const t = s.units.find((u) => u.kind === 'tapper')!;
+    t.x = 2;
+    const tiles = moveTargets(s, w.id);
+    expect(tiles).toContainEqual({ x: 3, y: 1 });
+    expect(tiles).not.toContainEqual({ x: 2, y: 1 });
+  });
+
+  it('a squad member can trade places with one standing next to it', () => {
+    const s = corridor();
+    const w = s.units.find((u) => u.kind === 'warden')!;
+    const t = s.units.find((u) => u.kind === 'tapper')!;
+    const events = performMove(s, w.id, { x: 1, y: 1 });
+    expect([w.x, t.x]).toEqual([1, 0]);
+    expect(events.some((e) => e.type === 'move' && e.unit === t.id && e.forced)).toBe(true);
+  });
+
+  it('enemies cannot walk through them', () => {
+    const s = corridor();
+    const e = s.units.find((u) => u.kind === 'spitter')!;
+    const t = s.units.find((u) => u.kind === 'tapper')!;
+    t.x = 3;
+    const w = s.units.find((u) => u.kind === 'warden')!;
+    w.x = 0;
+    expect(reachable(s, e)).toEqual([]);
   });
 });

@@ -49,7 +49,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     giver: 'church',
     mapId: 'tapping-ledges',
     intro: 'Pilgrims have taken Baron Coyle\'s tapping ledges and are singing the tappers Quiet. The Church wants them gone before the next harvest.',
-    goal: 'Kill every enemy. Keep Coyle\'s two tappers alive: each one lost costs 1 Ichor of the pay.',
+    goal: 'Kill every enemy. Keep Coyle\'s two tappers alive: each one lost costs 1 Ichor of the pay. Your squad can walk past them, or trade places with one standing beside you.',
     enemies: ['husk', 'husk', 'husk', 'chanter', 'penitent'],
     neutrals: [
       { kind: 'tapper', x: 1, y: 4, name: 'Old Abner' },

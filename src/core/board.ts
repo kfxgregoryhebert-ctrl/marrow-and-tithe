@@ -40,7 +40,18 @@ export function isOpen(s: BattleState, p: Pos): boolean {
   return t !== 'wall' && t !== 'pit' && !unitAt(s, p);
 }
 
-/** Tiles a unit can reach this action, by breadth-first search through open tiles. */
+/** Squad members can walk through the people they protect (they step aside), but not stop on them. */
+function passable(s: BattleState, u: Unit, p: Pos): boolean {
+  if (isOpen(s, p)) return true;
+  if (u.side !== 'squad' || !inBounds(s, p)) return false;
+  const t = tileAt(s, p);
+  return t !== 'wall' && t !== 'pit' && unitAt(s, p)?.side === 'neutral';
+}
+
+/**
+ * Tiles a unit can reach this action, by breadth-first search through open tiles.
+ * A squad member can also trade places with a protected person standing right next to it.
+ */
 export function reachable(s: BattleState, u: Unit): Pos[] {
   const seen = new Set([key(u)]);
   let frontier: Pos[] = [{ x: u.x, y: u.y }];
@@ -51,10 +62,10 @@ export function reachable(s: BattleState, u: Unit): Pos[] {
     for (const p of frontier) {
       for (const d of DIRS) {
         const q = { x: p.x + d.x, y: p.y + d.y };
-        if (seen.has(key(q)) || !isOpen(s, q)) continue;
+        if (seen.has(key(q)) || !passable(s, u, q)) continue;
         seen.add(key(q));
         next.push(q);
-        out.push(q);
+        if (isOpen(s, q) || (step === 0 && u.side === 'squad')) out.push(q);
       }
     }
     frontier = next;
@@ -71,7 +82,7 @@ export function pathTo(s: BattleState, u: Unit, to: Pos): Pos[] {
     if (p.x === to.x && p.y === to.y) break;
     for (const d of DIRS) {
       const q = { x: p.x + d.x, y: p.y + d.y };
-      if (prev.has(key(q)) || !isOpen(s, q)) continue;
+      if (prev.has(key(q)) || !(passable(s, u, q) || (q.x === to.x && q.y === to.y && unitAt(s, q)?.side === 'neutral'))) continue;
       prev.set(key(q), p);
       queue.push(q);
     }

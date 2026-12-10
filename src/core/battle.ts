@@ -122,10 +122,18 @@ export function performMove(s: BattleState, unitId: number, to: Pos): GameEvent[
   const u = unitById(s, unitId);
   if (!canAct(s, u) || !hasPos(reachable(s, u), to)) return [];
   const from = { x: u.x, y: u.y };
+  // Trading places with a protected person next to you: they step into your tile.
+  const other = unitAt(s, to);
   u.x = to.x;
   u.y = to.y;
   u.ap--;
-  return [{ type: 'move', unit: u.id, from, to, forced: false }];
+  const events: GameEvent[] = [{ type: 'move', unit: u.id, from, to, forced: false }];
+  if (other && other.side === 'neutral') {
+    other.x = from.x;
+    other.y = from.y;
+    events.push({ type: 'move', unit: other.id, from: to, to: from, forced: true });
+  }
+  return events;
 }
 
 export function performAbility(s: BattleState, unitId: number, ability: AbilityId, target: Pos): GameEvent[] {
