@@ -1,7 +1,7 @@
 // Turns the pixel-art grids into Phaser textures, drawn with hard pixel edges.
 import Phaser from 'phaser';
 import type { Tile } from '../core/types';
-import { UNIT_SPRITES, floorTile, pitTile, toColors, wallTile, type Grid } from './pixelArt';
+import { UNIT_SPRITES, breathe, floorTile, pitTile, toColors, wallTile, type Grid } from './pixelArt';
 
 /** Whole-number scales so every art pixel is the same size: 24px units ×3, 16px tiles ×5 (= one 80px tile). */
 export const PIXEL_SCALE = { unit: 3, tile: 5 };
@@ -21,7 +21,11 @@ function addGrid(scene: Phaser.Scene, key: string, g: Grid): void {
 }
 
 export function makePixelTextures(scene: Phaser.Scene): void {
-  for (const [kind, make] of Object.entries(UNIT_SPRITES)) addGrid(scene, `px-${kind}`, make());
+  for (const [kind, make] of Object.entries(UNIT_SPRITES)) {
+    const g = make();
+    addGrid(scene, `px-${kind}`, g);
+    addGrid(scene, `px-${kind}-b`, breathe(g));
+  }
   for (let v = 0; v < 4; v++) addGrid(scene, `pxt-floor-${v}`, floorTile(v));
   for (let v = 0; v < 2; v++) addGrid(scene, `pxt-wall-${v}`, wallTile(v));
   addGrid(scene, 'pxt-pit', pitTile());

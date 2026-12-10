@@ -48,6 +48,7 @@ export class BattleScene extends Phaser.Scene {
   /** 'pixel' uses the pixel-art sprites and tiles where they exist; 'classic' the original drawn art. */
   art: 'pixel' | 'classic' = 'pixel';
   private tileImgs: Phaser.GameObjects.Image[] = [];
+  private idleFrame = 0;
   private ready!: Promise<void>;
   private markReady!: () => void;
 
@@ -63,6 +64,19 @@ export class BattleScene extends Phaser.Scene {
   create(): void {
     makeUnitTextures(this);
     makePixelTextures(this);
+    // Idle animation: pixel units alternate between two frames, neighbours out of step.
+    this.time.addEvent({
+      delay: 560,
+      loop: true,
+      callback: () => {
+        this.idleFrame ^= 1;
+        for (const [id, t] of this.tokens) {
+          const base = t.sprite.texture.key.replace(/-b$/, '');
+          if (!base.startsWith('px-')) continue;
+          t.sprite.setTexture((this.idleFrame + id) % 2 ? `${base}-b` : base);
+        }
+      },
+    });
     this.cameras.main.setBackgroundColor(C.bg);
     this.tilesG = this.add.graphics().setDepth(0);
     this.overlayG = this.add.graphics().setDepth(5);

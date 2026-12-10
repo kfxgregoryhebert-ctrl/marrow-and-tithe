@@ -464,3 +464,27 @@ export function spriteUrl(kind: string): string {
   const make = UNIT_SPRITES[kind];
   return make ? gridUrl(`unit-${kind}`, make) : '';
 }
+
+/**
+ * The second idle frame: the upper body sinks one pixel, as if breathing out,
+ * while the feet stay planted. Alternating the two frames makes units look alive.
+ */
+export function breathe(src: Grid): Grid {
+  let top = src.h;
+  let bottom = 0;
+  for (let y = 0; y < src.h; y++)
+    for (let x = 0; x < src.w; x++)
+      if (src.get(x, y)) {
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+  const split = Math.round(top + (bottom - top) * 0.62);
+  const g = new Grid(src.w, src.h);
+  for (let y = 0; y < src.h; y++)
+    for (let x = 0; x < src.w; x++) {
+      const from = y <= split && y > top ? y - 1 : y === top ? -1 : y;
+      const c = from >= 0 ? src.get(x, from) : '';
+      if (c) g.set(x, y, c, true);
+    }
+  return g;
+}

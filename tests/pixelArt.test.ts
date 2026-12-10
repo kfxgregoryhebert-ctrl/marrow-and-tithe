@@ -1,4 +1,4 @@
-import { PALETTE, UNIT_SPRITES, floorTile, pitTile, wallTile } from '../src/view/pixelArt';
+import { PALETTE, UNIT_SPRITES, breathe, floorTile, pitTile, wallTile } from '../src/view/pixelArt';
 
 describe('pixel art', () => {
   it('every unit sprite is 24×24 and uses only palette colours', () => {
@@ -15,5 +15,23 @@ describe('pixel art', () => {
       expect(g.px.every((c) => c && PALETTE[c])).toBe(true);
     }
     expect(floorTile(2).px).toEqual(floorTile(2).px);
+  });
+});
+
+describe('idle frame', () => {
+  it('moves the upper body but keeps the feet planted', () => {
+    for (const [kind, make] of Object.entries(UNIT_SPRITES)) {
+      const g = make();
+      const b = breathe(g);
+      let bottom = 0;
+      let diff = 0;
+      for (let y = 0; y < g.h; y++)
+        for (let x = 0; x < g.w; x++) {
+          if (g.get(x, y)) bottom = y;
+          if (g.get(x, y) !== b.get(x, y)) diff++;
+        }
+      expect(diff, kind).toBeGreaterThan(0);
+      for (let x = 0; x < g.w; x++) expect(b.get(x, bottom), kind).toBe(g.get(x, bottom));
+    }
   });
 });
