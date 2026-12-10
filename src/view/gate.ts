@@ -6,7 +6,7 @@ import { Grid, gridUrl, spriteUrl } from './pixelArt';
 import { ICONS } from './icons';
 import { SCENES } from './pixelScenes';
 import { EVENT_PORTRAIT, PORTRAITS, PORTRAIT_NAMES } from './portraits';
-import { debtCard } from './screens';
+import { debtCard, fitScreen } from './screens';
 import { gloss, glossPage } from './glossary';
 import { gateTip } from './tips';
 import { STORY_MEMBERS, type ChoiceEffect } from '../core/act1';
@@ -214,6 +214,23 @@ function eventCard(c: CampaignState): string {
   </article>`;
 }
 
+/** A story scene on a page of its own that fits the window: the scene scrolls if it must, the choices stay in view. */
+function scenePage(c: CampaignState): string {
+  const id = currentEvent(c)!;
+  const ev = EVENTS[id];
+  const scene = SCENES[id];
+  const v = eventVars(c);
+  const clues = ev.clues?.(c.flags, v) ?? [];
+  const ch = chapterOf(c);
+  const head = `<p class="kicker">Act 1 · Chapter ${ch.index} of ${ch.total}: ${esc(ch.title)}</p><p class="purse-line"><span><b>${c.ichor}</b> Ichor</span><span><b>${c.debt}</b> marks owed</span><span>Day <b>${c.day}</b></span></p>`;
+  const body = `${scene ? `<img class="scene" src="${gridUrl(`scene-${id}`, scene)}" alt="" width="448" height="224">` : ''}
+    ${eventHeading(id, ev.title)}
+    ${ev.text(c.flags, v).map((p) => `<p>${gloss(p)}</p>`).join('')}
+    ${clues.length ? `<div class="clues"><b>What you've noticed</b><ul>${clues.map((l) => `<li>${gloss(l)}</li>`).join('')}</ul></div>` : ''}`;
+  const foot = `<div class="choices">${ev.choices.map((x, i) => (x.when && !x.when(c.flags) ? '' : `<button class="btn choice ${ev.choices.length === 1 ? 'primary' : ''}" type="button" data-choice="${i}"><span>${esc(x.label)}</span>${choiceNote(x.effect, x.note)}</button>`)).join('')}</div>`;
+  return fitScreen('scene-fit', head, [], [{ tab: 0, area: 'auto', cls: 'event', html: body }], foot);
+}
+
 function optionalSection(c: CampaignState): string {
   return `<p class="lead">${gloss(`Two jobs are posted at the gate, one from the Church and one from the Barons. Take one, or press on. Work pays Ichor and earns the giver's trust, but the extra days add ${CAMPAIGN.optionalInterest} marks of interest to the debt.`)}</p>
     ${c.offers.map((o) => contractCard(c, o)).join('')}
@@ -309,23 +326,22 @@ export function renderGate(el: HTMLElement, c: CampaignState, notice = ''): void
   glossPage();
   if (c.phase === 'over' || c.phase === 'complete') {
     const won = c.phase === 'complete';
-    el.innerHTML = `<div class="gate-cols">
-      <section class="final">
-        <h2>${won ? 'End of Act 1: The Debt' : 'The Tally is gone'}</h2>
-        <div class="who-row"><img class="portrait face" src="${gridUrl('face-ness', PORTRAITS.ness)}" alt="Ness" width="56" height="56"><p>${esc(nessLine(c))}</p></div>
-        <p>${won ? `The Tally survived the Limb: ${c.contractsDone} battles, ${c.day} days. Act 2, the Gut and the Church's lie, comes in a later build.` : `The company fell after ${c.contractsDone} battle${c.contractsDone === 1 ? '' : 's'}, on day ${c.day}.`}</p>
-        <p>Debt at the end: ${c.debt} marks. Ichor left: ${c.ichor}. Members standing: ${c.members.length}.</p>
+    const head = `<p class="kicker">${won ? 'End of Act 1' : 'The end'}</p><h2>${won ? 'The Debt' : 'The Tally is gone'}</h2>
+      <p class="result">${won ? `The Tally survived the Limb: ${c.contractsDone} battles, ${c.day} days. Act 2, the Gut and the Church's lie, comes in a later build.` : `The company fell after ${c.contractsDone} battle${c.contractsDone === 1 ? '' : 's'}, on day ${c.day}.`}</p>`;
+    const panes = [
+      { tab: 0, area: 'end', cls: 'final', html: `<div class="who-row"><img class="portrait face" src="${gridUrl('face-ness', PORTRAITS.ness)}" alt="Ness" width="56" height="56"><p>${esc(nessLine(c))}</p></div>
+        <p>Debt at the end: <b>${c.debt}</b> marks. Ichor left: <b>${c.ichor}</b>. Members standing: <b>${c.members.length}</b>.</p>
         <h3>The roads you took</h3>
-        <ol class="recap">${recapLines(c).map((l) => `<li>${esc(l)}</li>`).join('')}</ol>
-        <button class="btn primary" type="button" data-new>Found a new company</button>
-      </section>
-      <div class="side">${standing(c)}${ledger(c, true)}</div>
-    </div>`;
+        <ol class="recap">${recapLines(c).map((l) => `<li>${esc(l)}</li>`).join('')}</ol>` },
+      { tab: 1, area: 'standing', html: standing(c) },
+      { tab: 2, area: 'ledger', html: ledger(c, true) },
+    ];
+    el.innerHTML = fitScreen('final-fit', head, ['The roads', 'Standing', 'The Ledger'], panes, '<span></span><button class="btn primary big" type="button" data-new>Found a new company</button>');
     return;
   }
   // A story scene gets the page to itself, so the story never hides among the gate's business.
   if (currentEvent(c) && !c.titheDue) {
-    el.innerHTML = `${banner(c)}<section class="scene-page">${eventCard(c)}</section>`;
+    el.innerHTML = scenePage(c);
     return;
   }
   const open = Math.max(0, CAMPAIGN.rosterSize - c.members.length);

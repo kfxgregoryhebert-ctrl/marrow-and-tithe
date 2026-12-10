@@ -113,6 +113,7 @@ export class App {
 
   showTitle() {
     document.body.dataset.screen = 'title';
+    document.body.removeAttribute('data-fit');
     const saved = this.load();
     renderTitle($('title'), saved?.campaign ?? null, loadSettings().sound);
     window.scrollTo({ top: 0 });
@@ -126,6 +127,7 @@ export class App {
     const confirmBox = $('title').querySelector<HTMLElement>('.confirm');
     if (d.continue !== undefined) this.resume();
     else if (d.sound !== undefined) this.toggleSound();
+    else if (d.help !== undefined) document.body.classList.add('help-open');
     else if (d.newrun !== undefined) {
       const saved = this.load();
       if (saved && saved.campaign.phase !== 'over' && saved.campaign.phase !== 'complete' && confirmBox) confirmBox.hidden = false;
@@ -208,6 +210,8 @@ export class App {
     if (c.report) renderReport($('gate'), c);
     else if (brief) renderBriefing($('gate'), c, brief, mapThumb(MAPS.find((m) => m.id === brief.mapId) ?? MAPS[0], brief));
     else renderGate($('gate'), c, this.gateNotice);
+    // Pages built to fit the window (report, briefing, a scene, the end) turn off page scrolling.
+    document.body.toggleAttribute('data-fit', !!$('gate').querySelector('.screen.fit'));
     this.gateNotice = '';
     this.save();
   }
@@ -215,6 +219,7 @@ export class App {
   private showBattle(params: Parameters<Controller['start']>[0]) {
     document.body.dataset.screen = 'battle';
     document.body.classList.remove('info-open');
+    document.body.removeAttribute('data-fit');
     $('where').textContent = `${this.battleName} · build 0.8`;
     this.ctl.names = Object.fromEntries(this.campaign.members.map((m) => [m.id, m.name]));
     this.ctl.about = Object.fromEntries(
@@ -243,6 +248,16 @@ export class App {
     if (!t || t.disabled) return;
     const c = this.campaign;
     const d = t.dataset;
+    // A phone shows one part of a fitted page at a time: switch parts without rebuilding the page.
+    if (d.paneTab !== undefined) {
+      const screen = t.closest('.screen')!;
+      for (const b of screen.querySelectorAll<HTMLElement>('[data-pane-tab]')) {
+        b.classList.toggle('on', b === t);
+        b.setAttribute('aria-selected', String(b === t));
+      }
+      for (const p of screen.querySelectorAll<HTMLElement>('.pane')) p.classList.toggle('on', p.dataset.pane === d.paneTab);
+      return;
+    }
     sound.play(d.tonic || d.treat || d.tithe === 'ichor' ? 'ichor' : d.choice !== undefined || d.contract ? 'page' : 'ui');
     // Abandoning asks first, in the page itself (browser confirm dialogs are blocked here).
     const confirmBox = $('gate').querySelector<HTMLElement>('.abandon .confirm');

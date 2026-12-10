@@ -31,6 +31,7 @@ export function renderTitle(el: HTMLElement, saved: CampaignState | null, soundO
         <button class="btn danger" type="button" data-newrun-yes>Yes, start again</button>
         <button class="btn" type="button" data-newrun-no>Keep it</button>
       </div>
+      <button class="btn" type="button" data-help>How to play</button>
       <button class="btn" type="button" data-sound>Sound: ${soundOn ? 'on' : 'off'}</button>
     </div>
     <section class="title-about">
