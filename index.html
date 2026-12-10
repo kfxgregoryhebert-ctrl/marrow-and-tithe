@@ -28,6 +28,7 @@
         <div class="boardwrap">
           <div id="board"></div>
           <div id="end" class="end" hidden></div>
+          <div id="fore" class="fore" hidden></div>
         </div>
         <aside class="panel">
           <div class="tabs" id="tabs"></div>
@@ -35,6 +36,7 @@
           <div class="acts" id="acts"></div>
           <div class="row">
             <div class="quick" id="quick"></div>
+            <button class="btn" id="zone-btn" type="button" title="Show every tile an enemy could reach and strike next round (T)">Threats</button>
             <button class="btn" id="undo" type="button">Undo</button>
             <button class="btn primary" id="end-turn" type="button">End turn</button>
           </div>
@@ -47,9 +49,11 @@
         <p><b>Telegraph.</b> Each enemy marks its target with a line. Red strikes deal damage; purple ones add Quieting. They land at the start of the enemy turn on whatever stands there, ally or enemy. Click an enemy to see what it does. Enemies also cover the tiles you would dodge to, and finish off the wounded together.</p>
         <p><b>Displace.</b> A shoved or hooked enemy loses its strike. Pits kill anything that falls in. Bumping a wall or unit deals 1 damage.</p>
         <p><b>Spasm.</b> Every 3 rounds the Sleeper convulses. Orange cracks appear a round early, then collapse into pits.</p>
-        <p><b>Ichor and Quieting.</b> Gold abilities spend shared Ichor and add Quieting. At 2 a unit deals +1 damage; at 4 it turns to chalk and becomes a wall.</p>
+        <p><b>Ichor and Quieting.</b> Gold abilities spend the battle's own Ichor: 2 to start, +1 for each kill, never the company's stock. Each use adds Quieting. At 2 a unit deals +1 damage; at 4 it turns to chalk and becomes a wall.</p>
         <p><b>Dread.</b> +1 at half HP, +2 when an ally falls, −1 per enemy killed. At 3 a unit is shaken: 1 action instead of 2.</p>
-        <p><b>Reinforcements</b> claw out of dashed circles. Stand on one to block it and take 1 damage. Keys: <kbd>1</kbd>–<kbd>3</kbd> select, <kbd>Z</kbd> undo, <kbd>E</kbd> end turn.</p>
+        <p><b>Reinforcements</b> claw out of dashed circles. Stand on one to block it and take 1 damage. </p>
+        <p><b>Before you commit.</b> Point at a target (on a phone, tap it once) to see what will happen: damage, kills, where a pushed enemy lands, and strikes you cancel. Tap again to do it. <b>Threats</b> shades every tile an enemy could strike next round.</p>
+        <p><b>Keys.</b> <kbd>1</kbd>–<kbd>3</kbd> or <kbd>Tab</kbd> pick a unit · <kbd>A</kbd> move, <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> abilities · <kbd>T</kbd> threats · <kbd>Esc</kbd> cancel · <kbd>Z</kbd> undo · <kbd>Space</kbd> or <kbd>E</kbd> end turn.</p>
       </section>
     </div>
     <script type="module" src="/src/main.ts"></script>

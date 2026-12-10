@@ -35,6 +35,11 @@ export interface Highlights {
   tiles: Pos[];
   kind: 'move' | 'target' | null;
   selected: number | null;
+  /** The tile being aimed at, and what acting on it would do. */
+  aim?: Pos | null;
+  forecast?: { events: GameEvent[]; after: BattleState } | null;
+  /** Tiles any enemy could strike next round, when the player asks to see them. */
+  zone?: Pos[] | null;
 }
 
 interface Token {
@@ -45,7 +50,11 @@ interface Token {
 }
 
 export class BattleScene extends Phaser.Scene {
-  onTileClick: (p: Pos) => void = () => {};
+  onTileClick: (p: Pos, touch: boolean) => void = () => {};
+  /** The mouse moved onto another tile (null: off the board). Touch never hovers. */
+  onTileHover: (p: Pos | null) => void = () => {};
+  private foreG!: Phaser.GameObjects.Graphics;
+  private foreObjs: Phaser.GameObjects.GameObject[] = [];
   private tilesG!: Phaser.GameObjects.Graphics;
   private overlayG!: Phaser.GameObjects.Graphics;
   private dmgTexts: Phaser.GameObjects.Text[] = [];
@@ -99,16 +108,34 @@ export class BattleScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(C.bg);
     this.tilesG = this.add.graphics().setDepth(0);
     this.overlayG = this.add.graphics().setDepth(5);
+    this.foreG = this.add.graphics().setDepth(14);
     // Read taps straight from the canvas, measuring where it sits at the moment of the tap.
     // Phaser's own pointer mapping caches the canvas position and misses taps once anything
     // above the board changes height (the status bar wrapping on a phone, fonts loading).
     const canvas = this.game.canvas;
-    canvas.addEventListener('pointerdown', (e: PointerEvent) => {
+    const tileOf = (e: PointerEvent): Pos | null => {
       const r = canvas.getBoundingClientRect();
-      if (!r.width || !r.height) return;
+      if (!r.width || !r.height) return null;
       const x = Math.floor(((e.clientX - r.left) / r.width) * this.scale.width / TILE);
       const y = Math.floor(((e.clientY - r.top) / r.height) * this.scale.height / TILE);
-      this.onTileClick({ x, y });
+      return { x, y };
+    };
+    canvas.addEventListener('pointerdown', (e: PointerEvent) => {
+      const p = tileOf(e);
+      if (p) this.onTileClick(p, e.pointerType === 'touch' || e.pointerType === 'pen');
+    });
+    let hovered = '';
+    canvas.addEventListener('pointermove', (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      const p = tileOf(e);
+      const k = p ? `${p.x},${p.y}` : '';
+      if (k === hovered) return;
+      hovered = k;
+      this.onTileHover(p);
+    });
+    canvas.addEventListener('pointerleave', () => {
+      hovered = '';
+      this.onTileHover(null);
     });
     // Keep the renderer's idea of the canvas size current as the page around it changes.
     new ResizeObserver(() => this.scale.refresh()).observe(canvas.parentElement ?? canvas);
@@ -152,7 +179,12 @@ export class BattleScene extends Phaser.Scene {
       t.sprite.clearTint();
       this.drawHp(t, u);
       const badge = u.side === 'squad' ? `${u.quieting ? 'Q' + u.quieting : ''}${u.dread >= 3 ? ' !' : ''}`.trim() : '';
-      t.badge.setText(badge).setVisible(!!badge);
+      if (u.side === 'enemy') {
+        // Intent: what this enemy will do next enemy phase, on its own token.
+        const st = s.strikes.find((x) => x.by === u.id);
+        const label = st ? (st.damage ? `⚔${st.damage}${st.area ? '+' : ''}` : `Q+${st.quieting}`) : '';
+        t.badge.setText(label).setVisible(!!label).setColor(st?.damage ? '#ffd9d2' : '#e6d8fb').setBackgroundColor(st?.damage ? '#7a1a10' : '#3e2a5c');
+      } else t.badge.setText(badge).setVisible(!!badge);
       t.sprite.setScale(this.tokenScale(u) * (u.id === h.selected ? 1.06 : 1));
       if (u.id === h.selected) t.sprite.setTint(0xfff1c8);
     }
@@ -161,6 +193,64 @@ export class BattleScene extends Phaser.Scene {
         t.root.destroy();
         this.tokens.delete(id);
       }
+    }
+    this.drawForecast(s, h);
+  }
+
+  /**
+   * What the aimed action would do, drawn before the player commits (as in Into the Breach):
+   * damage and healing on each unit, a skull on anyone it kills, a ghost where pushed units end up,
+   * and a cross over any enemy strike it would cancel.
+   */
+  private drawForecast(s: BattleState, h: Highlights): void {
+    const g = this.foreG.clear();
+    for (const o of this.foreObjs) o.destroy();
+    this.foreObjs = [];
+    if (h.aim && h.tiles.some((p) => p.x === h.aim!.x && p.y === h.aim!.y)) {
+      const px = h.aim.x * TILE + 4, py = h.aim.y * TILE + 4, w = TILE - 8;
+      g.lineStyle(4, h.kind === 'move' ? C.ichor : C.white, 1).strokeRoundedRect(px, py, w, w, 6);
+    }
+    const f = h.forecast;
+    if (!f) return;
+    const label = (x: number, y: number, text: string, color: string, bg: string) => {
+      const t = this.add.text(x, y, text, { fontFamily: 'Alegreya Sans, sans-serif', fontSize: '17px', fontStyle: 'bold', color, backgroundColor: bg, padding: { x: 5, y: 1 } }).setOrigin(0.5).setDepth(16);
+      this.foreObjs.push(t);
+    };
+    for (const u of s.units) {
+      if (u.dead) continue;
+      const a = f.after.units.find((x) => x.id === u.id);
+      if (!a) continue;
+      const moved = a.x !== u.x || a.y !== u.y;
+      const x0 = this.cx(u.x), y0 = this.cy(u.y);
+      if (moved) {
+        const x1 = this.cx(a.x), y1 = this.cy(a.y);
+        const ang = Math.atan2(y1 - y0, x1 - x0);
+        const ex = x1 - Math.cos(ang) * 20, ey = y1 - Math.sin(ang) * 20;
+        g.lineStyle(3, C.white, 0.85).lineBetween(x0, y0, ex, ey);
+        g.fillStyle(C.white, 0.9).fillTriangle(ex + Math.cos(ang) * 9, ey + Math.sin(ang) * 9, ex + Math.cos(ang + 2.4) * 9, ey + Math.sin(ang + 2.4) * 9, ex + Math.cos(ang - 2.4) * 9, ey + Math.sin(ang - 2.4) * 9);
+        const ghost = this.add.image(x1, y1 - 4, this.textureFor(u)).setScale(this.tokenScale(u)).setAlpha(a.dead ? 0.25 : 0.5).setDepth(15);
+        this.foreObjs.push(ghost);
+      }
+      const at = { x: this.cx(a.x), y: this.cy(a.y) };
+      const diff = a.hp - u.hp;
+      if (a.dead) {
+        const cause = a.deathCause === 'fell' ? 'falls' : a.deathCause === 'quiet' ? 'chalk' : '✝';
+        label(at.x, at.y - 2, cause === '✝' ? (diff < 0 ? `✝ ${diff}` : '✝') : `✝ ${cause}`, '#fff', '#8a1c10');
+      } else if (diff) label(at.x, at.y - TILE / 2 + 14, diff > 0 ? `+${diff}` : `${diff}`, diff > 0 ? '#0d1a0c' : '#fff', diff > 0 ? '#9ad37f' : '#b8321f');
+      if (a.quieting > u.quieting && !a.dead) label(at.x + 22, at.y + 18, `Q+${a.quieting - u.quieting}`, '#fff', '#5b3f86');
+    }
+    // Strikes it would cancel: the attacker dies or is knocked out of its stance.
+    for (const st of s.strikes) {
+      if (f.after.strikes.some((x) => x.by === st.by)) continue;
+      const mx = (this.cx(st.from.x) + this.cx(st.target.x)) / 2, my = (this.cy(st.from.y) + this.cy(st.target.y)) / 2;
+      g.lineStyle(5, 0x000000, 0.8).lineBetween(mx - 10, my - 10, mx + 10, my + 10).lineBetween(mx - 10, my + 10, mx + 10, my - 10);
+      g.lineStyle(3, C.white, 1).lineBetween(mx - 9, my - 9, mx + 9, my + 9).lineBetween(mx - 9, my + 9, mx + 9, my - 9);
+    }
+    const gain = f.after.ichor - s.ichor;
+    if (gain > 0) {
+      const killer = f.events.find((e) => e.type === 'ichorGain') as Extract<GameEvent, { type: 'ichorGain' }> | undefined;
+      const v = killer && f.after.units.find((x) => x.id === killer.unit);
+      if (v) label(this.cx(v.x), this.cy(v.y) + 24, `+${gain} Ichor`, '#1a1205', '#f0b72f');
     }
   }
 
@@ -177,6 +267,7 @@ export class BattleScene extends Phaser.Scene {
   /** Remove move and target highlights while an animation plays, keeping the board as it was. */
   clearHighlights(): void {
     if (this.last) this.drawTiles(this.last, { tiles: [], kind: null, selected: null });
+    this.drawForecast(this.last as BattleState, { tiles: [], kind: null, selected: null });
   }
 
   /** Switch art style and redraw everything. */
@@ -333,6 +424,13 @@ export class BattleScene extends Phaser.Scene {
       const cx = this.cx(sp.at.x);
       const cy = this.cy(sp.at.y);
       for (let a = 0; a < 12; a++) g.beginPath().arc(cx, cy, TILE * 0.32, (a / 12) * Math.PI * 2, ((a + 0.5) / 12) * Math.PI * 2).strokePath();
+    }
+    // The danger zone: every tile an enemy could reach and strike next round.
+    for (const p of h.zone ?? []) {
+      const px = p.x * TILE + GAP / 2, py = p.y * TILE + GAP / 2, w = TILE - GAP;
+      g.fillStyle(C.threat, 0.13).fillRect(px, py, w, w);
+      g.lineStyle(2, C.threat, 0.35);
+      for (let i = 12; i < w * 2; i += 16) g.lineBetween(px + Math.max(0, i - w), py + Math.min(w, i), px + Math.min(w, i), py + Math.max(0, i - w));
     }
     for (const p of h.tiles) {
       const px = p.x * TILE + GAP / 2 + 3;

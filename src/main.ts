@@ -101,8 +101,11 @@ scene.onEvent = (e) => {
 scene.whenReady().then(() => {
   const ctl = new Controller(scene);
   const app = new App(ctl);
-  scene.onTileClick = (p) => {
-    if (document.body.dataset.screen === 'battle') void ctl.clickTile(p);
+  scene.onTileClick = (p, touch) => {
+    if (document.body.dataset.screen === 'battle') void ctl.clickTile(p, touch);
+  };
+  scene.onTileHover = (p) => {
+    if (document.body.dataset.screen === 'battle') ctl.hover(p);
   };
   bindPanel(ctl, () => app.returnFromBattle());
   hot?.snapshot?.(() => app.snapshot());

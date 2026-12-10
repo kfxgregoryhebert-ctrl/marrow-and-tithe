@@ -173,3 +173,35 @@ export function planEnemies(c: Ctx): void {
       });
   }
 }
+
+/**
+ * Every tile some enemy could strike next round, if it moved first and then struck: the "danger zone".
+ * Leaves out the Quieted and chant reach that only ever names squad units, which is shown as range 3.
+ */
+export function dangerZone(s: BattleState): Pos[] {
+  const seen = new Set<string>();
+  const out: Pos[] = [];
+  const add = (p: Pos) => {
+    const k = `${p.x},${p.y}`;
+    if (!inBounds(s, p) || tileAt(s, p) === 'wall' || seen.has(k)) return;
+    seen.add(k);
+    out.push(p);
+  };
+  for (const e of living(s, 'enemy')) {
+    const def = ENEMIES[e.kind as EnemyKind];
+    const home = { x: e.x, y: e.y };
+    for (const at of [home, ...reachable(s, e)]) {
+      if (def.reach === 'chant' || def.reach === 'benediction') {
+        for (let y = at.y - 3; y <= at.y + 3; y++)
+          for (let x = at.x - 3; x <= at.x + 3; x++) if (dist({ x, y }, at) <= 3) add({ x, y });
+        continue;
+      }
+      e.x = at.x;
+      e.y = at.y;
+      for (const p of reachTiles(s, e, at)) add(p);
+    }
+    e.x = home.x;
+    e.y = home.y;
+  }
+  return out;
+}

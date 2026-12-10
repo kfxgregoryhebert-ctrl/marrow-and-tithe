@@ -24,7 +24,7 @@ const STEPS: Step[] = [
   },
   {
     title: 'Break their strikes',
-    text: 'An enemy that is shoved or hooked loses its strike. Shove one into a pit and it dies. Pick Shove (Bone-Warden) or Hook (Tithe-Collector) in the panel, then a white square.',
+    text: 'An enemy that is shoved or hooked loses its strike. Shove one into a pit and it dies. Pick Shove (Bone-Warden) or Hook (Tithe-Collector) in the panel, then a white square. Before it happens you see what it will do: point at the square, or on a phone tap it once, then tap again (or Do it) to commit.',
     until: 'ability',
   },
   {
@@ -34,7 +34,7 @@ const STEPS: Step[] = [
   },
   {
     title: 'Purple lines and gold abilities',
-    text: 'Purple lines add Quieting instead of damage. At 4 a member turns to chalk for good, so kill the Pilgrim Chanters early. Gold abilities are your strongest, but each costs Ichor and adds Quieting too. Win the battle to finish the guide.',
+    text: 'Purple lines add Quieting instead of damage. At 4 a member turns to chalk for good, so kill the Pilgrim Chanters early. Gold abilities are your strongest. They spend the battle\'s own Ichor (2 to start, +1 for each kill, never the company\'s stock) and add Quieting. Win the battle to finish the guide.',
     until: 'endTurn',
   },
 ];

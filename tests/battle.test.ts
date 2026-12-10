@@ -1,7 +1,7 @@
-import { abilityTargets, createBattle, endTurn, moveTargets, performAbility, performMove, type Scenario } from '../src/core/battle';
+import { abilityTargets, createBattle, forecastAbility, endTurn, moveTargets, performAbility, performMove, type Scenario } from '../src/core/battle';
 import { living, reachable, unitAt } from '../src/core/board';
 import { RULES } from '../src/core/data';
-import { planEnemies, strikeTargetsFrom } from '../src/core/enemyAI';
+import { dangerZone, planEnemies, strikeTargetsFrom } from '../src/core/enemyAI';
 import { DEFAULT_SEED, RIB_HOLLOW } from '../src/core/scenarios';
 import type { BattleState, EnemyKind, SquadKind, Unit } from '../src/core/types';
 
@@ -89,6 +89,30 @@ describe('displacement', () => {
     expect(abilityTargets(s, t.id, 'hook')).toContainEqual({ x: 4, y: 0 });
     performAbility(s, t.id, 'hook', { x: 4, y: 0 });
     expect(first(s, 'husk').deathCause).toBe('fell');
+  });
+});
+
+describe('the forecast', () => {
+  it('shows exactly what an ability will do, without changing the battle', () => {
+    const s = battle(['W.O...', 'H.....', '.....H']);
+    const w = first(s, 'warden');
+    const h = s.units.find((u) => u.kind === 'husk')!;
+    w.x = 0; w.y = 0; h.x = 1; h.y = 0;
+    const f = forecastAbility(s, w.id, 'shove', { x: 1, y: 0 })!;
+    expect(f.events.some((e) => e.type === 'death' && e.unit === h.id && e.cause === 'fell')).toBe(true);
+    expect(h.dead).toBeFalsy();
+    expect(w.ap).toBe(2);
+    expect(forecastAbility(s, w.id, 'shove', { x: 4, y: 4 })).toBeNull();
+  });
+
+  it('the danger zone covers every tile an enemy could move to and strike', () => {
+    const s = battle(['W.......', '........', '........', '.......H']);
+    const zone = dangerZone(s);
+    const h = first(s, 'husk');
+    for (const at of [{ x: h.x, y: h.y }, ...reachable(s, h)])
+      for (const p of [{ x: at.x + 1, y: at.y }, { x: at.x - 1, y: at.y }, { x: at.x, y: at.y + 1 }, { x: at.x, y: at.y - 1 }])
+        if (p.x >= 0 && p.y >= 0 && p.x < 8 && p.y < 4) expect(zone).toContainEqual(p);
+    expect(zone).not.toContainEqual({ x: 0, y: 0 });
   });
 });
 

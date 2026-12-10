@@ -1,10 +1,11 @@
 // Holds the battle state, the undo history and what the player has selected.
 // It calls the rules in src/core and asks the scene to animate the results.
-import { abilityTargets, cloneState, createBattle, endTurn, moveTargets, performAbility, performMove, type BattleOptions, type Scenario } from '../core/battle';
+import { abilityTargets, cloneState, createBattle, endTurn, forecastAbility, moveTargets, performAbility, performMove, type BattleOptions, type Scenario } from '../core/battle';
 import { living, pathTo, samePos, unitAt, unitById } from '../core/board';
 import type { AbilityId, BattleState, GameEvent, Pos } from '../core/types';
 import type { BattleScene, Highlights } from './BattleScene';
 import { describe } from './describe';
+import { dangerZone } from '../core/enemyAI';
 
 export type Mode = 'move' | AbilityId | null;
 
@@ -13,6 +14,12 @@ export class Controller {
   selected: number | null = null;
   mode: Mode = 'move';
   inspected: number | null = null;
+  /** The tile the player is aiming at: under the mouse, or tapped once on a phone. */
+  aim: Pos | null = null;
+  /** On a phone the first tap on a target only shows the forecast; this is set until the second tap. */
+  armed = false;
+  /** Show every tile an enemy could strike next round. */
+  showZone = false;
   log: string[] = [];
   busy = false;
   /** Company member names by member id, for the panel. */
@@ -82,7 +89,29 @@ export class Controller {
 
   highlights(): Highlights {
     const tiles = this.selected === null || this.busy ? [] : this.mode === 'move' ? moveTargets(this.state, this.selected) : this.mode ? abilityTargets(this.state, this.selected, this.mode) : [];
-    return { tiles, kind: this.mode === 'move' ? 'move' : this.mode ? 'target' : null, selected: this.selected };
+    const aimed = this.aim && tiles.some((t) => samePos(t, this.aim!)) ? this.aim : null;
+    const forecast = aimed && this.mode && this.mode !== 'move' && this.selected !== null ? forecastAbility(this.state, this.selected, this.mode, aimed) : null;
+    const zone = this.showZone && !this.busy && this.state.phase === 'player' ? dangerZone(cloneState(this.state)) : null;
+    return { tiles, kind: this.mode === 'move' ? 'move' : this.mode ? 'target' : null, selected: this.selected, aim: aimed, forecast, zone };
+  }
+
+  /** The forecast for the current aim, for the panel. */
+  forecast() {
+    return this.highlights().forecast ?? null;
+  }
+
+  hover(p: Pos | null) {
+    if (this.busy) return;
+    if (this.armed) return; // a tap's forecast stays until the next tap
+    const same = (!p && !this.aim) || (p && this.aim && samePos(p, this.aim));
+    if (same) return;
+    this.aim = p;
+    this.changed();
+  }
+
+  toggleZone() {
+    this.showZone = !this.showZone;
+    this.changed();
   }
 
   select(id: number) {
@@ -90,22 +119,56 @@ export class Controller {
     if (!u || u.dead || u.side !== 'squad' || this.busy) return;
     this.selected = id;
     this.mode = u.ap > 0 ? 'move' : null;
+    this.disarm();
     this.changed();
   }
 
   setMode(mode: Mode) {
     if (this.busy) return;
     this.mode = mode;
+    this.disarm();
     this.changed();
   }
 
-  async clickTile(p: Pos) {
+  private disarm() {
+    if (this.armed) this.aim = null;
+    this.armed = false;
+  }
+
+  /** Act on the aimed tile (a phone's confirm button). */
+  async confirm() {
+    if (this.aim && this.armed) await this.clickTile(this.aim, false);
+  }
+
+  /** Back out of aiming: first the tap's forecast, then the ability, back to Move. */
+  cancel() {
+    if (this.busy) return;
+    if (this.armed) this.disarm();
+    else if (this.mode && this.mode !== 'move') this.mode = 'move';
+    this.changed();
+  }
+
+  async clickTile(p: Pos, touch = false) {
     if (this.busy || this.state.phase !== 'player') return;
     if (p.x < 0 || p.y < 0 || p.x >= this.state.width || p.y >= this.state.height) return;
     const { tiles } = this.highlights();
     if (this.selected !== null && this.mode && tiles.some((t) => samePos(t, p))) {
+      // On a phone an ability takes two taps: the first shows what it will do, the second does it.
+      if (touch && this.mode !== 'move' && !(this.armed && this.aim && samePos(this.aim, p))) {
+        this.aim = p;
+        this.armed = true;
+        this.changed();
+        return;
+      }
+      this.armed = false;
+      this.aim = touch ? null : this.aim;
       await this.act(p);
       return;
+    }
+    if (this.armed) {
+      this.disarm();
+      this.changed();
+      if (!unitAt(this.state, p)) return;
     }
     const u = unitAt(this.state, p);
     if (u?.side === 'squad') this.select(u.id);
@@ -138,6 +201,7 @@ export class Controller {
     if (this.busy || this.state.phase !== 'player') return;
     this.history = [];
     this.mode = null;
+    this.disarm();
     const events = endTurn(this.state);
     this.onAction('endTurn');
     await this.animate(events);
@@ -148,6 +212,7 @@ export class Controller {
   undo() {
     if (!this.canUndo()) return;
     this.state = this.history.pop()!;
+    this.disarm();
     const u = this.selected !== null ? unitById(this.state, this.selected) : undefined;
     this.mode = u && u.ap > 0 ? 'move' : null;
     this.addLog('Undone.');

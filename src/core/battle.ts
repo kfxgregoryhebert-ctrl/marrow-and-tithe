@@ -117,6 +117,13 @@ export function abilityTargets(s: BattleState, unitId: number, ability: AbilityI
   return ABILITY_IMPL[ability].targets(s, u);
 }
 
+/** What an ability would do, worked out on a copy of the battle: the events, and the battle after. Exact, since randomness is part of the copy. */
+export function forecastAbility(s: BattleState, unitId: number, ability: AbilityId, target: Pos): { events: GameEvent[]; after: BattleState } | null {
+  const after = cloneState(s);
+  const events = performAbility(after, unitId, ability, target);
+  return events.length ? { events, after } : null;
+}
+
 export function enemiesRemaining(s: BattleState): number {
   return living(s, 'enemy').length + s.spawns.length;
 }

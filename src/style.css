@@ -322,3 +322,21 @@ details.member.resting > summary .portrait, details.member.resting > summary .wh
 .squad-head .note, .going-line .note { white-space: normal; }
 .company { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
 details.member > summary { grid-template-columns: 36px minmax(0, 1fr) 64px auto auto; }
+
+/* The forecast bar: what the aimed action will do, over the foot of the board. */
+.fore { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; background: rgba(14, 9, 8, 0.92); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 15px; line-height: 1.35; z-index: 2; pointer-events: none; }
+.fore.top { bottom: auto; top: 8px; }
+.fore .btn { pointer-events: auto; }
+.fore[hidden] { display: none; }
+.fore .what { flex: 1 1 200px; }
+.fore .what b { color: var(--ichor); }
+.fore .kill { color: #ff9b8a; font-weight: 600; }
+.fore .btn { min-height: 40px; padding: 6px 14px; white-space: nowrap; }
+#zone-btn.on { border-color: var(--threat); color: #ffd9d2; background: rgba(224, 74, 53, 0.16); }
+.act kbd, .chip kbd { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .act kbd { display: inline-block; margin-left: 6px; font: 600 11px/1 'Alegreya Sans', sans-serif; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 2px 5px; }
+}
+.stat.ready { color: var(--ichor); }
+.stat.ready .pip.on { box-shadow: 0 0 6px var(--ichor); }
+.fore.pinned { position: fixed; top: auto; z-index: 21; box-shadow: 0 -6px 14px rgba(0, 0, 0, 0.5); }
