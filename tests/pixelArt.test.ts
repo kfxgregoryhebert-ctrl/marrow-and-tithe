@@ -69,3 +69,20 @@ describe('places', () => {
     for (const m of MAPS) if (m.theme) expect(THEMES).toContain(m.theme);
   });
 });
+
+describe('painted boards', () => {
+  it('every place paints a whole board in palette colours, the same every time', async () => {
+    const { paintBoard, PAINTED } = await import('../src/view/boardPainter');
+    const tiles = ['..#.O.', '.##.OO', '......'].map((r) => [...r].map((c) => (c === '#' ? 'wall' : c === 'O' ? 'pit' : 'floor'))) as never;
+    for (const th of PAINTED) {
+      const a = paintBoard(th, tiles, 5)!;
+      const b = paintBoard(th, tiles, 5)!;
+      expect([a.w, a.h]).toEqual([6 * 16, 3 * 16]);
+      expect(a.px.join()).toBe(b.px.join());
+      for (const c of a.px) {
+        expect(c, th).toBeTruthy();
+        expect(PALETTE[c], `${th} ${c}`).toBeDefined();
+      }
+    }
+  });
+});
