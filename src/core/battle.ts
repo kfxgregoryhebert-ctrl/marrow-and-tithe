@@ -5,7 +5,7 @@ import { hasPos, inBounds, isOpen, key, living, neighbours, random, reachable, s
 import { ABILITIES, ENEMIES, RULES, SQUAD, sideOf, unitHp } from './data';
 import { addQuieting, damage, kill, type Ctx } from './effects';
 import { planEnemies } from './enemyAI';
-import type { AbilityId, BattleState, EnemyKind, GameEvent, NeutralKind, Objective, Pos, SquadKind, Tile, Unit, UnitKind, UnitMods } from './types';
+import type { AbilityId, BattleState, EnemyKind, GameEvent, NeutralKind, Objective, Pos, SquadKind, Tile, Unit, UnitKind, UnitMods, Theme } from './types';
 
 export interface Scenario {
   name: string;
@@ -23,6 +23,8 @@ export interface Scenario {
   objective?: Objective;
   /** Enemy phases between Spasms. Default RULES.spasmInterval. */
   spasmInterval?: number;
+  /** The look of the place (art only). */
+  theme?: Theme;
 }
 
 function makeUnit(s: BattleState, kind: UnitKind, x: number, y: number): Unit {
@@ -69,6 +71,7 @@ export function createBattle(sc: Scenario, seed: number, opts: BattleOptions = {
     spawnKinds: sc.spawnKinds ?? ['husk', 'inquisitor'],
     spasmInterval: sc.spasmInterval ?? RULES.spasmInterval,
     objective: sc.objective ?? { type: 'rout' },
+    theme: sc.theme,
     rng: (Math.abs(Math.floor(seed)) % 2147483646) + 1,
     nextId: 1,
   };

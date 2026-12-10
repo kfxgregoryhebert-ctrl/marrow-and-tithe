@@ -1,3 +1,4 @@
+import type { Theme } from './types';
 import type { Scenario } from './battle';
 
 /** Scenario v1 from the Combat Rules Sheet. */
@@ -42,6 +43,8 @@ export interface BattleMap {
   enemyRows: number[];
   /** Used only by story battles, never by optional contracts. */
   storyOnly?: boolean;
+  /** The look of the place (art only). Default: bare flesh. */
+  theme?: Theme;
 }
 
 export const MAPS: BattleMap[] = [
@@ -59,6 +62,7 @@ export const MAPS: BattleMap[] = [
   },
   {
     id: 'tapping-ledges',
+    theme: 'ledges',
     name: 'The Tapping Ledges',
     blurb: 'Narrow terraces cut into the wound, pits along every edge.',
     map: [
@@ -80,6 +84,7 @@ export const MAPS: BattleMap[] = [
   },
   {
     id: 'bleeding-steps',
+    theme: 'ledges',
     name: 'The Bleeding Steps',
     blurb: 'Stairs of raw muscle running down toward the Gut.',
     map: [
@@ -101,6 +106,7 @@ export const MAPS: BattleMap[] = [
   },
   {
     id: 'coyles-holdfast',
+    theme: 'holdfast',
     name: 'Coyle\'s Holdfast',
     blurb: 'A stone house on a shelf of the Limb, with a cellar full of things the Church has not seen.',
     map: [
@@ -123,6 +129,7 @@ export const MAPS: BattleMap[] = [
   },
   {
     id: 'lantern-road',
+    theme: 'road',
     name: 'The Lantern Road',
     blurb: 'A cart road along the rim of the Limb, through scrub that grows on scar.',
     map: [
@@ -145,6 +152,7 @@ export const MAPS: BattleMap[] = [
   },
   {
     id: 'tapping-lines',
+    theme: 'ledges',
     name: 'The Tapping Lines',
     blurb: 'Iron pipes driven into the flesh, valves rusted open, chalk dust around every joint.',
     map: [
@@ -167,6 +175,7 @@ export const MAPS: BattleMap[] = [
   },
   {
     id: 'tapping-lines-lower',
+    theme: 'ledges',
     name: 'The Lower Lines',
     blurb: 'Where the tapping lines run down toward the shrine, the terraces narrow over the deep Wound.',
     map: [
@@ -189,6 +198,7 @@ export const MAPS: BattleMap[] = [
   },
   {
     id: 'quieted-gallery',
+    theme: 'gallery',
     name: 'The Quieted Gallery',
     blurb: 'A long cave of white flesh where the Pilgrims bring their Quieted to stand, faces lifted.',
     map: [
@@ -211,6 +221,7 @@ export const MAPS: BattleMap[] = [
   },
   {
     id: 'limb-road',
+    theme: 'road',
     name: 'The Limb Road',
     blurb: 'The cart road down off the Limb, ten tiles of open scar with the Tithe-house guards waiting along it.',
     map: [
@@ -233,6 +244,7 @@ export const MAPS: BattleMap[] = [
   },
   {
     id: 'pilgrim-shrine',
+    theme: 'shrine',
     name: 'The Pilgrim Shrine',
     blurb: 'A chalk altar on a ledge of white, still flesh, where the Pilgrims sing the Quiet.',
     map: [

@@ -50,6 +50,7 @@ export class BattleScene extends Phaser.Scene {
   art: 'pixel' | 'classic' = 'pixel';
   private tileImgs: Phaser.GameObjects.Image[] = [];
   private idleFrame = 0;
+  private pulse?: Phaser.GameObjects.Rectangle;
   private ready!: Promise<void>;
   private markReady!: () => void;
 
@@ -65,6 +66,18 @@ export class BattleScene extends Phaser.Scene {
   create(): void {
     makeUnitTextures(this);
     makePixelTextures(this);
+    // The Sleeper's heartbeat: a slow, faint darkening across the whole board, twice in quick succession.
+    this.pulse = this.add.rectangle(0, 0, 4000, 4000, 0x5a0f08, 0).setOrigin(0).setDepth(-0.5);
+    this.tweens.chain({
+      targets: this.pulse,
+      loop: -1,
+      tweens: [
+        { alpha: 0.1, duration: 160, ease: 'Sine.easeOut' },
+        { alpha: 0, duration: 260 },
+        { alpha: 0.07, duration: 140 },
+        { alpha: 0, duration: 900, hold: 900 },
+      ],
+    });
     // Idle animation: pixel units alternate between two frames, neighbours out of step.
     this.time.addEvent({
       delay: 560,
@@ -183,7 +196,7 @@ export class BattleScene extends Phaser.Scene {
           this.tileImgs[i] = img;
         }
         img.setVisible(on);
-        if (on) img.setTexture(pixelTileKey(s.tiles[y][x], x, y));
+        if (on) img.setTexture(pixelTileKey(s.tiles[y][x], x, y, s.theme ?? 'flesh'));
       }
   }
 
@@ -620,6 +633,11 @@ export class BattleScene extends Phaser.Scene {
           break;
         case 'crack':
           this.cameras.main.shake(200, 0.004);
+          // Dust and grit shaken loose from above.
+          for (let i = 0; i < 24; i++) {
+            const d = this.add.rectangle(Math.random() * this.scale.width, -10, 4, 4, 0xa8977d, 0.9);
+            this.fx(d, { y: this.scale.height * (0.5 + Math.random() * 0.5), alpha: 0, duration: 900 + Math.random() * 500, delay: Math.random() * 300 });
+          }
           break;
         case 'spawn': {
           const u = unitById(after, e.unit);

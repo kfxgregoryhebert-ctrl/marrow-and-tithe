@@ -50,3 +50,22 @@ describe('portraits', () => {
     for (const who of Object.values(EVENT_PORTRAIT)) expect(PORTRAITS[who]).toBeDefined();
   });
 });
+
+describe('places', () => {
+  it('every place has 16×16 floors, walls and a pit in palette colours, and every map names a place that exists', async () => {
+    const { THEMES, tileSet } = await import('../src/view/places');
+    const { MAPS } = await import('../src/core/scenarios');
+    for (const th of THEMES) {
+      const set = tileSet(th);
+      for (const g of [...set.floors, ...set.walls, set.pit]) {
+        expect([g.w, g.h]).toEqual([16, 16]);
+        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+          const c = g.get(x, y);
+          expect(c, th).toBeTruthy();
+          expect(PALETTE[c], `${th} ${c}`).toBeDefined();
+        }
+      }
+    }
+    for (const m of MAPS) if (m.theme) expect(THEMES).toContain(m.theme);
+  });
+});

@@ -89,6 +89,9 @@ export interface PendingSpawn {
   kind: EnemyKind;
 }
 
+/** What the place looks like. Only the view uses it. */
+export type Theme = 'flesh' | 'ledges' | 'holdfast' | 'gallery' | 'road' | 'shrine';
+
 export interface BattleState {
   width: number;
   height: number;
@@ -108,6 +111,8 @@ export interface BattleState {
   shut?: Pos[];
   /** Enemies on the field at the start, for objectives that break the enemy. */
   startEnemies?: number;
+  /** The look of the place (art only). */
+  theme?: Theme;
   spawnKinds: EnemyKind[];
   /** Enemy phases between Spasms in this battle. */
   spasmInterval: number;

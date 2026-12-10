@@ -640,6 +640,7 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
       spawnKinds: contract.spawnKinds,
       objective: contract.objective,
       spasmInterval: contract.spasmInterval,
+      theme: map.theme,
     },
     options: {
       ichor: Math.min(c.ichor, CAMPAIGN.battleIchor),

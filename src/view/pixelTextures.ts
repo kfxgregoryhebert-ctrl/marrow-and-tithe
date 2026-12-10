@@ -1,6 +1,7 @@
 // Turns the pixel-art grids into Phaser textures, drawn with hard pixel edges.
 import Phaser from 'phaser';
-import type { Tile } from '../core/types';
+import type { Theme, Tile } from '../core/types';
+import { THEMES, tileSet } from './places';
 import { UNIT_SPRITES, breathe, lunge, floorTile, pitTile, toColors, wallTile, type Grid } from './pixelArt';
 
 /** Whole-number scales so every art pixel is the same size: 24px units ×3, 16px tiles ×5 (= one 80px tile). */
@@ -30,12 +31,21 @@ export function makePixelTextures(scene: Phaser.Scene): void {
   for (let v = 0; v < 4; v++) addGrid(scene, `pxt-floor-${v}`, floorTile(v));
   for (let v = 0; v < 2; v++) addGrid(scene, `pxt-wall-${v}`, wallTile(v));
   addGrid(scene, 'pxt-pit', pitTile());
+  // Each place's own tiles.
+  for (const theme of THEMES) {
+    const set = tileSet(theme);
+    set.floors.forEach((g, v) => addGrid(scene, `pxt-${theme}-floor-${v}`, g));
+    set.walls.forEach((g, v) => addGrid(scene, `pxt-${theme}-wall-${v}`, g));
+    addGrid(scene, `pxt-${theme}-pit`, set.pit);
+  }
 }
 
 /** Which tile texture to use at (x, y): floors and walls vary by position, the same every time. */
-export function pixelTileKey(tile: Tile, x: number, y: number): string {
+export function pixelTileKey(tile: Tile, x: number, y: number, theme: Theme = 'flesh'): string {
   const h = (x * 73 + y * 151 + x * y * 7) % 97;
-  if (tile === 'wall') return `pxt-wall-${h % 2}`;
-  if (tile === 'pit') return 'pxt-pit';
-  return `pxt-floor-${h % 4}`;
+  if (tile === 'wall') return `pxt-${theme}-wall-${h % 2}`;
+  if (tile === 'pit') return `pxt-${theme}-pit`;
+  // The plainer floors are more common; the ones with props turn up now and then.
+  const v = h % 7;
+  return `pxt-${theme}-floor-${v < 5 ? v % 2 : v === 5 ? 2 : 3}`;
 }
