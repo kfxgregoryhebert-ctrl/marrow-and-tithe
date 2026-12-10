@@ -135,12 +135,12 @@ describe('the Act 1 script', () => {
     expect(c.trust.barons).toBe(barons + 1);
     const withTime = debt + CAMPAIGN.optionalInterest;
     expect(c.debt).toBe(withTime - CAMPAIGN.debtPaidPerContract + Math.round(withTime * CAMPAIGN.battleInterest));
-    expect(currentStep(c)).toEqual({ kind: 'story', id: 'fouled' });
+    expect(currentStep(c)).toMatchObject({ kind: 'story', id: 'fouled' });
 
     const d = newCampaign(7);
     advanceTo(d, 'optional');
     skipOptional(d);
-    expect(currentStep(d)).toEqual({ kind: 'story', id: 'fouled' });
+    expect(currentStep(d)).toMatchObject({ kind: 'story', id: 'fouled' });
   });
 
   it('the Chalk Mother battle is a boss fight; sparing her wins the Pilgrims', () => {
@@ -160,7 +160,7 @@ describe('the Act 1 script', () => {
     const c = newCampaign(7);
     advanceTo(c, 'story', 'spasm');
     const b = startBattle(c);
-    expect(b.objective).toEqual({ type: 'survive', rounds: 5 });
+    expect(b.objective).toEqual({ type: 'survive', rounds: 6 });
     expect(b.spasmInterval).toBe(2);
   });
 
@@ -549,5 +549,17 @@ describe('Act 1, stage 4: the barrels and the Spasm', () => {
     expect(a.offers[0].enemies.filter((k) => k === 'hireling')).toHaveLength(a.flags.brannocTurned || a.flags.leakStopped ? 0 : 2);
     a.flags.brannocTurned = true;
     expect(storyDef(a, 'spasm').intro).toMatch(/wrong ledge/);
+  });
+});
+
+describe('chapters', () => {
+  it('the act has five chapters, and the company moves through them in order', async () => {
+    const { chapterOf } = await import('../src/core/campaign');
+    const c = newCampaign(7);
+    expect(chapterOf(c)).toEqual({ index: 1, total: 5, title: 'The first contract' });
+    advanceTo(c, 'branch', 'morning');
+    expect(chapterOf(c).index).toBe(2);
+    advanceTo(c, 'event', 'actEnd');
+    expect(chapterOf(c)).toMatchObject({ index: 5, title: 'The way down' });
   });
 });

@@ -1,72 +1,103 @@
 // Lantern Gate: the company, the contracts on offer, the Tithe and the Ledger. Plain DOM.
-import { ACT_1, BRANCHES, EVENTS } from '../core/act1';
-import { CAMPAIGN, FACTION_NAMES, battleInterest, canTakeContract, charterLines, storyDef, currentBranch, nessLine, currentEvent, currentStep, fielded, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
+import { BRANCHES, EVENTS } from '../core/act1';
+import { CAMPAIGN, FACTION_NAMES, battleInterest, canTakeContract, chapterOf, charterSeals, storyDef, currentBranch, nessLine, currentEvent, currentStep, fielded, recapLines, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
 import { TRAITS, WOUNDS } from '../core/traits';
-import { gridUrl, spriteUrl } from './pixelArt';
+import { Grid, gridUrl, spriteUrl } from './pixelArt';
+import { ICONS } from './icons';
 import { SCENES } from './pixelScenes';
 import { EVENT_PORTRAIT, PORTRAITS, PORTRAIT_NAMES } from './portraits';
 import { ENEMIES, RULES, SQUAD } from '../core/data';
-import { MAPS } from '../core/scenarios';
+import { MAPS, type BattleMap } from '../core/scenarios';
 import type { EnemyKind } from '../core/types';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-function meter(label: string, v: number, max: number, color: string, note: string) {
-  return `<div class="meter"><span>${label}</span><div class="bar"><i style="width:${(Math.max(0, v) / max) * 100}%;background:${color}"></i></div><span class="note">${note}</span></div>`;
+/** A row of small dots: filled up to `v`, out of `max`. */
+function pips(v: number, max: number, cls: string): string {
+  return `<span class="dots ${cls}">${Array.from({ length: max }, (_, i) => `<i class="${i < v ? 'on' : ''}"></i>`).join('')}</span>`;
 }
 
-function traitLine(m: Member): string {
-  const t = TRAITS[m.trait];
-  return `<p class="trait"><b>${t.name}.</b> ${esc(t.origin)} ${esc(t.effect)}</p>`;
-}
-
-function memberCard(c: CampaignState, m: Member): string {
+function memberCard(c: CampaignState, m: Member, going: boolean): string {
   const cost = tonicCost(m);
   const canTonic = c.ichor >= cost && m.hp < m.maxHp;
+  const t = TRAITS[m.trait];
+  const hpPct = Math.max(0, m.hp / m.maxHp) * 100;
   const wounds = m.wounds
     .map((w) => `<div class="wound"><span><b>${WOUNDS[w].name}.</b> ${WOUNDS[w].effect}</span><button class="btn small" type="button" data-treat="${m.id}" data-wound="${w}" ${c.ichor >= CAMPAIGN.treatCost ? '' : 'disabled'}>Treat (${CAMPAIGN.treatCost} Ichor)</button></div>`)
     .join('');
-  return `<article class="member">
-    <div class="who-row"><img class="portrait" src="${spriteUrl(m.kind)}" alt="" width="48" height="48"><div><h3>${esc(m.name)}</h3><p class="note role">${SQUAD[m.kind].name} · ${m.battles} battle${m.battles === 1 ? '' : 's'}</p></div></div>
-    ${traitLine(m)}
-    ${meter('Health', m.hp, m.maxHp, 'var(--bone)', `${m.hp}/${m.maxHp}`)}
-    ${meter('Dread', m.dread, RULES.maxDread, '#9a6fa0', m.dread >= RULES.shakenAt ? 'shaken' : `${m.dread}/${RULES.maxDread}`)}
-    ${meter('Quieting', m.quieting, RULES.maxQuieting, 'var(--ichor)', `${m.quieting}/4`)}
-    ${wounds}
-    ${m.relic ? `<div class="relic">Carries the ${esc(m.relic)} (+${CAMPAIGN.relicHp} HP)</div>` : ''}
-    <button class="btn small" type="button" data-tonic="${m.id}" ${canTonic ? '' : 'disabled'}>Ichor tonic: full heal, +1 Quieting (${cost} Ichor)</button>
-    ${restControl(c, m)}
+  const many = c.members.length > 3;
+  const squad = fielded(c);
+  const swap = squad[squad.length - 1];
+  return `<article class="member ${going ? 'going' : 'resting'}">
+    <div class="who-row">
+      <img class="portrait" src="${spriteUrl(m.kind)}" alt="" width="48" height="48">
+      <div class="who"><h3>${esc(m.name)}</h3><p class="note role">${SQUAD[m.kind].name} · ${esc(t.name)}</p>${many ? `<span class="tag ${going ? 'on' : ''}">${going ? 'In the squad' : 'At the gate'}</span>` : ''}</div>
+    </div>
+    <div class="vitals">
+      <span class="lbl">Health</span><span class="hp"><i style="width:${hpPct}%"></i></span><span class="num">${m.hp}/${m.maxHp}</span>
+      <span class="lbl">Dread</span>${pips(m.dread, RULES.maxDread, 'dread')}<span class="num">${m.dread >= RULES.shakenAt ? 'shaken' : ''}</span>
+      <span class="lbl">Quieting</span>${pips(m.quieting, RULES.maxQuieting, 'quiet')}<span class="num"></span>
+    </div>
+    ${m.wounds.length || m.relic ? `<div class="chips">${m.wounds.map((w) => `<span class="chip wound-chip">${WOUNDS[w].name}</span>`).join('')}${m.relic ? `<span class="chip relic-chip">${esc(m.relic)}</span>` : ''}</div>` : ''}
+    ${
+      m.hp < m.maxHp || many
+        ? `<div class="member-acts">
+      ${m.hp < m.maxHp ? `<button class="btn small" type="button" data-tonic="${m.id}" ${canTonic ? '' : 'disabled'} title="Full heal, +1 Quieting">Tonic: full heal, +1 Quieting · ${cost} Ichor</button>` : ''}
+      ${many ? `<button class="btn small" type="button" data-rest="${m.id}">${going ? 'Hold back' : `Send in for ${esc(swap.name.split(' ')[0])}`}</button>` : ''}
+    </div>`
+        : ''
+    }
+    <details data-key="m${m.id}"><summary>About ${esc(m.name.split(' ')[0])}</summary>
+      <p class="trait"><b>${esc(t.name)}.</b> ${esc(t.origin)} ${esc(t.effect)}</p>
+      <p class="trait">${m.battles} battle${m.battles === 1 ? '' : 's'} with the Tally.${m.relic ? ` Carries the ${esc(m.relic)} (+${CAMPAIGN.relicHp} HP).` : ''}</p>
+      ${wounds}
+    </details>
   </article>`;
 }
 
-/** With more members than a squad holds, choose who goes into the next battle. */
-function restControl(c: CampaignState, m: Member): string {
-  if (c.members.length <= 3) return '';
-  const squad = fielded(c);
-  const going = squad.some((x) => x.id === m.id);
-  const swap = squad[squad.length - 1];
-  return `<p class="note going">${going ? 'Goes into the next battle.' : 'Stays at the gate next battle.'}</p>
-    <button class="btn small" type="button" data-rest="${m.id}">${going ? 'Hold back from the next battle' : `Send into the next battle, in place of ${esc(swap.name.split(' ')[0])}`}</button>`;
-}
-
-function emptySlot(c: CampaignState, open: number): string {
+function recruitCard(c: CampaignState, open: number): string {
   const can = c.ichor >= CAMPAIGN.recruitCost;
   const relic = c.relics[0];
-  return `<article class="slot">
+  return `<article class="member slot">
     <h3>${open === 1 ? 'An empty place' : `${open} empty places`}</h3>
-    <p>Desperate souls wait at the gate. Signing one costs ${CAMPAIGN.recruitCost} Ichor.${relic ? ` The next to sign will carry the ${esc(relic)}.` : ''}</p>
-    <div class="recruits">${c.candidates
-      .map((m) => `<div class="candidate"><div class="who-row"><img class="portrait small" src="${spriteUrl(m.kind)}" alt="" width="36" height="36"><div><b>${esc(m.name)}</b>, ${SQUAD[m.kind].name}</div></div>${traitLine(m)}<button class="btn small" type="button" data-recruit="${m.id}" ${can ? '' : 'disabled'}>Sign ${esc(m.name)}</button></div>`)
-      .join('')}${c.candidates.length ? '' : '<p>No one else is waiting today.</p>'}</div>
+    <p>Desperate souls wait at the gate. Signing one costs ${CAMPAIGN.recruitCost} Ichor.${relic ? ` The next to sign carries the ${esc(relic)}.` : ''}</p>
+    <details data-key="recruits"><summary>See who is waiting (${c.candidates.length})</summary>
+      <div class="recruits">${c.candidates
+        .map((m) => `<div class="candidate"><div class="who-row"><img class="portrait small" src="${spriteUrl(m.kind)}" alt="" width="36" height="36"><div><b>${esc(m.name)}</b>, ${SQUAD[m.kind].name}</div></div><p class="trait"><b>${TRAITS[m.trait].name}.</b> ${esc(TRAITS[m.trait].origin)} ${esc(TRAITS[m.trait].effect)}</p><button class="btn small" type="button" data-recruit="${m.id}" ${can ? '' : 'disabled'}>Sign ${esc(m.name.split(' ')[0])} · ${CAMPAIGN.recruitCost} Ichor</button></div>`)
+        .join('')}${c.candidates.length ? '' : '<p>No one else is waiting today.</p>'}</div>
+    </details>
   </article>`;
 }
 
-function enemySummary(list: EnemyKind[]): string {
+/** A small picture of a battle map: floor, walls, pits, and where the people to protect stand. */
+function mapThumb(map: BattleMap, o: Contract): string {
+  const make = () => {
+    const g = new Grid(map.map[0].length, map.map.length);
+    map.map.forEach((row, y) => [...row].forEach((ch, x) => g.set(x, y, ch === '#' ? 'B' : ch === 'O' ? 'o' : (x + y) % 2 ? 'F' : 'h', true)));
+    for (const n of o.neutrals ?? []) g.set(n.x, n.y, n.kind === 'statue' ? 'C' : 'G', true);
+    if (o.objective?.type === 'valves') for (const v of o.objective.tiles) g.set(v.x, v.y, 'Y', true);
+    for (const sq of map.squad) g.set(sq.x, sq.y, 'R', true);
+    return g;
+  };
+  return `<img class="mapthumb" src="${gridUrl(`map-${map.id}-${o.story ?? o.id}`, make)}" alt="" width="${map.map[0].length * 8}" height="${map.map.length * 8}" title="Map: your squad in red${o.neutrals?.length ? ', people to protect in gold' : ''}">`;
+}
+
+function enemyRow(list: EnemyKind[]): string {
   const counts = new Map<EnemyKind, number>();
   for (const k of list) counts.set(k, (counts.get(k) ?? 0) + 1);
-  const plural = (w: string) => (w.endsWith('man') ? `${w.slice(0, -3)}men` : `${w}s`);
-  return [...counts].map(([k, n]) => `${n} ${n > 1 ? plural(ENEMIES[k].name) : ENEMIES[k].name}`).join(', ');
+  return `<div class="foes">${[...counts].map(([k, n]) => `<span class="foe-chip" title="${esc(ENEMIES[k].name)}"><img src="${spriteUrl(k)}" alt="" width="28" height="28">${n > 1 ? `<b>×${n}</b>` : ''}</span>`).join('')}</div>`;
 }
+
+/** Who to protect, with repeats counted ("3 barrels"); the Quieted are not anyone's charge. */
+function protectSummary(o: Contract): string {
+  const names = (o.neutrals ?? []).filter((n) => !n.noPay).map((n) => n.name.split(',')[0]);
+  if (!names.length) return '';
+  const counts = new Map<string, number>();
+  for (const n of names) counts.set(n, (counts.get(n) ?? 0) + 1);
+  const words = [...counts].map(([n, k]) => (k > 1 ? `${k} ${n.replace(/^A /, '').toLowerCase()}s` : n));
+  return `<span>Protect: <b>${esc(words.join(', '))}</b></span>`;
+}
+
 
 function contractCard(c: CampaignState, o: Contract): string {
   const map = MAPS.find((m) => m.id === o.mapId) ?? MAPS[0];
@@ -77,9 +108,9 @@ function contractCard(c: CampaignState, o: Contract): string {
     <span class="giver">${road ? `A road: ${esc(road.label)}` : story ? 'Story' : `Optional work for the ${FACTION_NAMES[o.giver]}`}</span>
     <h3>${esc(o.title)}</h3>
     ${story ? `<p class="intro">${esc(story.intro)}</p>` : ''}
-    <p>${esc(map.name)}: ${esc(map.blurb)}</p>
+    <div class="contract-map">${mapThumb(map, o)}<div><p><b>${esc(map.name)}${map.map[0].length !== 8 ? ` (${map.map[0].length}×${map.map.length})` : ''}.</b> ${esc(map.blurb)}</p>${enemyRow(o.enemies)}</div></div>
     ${story ? `<p class="goal"><b>Goal:</b> ${esc(story.goal)}</p>` : ''}
-    <div class="facts"><span>Enemies: <b>${enemySummary(o.enemies)}</b>${c.shadowed > 0 ? ', and the inquisitor who follows you' : ''}</span><span>Reinforcement waves: <b>${o.spawnRounds.length}</b></span>${o.neutrals?.length ? `<span>Protect: <b>${o.neutrals.map((n) => esc(n.name.split(',')[0])).join(', ')}</b></span>` : ''}<span>Pay: <span class="reward">+${o.reward} Ichor</span>, ${CAMPAIGN.debtPaidPerContract} marks off the debt, but ${battleInterest(c)}${story ? '' : ` + ${CAMPAIGN.optionalInterest}`} marks of interest for the time</span></div>
+    <div class="facts">${c.shadowed > 0 ? '<span><b>The inquisitor who follows you</b> joins the enemy</span>' : ''}<span>Reinforcement waves: <b>${o.spawnRounds.length}</b></span>${protectSummary(o)}<span>Pay: <span class="reward">+${o.reward} Ichor</span>, ${CAMPAIGN.debtPaidPerContract} marks off the debt, but ${battleInterest(c)}${story ? '' : ` + ${CAMPAIGN.optionalInterest}`} marks of interest for the time</span></div>
     <button class="btn primary" type="button" data-contract="${o.id}" ${can ? '' : 'disabled'}>${road ? 'Take this road' : story ? 'Go' : 'Take the work'}</button>
   </article>`;
 }
@@ -142,24 +173,72 @@ function mainSection(c: CampaignState): { title: string; body: string } {
   return { title: 'The next contract', body: c.offers.map((o) => contractCard(c, o)).join('') };
 }
 
-/** What the Tally is working toward: the founder's daughter, the charter, the debt. */
-function workingToward(c: CampaignState): string {
-  const seals = charterLines(c);
-  return `<div class="toward">
-    <h3>What the Tally is working toward</h3>
-    <p><b>Ness:</b> ${esc(nessLine(c))}</p>
-    ${seals.length ? `<p><b>A Free Company charter:</b></p><ul>${seals.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
-    <p><b>The debt:</b> ${c.debt} marks.</p>
-  </div>`;
+const CHAPTER_SCENE = ['arrival', 'skim', 'motherFate', 'arrival', 'actEnd'];
+
+/** The top of the page: where the company is in the act, and what it holds. */
+function banner(c: CampaignState): string {
+  const ch = chapterOf(c);
+  const scene = CHAPTER_SCENE[ch.index - 1] ?? 'arrival';
+  const next = c.titheDue ? '<span class="chip due">The Tithe is due</span>' : '';
+  return `<section class="chapter">
+    <img class="chapter-art" src="${gridUrl(`scene-${scene}`, SCENES[scene])}" alt="" width="448" height="224">
+    <div class="chapter-text">
+      <p class="kicker">Act 1, The Debt · Chapter ${ch.index} of ${ch.total}</p>
+      <h2>${esc(ch.title)}</h2>
+      <div class="progress" aria-label="Chapter ${ch.index} of ${ch.total}">${Array.from({ length: ch.total }, (_, i) => `<i class="${i < ch.index - 1 ? 'done' : i === ch.index - 1 ? 'now' : ''}"></i>`).join('')}</div>
+      <div class="purse">
+        <span class="chip ichor"><img src="${ICONS.ichor()}" alt="" width="18" height="18"><b>${c.ichor}</b> Ichor</span>
+        <span class="chip"><b>${c.debt}</b> marks owed</span>
+        <span class="chip">Day <b>${c.day}</b></span>
+        ${next}
+      </div>
+    </div>
+  </section>`;
 }
 
-function ledger(c: CampaignState): string {
+/** What the Tally is working toward: the founder's daughter, the charter. */
+function workingToward(c: CampaignState): string {
+  const seals = charterSeals(c);
+  const icon = { held: ICONS.sealHeld(), lost: ICONS.sealLost(), open: ICONS.sealOpen() };
+  return `<section class="card-box toward">
+    <h3>Working toward</h3>
+    <div class="who-row"><img class="portrait face" src="${gridUrl('face-ness', PORTRAITS.ness)}" alt="Ness" width="56" height="56"><p>${esc(nessLine(c))}</p></div>
+    ${
+      seals.length
+        ? `<p class="seal-head"><b>A Free Company charter</b></p><ul class="seals">${seals.map((x) => `<li class="${x.state}"><img src="${icon[x.state]}" alt="" width="28" height="28"><span><b>${esc(x.name)}.</b> ${esc(x.note)}</span></li>`).join('')}</ul>`
+        : '<p class="hint-line">Paying the debt is the only way out the Tally knows of. So far.</p>'
+    }
+  </section>`;
+}
+
+function standing(c: CampaignState): string {
+  const rows: ['church' | 'barons' | 'pilgrims', string][] = [
+    ['church', 'Church'],
+    ['barons', 'Barons'],
+    ['pilgrims', 'Pilgrims'],
+  ];
+  return `<section class="card-box standing">
+    <h3>Standing</h3>
+    ${rows.map(([f, name]) => `<div class="faction"><img src="${ICONS[f]()}" alt="" width="24" height="24"><span><b>${name}.</b> ${esc(trustWords(c, f))}</span></div>`).join('')}
+  </section>`;
+}
+
+function ledger(c: CampaignState, all = false): string {
+  const entry = (e: CampaignState['ledger'][number]) => `<li class="${e.struck ? 'struck' : ''}"><span>Day ${e.day}</span><span>${esc(e.text)}</span></li>`;
+  const recent = c.ledger.slice(0, 6);
+  const older = c.ledger.slice(6);
   return `<section class="ledger">
     <h2>The Ledger</h2>
-    ${workingToward(c)}
-    <div class="standing"><span><b>Church:</b> ${trustWords(c, 'church')}</span><span><b>Barons:</b> ${trustWords(c, 'barons')}</span><span><b>Pilgrims:</b> ${trustWords(c, 'pilgrims')}</span></div>
-    <ol class="entries">${c.ledger.map((e) => `<li class="${e.struck ? 'struck' : ''}"><span>Day ${e.day}</span><span>${esc(e.text)}</span></li>`).join('')}</ol>
+    <ol class="entries">${(all ? c.ledger : recent).map(entry).join('')}</ol>
+    ${!all && older.length ? `<details data-key="ledger"><summary>The whole Ledger (${older.length} more)</summary><ol class="entries">${older.map(entry).join('')}</ol></details>` : ''}
   </section>`;
+}
+
+/** Keep open whatever the player had opened (details) across a re-render. */
+function keepOpen(el: HTMLElement, render: () => void): void {
+  const open = new Set([...el.querySelectorAll<HTMLDetailsElement>('details[open]')].map((d) => d.dataset.key));
+  render();
+  for (const d of el.querySelectorAll<HTMLDetailsElement>('details')) if (open.has(d.dataset.key)) d.open = true;
 }
 
 export function renderGate(el: HTMLElement, c: CampaignState): void {
@@ -168,24 +247,29 @@ export function renderGate(el: HTMLElement, c: CampaignState): void {
     el.innerHTML = `<div class="gate-cols">
       <section class="final">
         <h2>${won ? 'End of Act 1: The Debt' : 'The Tally is gone'}</h2>
-        <p>${esc(nessLine(c))}</p>
+        <div class="who-row"><img class="portrait face" src="${gridUrl('face-ness', PORTRAITS.ness)}" alt="Ness" width="56" height="56"><p>${esc(nessLine(c))}</p></div>
         <p>${won ? `The Tally survived the Limb: ${c.contractsDone} battles, ${c.day} days. Act 2, the Gut and the Church's lie, comes in a later build.` : `The company fell after ${c.contractsDone} battle${c.contractsDone === 1 ? '' : 's'}, on day ${c.day}.`}</p>
         <p>Debt at the end: ${c.debt} marks. Ichor left: ${c.ichor}. Members standing: ${c.members.length}.</p>
+        <h3>The roads you took</h3>
+        <ol class="recap">${recapLines(c).map((l) => `<li>${esc(l)}</li>`).join('')}</ol>
         <button class="btn primary" type="button" data-new>Found a new company</button>
       </section>
-      ${ledger(c)}
+      <div class="side">${standing(c)}${ledger(c, true)}</div>
     </div>`;
     return;
   }
   const open = Math.max(0, CAMPAIGN.rosterSize - c.members.length);
-  const slots = open ? emptySlot(c, open) : '';
   const main = mainSection(c);
-  el.innerHTML = `
-    <section><h2>The company</h2><div class="company">${c.members.map((m) => memberCard(c, m)).join('')}${slots}</div></section>
+  const squad = new Set(fielded(c).map((m) => m.id));
+  keepOpen(el, () => {
+    el.innerHTML = `
+    ${banner(c)}
     <div class="gate-cols">
-      <section><h2>${main.title}</h2><div class="offers">${main.body}</div></section>
-      ${ledger(c)}
+      <section class="now"><h2>${esc(main.title)}</h2><div class="offers">${main.body}</div></section>
+      <div class="side">${workingToward(c)}${standing(c)}</div>
     </div>
+    <section><h2>The company</h2><div class="company">${c.members.map((m) => memberCard(c, m, squad.has(m.id))).join('')}${open ? recruitCard(c, open) : ''}</div></section>
+    ${ledger(c)}
     <section class="abandon">
       <button class="btn small" type="button" data-abandon>Abandon this company</button>
       <div class="confirm" hidden>
@@ -194,15 +278,10 @@ export function renderGate(el: HTMLElement, c: CampaignState): void {
         <button class="btn small" type="button" data-cancel>Keep playing</button>
       </div>
     </section>`;
+  });
 }
 
+/** The header's status line at the gate: kept short, since the chapter banner carries the rest. */
 export function gateStatus(c: CampaignState): string {
-  const beat = Math.min(c.step + 1, ACT_1.length);
-  return (
-    `<span class="stat">Act 1 <b>${beat}</b> of ${ACT_1.length}</span>` +
-    `<span class="stat">Day <b>${c.day}</b></span>` +
-    `<span class="stat">Ichor <b style="color:var(--ichor)">${c.ichor}</b></span>` +
-    `<span class="stat">Debt <b>${c.debt}</b> marks</span>` +
-    (c.titheDue ? '<span class="stat"><b style="color:var(--threat)">Tithe due</b></span>' : '')
-  );
+  return c.titheDue ? '<span class="stat"><b style="color:var(--threat)">Tithe due</b></span>' : '';
 }

@@ -16,30 +16,32 @@ export type Flags = Record<string, boolean>;
 /** A step can be skipped when its condition on the company's flags is false. */
 export type Step = ({ kind: 'event'; id: EventId } | { kind: 'story'; id: StoryId } | { kind: 'branch'; id: BranchId } | { kind: 'optional' } | { kind: 'tithe' }) & {
   when?: (f: Flags) => boolean;
+  /** Set on the first step of each chapter: its title, shown at Lantern Gate. */
+  chapter?: string;
 };
 
 /** Act 1 in order. Optional contracts can be skipped; a branch takes exactly one road. */
 export const ACT_1: Step[] = [
-  { kind: 'event', id: 'arrival' },
+  { kind: 'event', id: 'arrival', chapter: 'The first contract' },
   { kind: 'story', id: 'ledges' },
   { kind: 'event', id: 'foundling' },
   { kind: 'event', id: 'tamAsk', when: (f) => !f.tamDied },
-  { kind: 'branch', id: 'morning' },
+  { kind: 'branch', id: 'morning', chapter: 'Two roads' },
   { kind: 'event', id: 'skim' },
   { kind: 'event', id: 'deserter' },
   { kind: 'story', id: 'lanternRoad', when: (f) => !!f.brannocJoined },
   { kind: 'optional' },
-  { kind: 'story', id: 'fouled' },
+  { kind: 'story', id: 'fouled', chapter: 'The Chalk Mother' },
   { kind: 'event', id: 'lanternsFirst' },
   { kind: 'branch', id: 'shrineWay' },
   { kind: 'story', id: 'mother' },
   { kind: 'event', id: 'motherFate' },
-  { kind: 'event', id: 'leak', when: (f) => !(f.brannocJoined && f.brannocDead) },
+  { kind: 'event', id: 'leak', chapter: 'The Tithe', when: (f) => !(f.brannocJoined && f.brannocDead) },
   { kind: 'event', id: 'brannocFate', when: (f) => !!f.accusedBrannoc },
   { kind: 'tithe' },
   { kind: 'event', id: 'pennLedger' },
   { kind: 'optional' },
-  { kind: 'branch', id: 'barrels' },
+  { kind: 'branch', id: 'barrels', chapter: 'The way down' },
   { kind: 'story', id: 'spasm' },
   { kind: 'event', id: 'actEnd' },
 ];
@@ -170,7 +172,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     mapId: 'tapping-lines',
     intro: 'Chalk is coming up through Coyle\'s tapping lines. Tappers are going Quiet at their posts with their hands still on the valves. The Church wants the lines shut before the chalk reaches the gate.',
     goal: 'Shut all three valves: move a squad member onto each gold wheel. If an enemy stands on one, shove or hook it off. Chanters raise Quieting across the field while you work.',
-    enemies: ['chanter', 'chanter', 'husk', 'husk', 'penitent'],
+    enemies: ['chanter', 'chanter', 'husk', 'husk', 'penitent', 'penitent'],
     spawnRounds: [2, 3, 4],
     spawnKinds: ['husk', 'chanter'],
     objective: {
@@ -217,7 +219,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     mapId: 'quieted-gallery',
     intro: 'The deep path runs through a gallery where the Pilgrims bring their Quieted to stand. Dozens of them, chalk-white, faces lifted. They say the Quieted are still aware. Pilgrims guard the far side.',
     goal: 'Bring the whole squad to the far edge (the gold row). The Quieted block your way like walls. Breaking one costs the Pilgrims\' trust.',
-    enemies: ['husk', 'husk', 'spitter', 'spitter', 'chanter'],
+    enemies: ['husk', 'husk', 'spitter', 'spitter', 'chanter', 'penitent'],
     neutrals: [statue(1, 3), statue(5, 3), statue(3, 5), statue(6, 5), statue(2, 1), statue(4, 2)],
     spawnRounds: [2, 3, 4, 5],
     spawnKinds: ['husk'],
@@ -230,8 +232,8 @@ export const STORY: Record<StoryId, StoryBattle> = {
     mapId: 'pilgrim-shrine',
     intro: 'The Pilgrims\' leader in the Wound is spreading the Quieting through the tapping lines. The Church wants her stopped. She is waiting at her altar, and she is not afraid.',
     goal: 'Bring down the Chalk Mother. Her followers scatter when she falls.',
-    enemies: ['chalkMother', 'chanter', 'chanter', 'penitent', 'husk'],
-    spawnRounds: [2, 4],
+    enemies: ['chalkMother', 'chanter', 'chanter', 'penitent', 'husk', 'husk'],
+    spawnRounds: [2, 3, 4],
     spawnKinds: ['chanter', 'penitent'],
     objective: { type: 'boss' },
     reward: 2,
@@ -242,9 +244,9 @@ export const STORY: Record<StoryId, StoryBattle> = {
     mapId: 'limb-road',
     intro: 'Coyle loads Wren into a handcart with the last of his barrels and puts the handles in your hands. "Get her off the Limb. There\'s a physician in the Gut who doesn\'t work for the Church." The Tithe-house guards are already on the road.',
     goal: 'Get Wren\'s cart to the far edge: it rolls 2 tiles east each enemy turn if the way is clear. If the cart is lost, survive 6 rounds instead.',
-    enemies: ['churchPike', 'churchPike', 'churchPike', 'inquisitor', 'inquisitor'],
+    enemies: ['churchPike', 'churchPike', 'churchPike', 'churchPike', 'inquisitor', 'inquisitor'],
     neutrals: [{ kind: 'cart', x: 0, y: 3, name: 'Wren\'s cart', flag: 'wrenSeized', lost: 'The inquisitors take Wren\'s cart on the Limb road, and Wren with it. Coyle pays the Tally nothing.' }],
-    spawnRounds: [2, 3],
+    spawnRounds: [2, 3, 4],
     spawnKinds: ['churchPike', 'inquisitor'],
     objective: { type: 'escort', toX: 9, speed: 2, rounds: 6 },
     reward: 2,
@@ -255,13 +257,13 @@ export const STORY: Record<StoryId, StoryBattle> = {
     mapId: 'coyles-holdfast',
     intro: 'The inquisitor has a writ for every barrel in Coyle\'s cellar. Coyle\'s pikemen have torches, and they would rather burn the ichor than hand it over. Coyle is not with them. He is upstairs, with Wren.',
     goal: 'Kill every enemy. Coyle\'s men will try to burn the barrels: each one lost costs 1 Ichor of the pay.',
-    enemies: ['pikeman', 'pikeman', 'pikeman', 'pikeman'],
+    enemies: ['pikeman', 'pikeman', 'pikeman', 'pikeman', 'pikeman'],
     neutrals: [
       { kind: 'barrel', x: 2, y: 4, name: 'A barrel', lost: 'One of Coyle\'s barrels burns. The Church docks the pay.' },
       { kind: 'barrel', x: 5, y: 4, name: 'A barrel', lost: 'One of Coyle\'s barrels burns. The Church docks the pay.' },
       { kind: 'barrel', x: 3, y: 5, name: 'A barrel', lost: 'One of Coyle\'s barrels burns. The Church docks the pay.' },
     ],
-    spawnRounds: [2, 4],
+    spawnRounds: [2, 3, 4],
     spawnKinds: ['pikeman'],
     objective: { type: 'rout' },
     reward: 3,
@@ -275,14 +277,14 @@ export const STORY: Record<StoryId, StoryBattle> = {
         ? { intro: 'The Sleeper convulses as it has not in forty years. The Limb is splitting open, Coyle\'s men are fleeing through you, and the only way out is down. The Lanterns are nowhere: Brannoc\'s last letter sent them to the wrong ledge.' }
         : {
             intro: 'The Sleeper convulses as it has not in forty years. The Limb is splitting open, Coyle\'s men are fleeing through you, and the only way out is down. Ser Odile\'s hirelings already hold the high shelf, and in the chaos no one is asking who is on whose side.',
-            enemies: ['pikeman', 'pikeman', 'husk', 'husk', 'inquisitor', 'hireling', 'hireling'],
+            enemies: ['pikeman', 'pikeman', 'husk', 'husk', 'inquisitor', 'penitent', 'hireling', 'hireling'],
           },
     intro: 'The Sleeper convulses as it has not in forty years. The Limb is splitting open, Coyle\'s men are fleeing through you, and the only way out is down.',
-    goal: 'Survive 5 rounds. The ground gives way every 2 rounds.',
-    enemies: ['pikeman', 'pikeman', 'husk', 'husk', 'inquisitor'],
-    spawnRounds: [2, 3, 4],
+    goal: 'Survive 6 rounds. The ground gives way every 2 rounds.',
+    enemies: ['pikeman', 'pikeman', 'husk', 'husk', 'inquisitor', 'penitent'],
+    spawnRounds: [2, 3, 4, 5],
     spawnKinds: ['husk', 'pikeman'],
-    objective: { type: 'survive', rounds: 5 },
+    objective: { type: 'survive', rounds: 6 },
     spasmInterval: 2,
     reward: 2,
   },
@@ -316,7 +318,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
   arrival: {
     title: 'Lantern Gate',
     text: () => [
-      'At the mouth of the Long Wound the Church keeps its Tithe-house, lit day and night with ichor lamps. Your mother died owing 300 marks, and the debt is yours now. The clerk does not look up.',
+      'At the mouth of the Long Wound the Church keeps its Tithe-house, lit day and night with ichor lamps. The Church\'s books say your mother died owing 300 marks, and the debt is yours now. The clerk does not look up.',
       'There is a way to keep your daughter out of Church service: sign the debt over to a company, and pay it in labour. Dangerous work, in the wounds no one else will take. The Church asks one thing more, a surety. Ness will live in the foundling house here at the gate for as long as the contract runs. If the company fails, she is the Church\'s.',
       'Brother Mattias Penn copies the debt into a fresh Ledger. He writes a figure, scrapes it out with his thumbnail, and writes 300 over it. "The interest," he says, before you can ask.',
       'Ness is nine. She holds your hand all the way to the foundling-house door, and lets go of it herself.',
@@ -328,7 +330,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
     text: (f) => [
       'Ness is at the foundling-house window when the Tally comes back from the ledges, counting you. She counts twice.',
       'The woman beside her has the clerk\'s face, older and thinner. Agnes Penn, taken in blood payment eleven years ago. She keeps the foundlings fed and their hair cut, and tells them nothing about the Wound. "She draws you," Agnes says. "All of you, on the wall, in chalk."',
-      f.tamDied ? 'Ness asks who the man was that Old Abner carried back. You tell her his name.' : '',
+      f.tamDied ? 'Ness asks about the young tapper who didn\'t come back from the ledges. You tell her his name.' : '',
     ].filter(Boolean),
     choices: [{ label: 'Go back to work', effect: { flag: 'metAgnes', ledger: 'Ness is well at the foundling house. Agnes Penn, the clerk\'s sister, keeps her.' } }],
   },
@@ -383,7 +385,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
       f.tamJoined ? 'Tam was gone half the night before you marched. He came back with his hands smelling of ichor and nothing to say about it.' : '',
     ].filter(Boolean),
     choices: [
-      { label: 'Count the company\'s stores', when: (f) => !!f.tamJoined, effect: { flag: 'ichorMissing', ichor: -1, ledger: 'The Tally\'s stores are short by a measure of Ichor. No one says where it went.' } },
+      { label: 'Count the company\'s stores', when: (f) => !!f.tamJoined, effect: { flag: 'ichorMissing', ledger: 'The Tally\'s stores are short by a measure of Ichor. No one says where it went.' } },
       { label: 'Note it in the Ledger and march', effect: { flag: 'lanternsFirst', ledger: 'Vell\'s Lanterns reached the fouled line before the Tally. Someone told them where to go.' } },
     ],
   },
@@ -401,7 +403,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
           'It takes two nights to find him: a Lantern drinking at the gate tavern on Ser Odile\'s money, buying rounds for anyone who has marched with the Tally.',
         ];
       return [
-        `At the gate an inquisitor stops the founder and asks, pleasantly, ${knew}. Only the company knew that. Someone is talking, to the Lanterns, and the Lanterns talk to the Church.`,
+        `At the gate an inquisitor stops the founder and asks, pleasantly, ${knew}. Only the company knew that. Someone is talking to the Lanterns, and the Lanterns talk to the Church.`,
         'The hirelings on the Lantern road broke the moment the fight turned, as if they had been told not to try too hard.',
         'The Lanterns knew where the fouled line was before the Church had posted it.',
         f.clueWick ? 'In Brannoc\'s kit there is a fresh Lantern lamp-wick, the kind Odile issues each week.' : 'Brannoc writes letters, though he says he has no one left to write to.',
@@ -431,7 +433,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
   pennLedger: {
     title: 'Penn\'s ledger',
     text: () => [
-      'With the Tithe paid, the Ledger shows the interest has already eaten more than the Tally has earned. No company could pay this. You go to Penn after dark.',
+      'With the Tithe settled, the Ledger shows the interest has already eaten more than the Tally has earned. No company could pay this. You go to Penn after dark.',
       'His own copy is in a locked drawer. On the night your mother died, the debt was forty marks. Every line after that is in his hand.',
       '"Agnes has three years left," he says. "Every company I bind to a debt it can\'t pay takes a month off her service. Yours is the twentieth. I\'m sorry about your girl. I am."',
       'He tells you one more thing, because he owes you that much. A company that owes nothing and answers to no one can hold a Free Company charter, and the Church cannot call in a chartered company\'s people. Not its members. Not their children. The first thing a charter asks for is the true paper.',
@@ -444,9 +446,9 @@ export const EVENTS: Record<EventId, StoryEvent> = {
   },
   motherFate: {
     title: 'The Chalk Mother kneels',
-    text: () => [
+    text: (f) => [
       'She is on her knees at the altar, chalk creeping up her throat, smiling at you. "You hear it too," she says. "The heart is slowing. We are only going ahead of everyone."',
-      'The Church paid for her death. No one is watching.',
+      f.roadJoint ? 'The Church paid for her death. Ser Odile\'s people are still fighting on the west flank. No one is watching.' : 'The Church paid for her death. No one is watching.',
     ],
     choices: [
       { label: 'Kill her', effect: { trust: { pilgrims: -1 }, flag: 'motherKilled', ledger: 'The Chalk Mother dies at her altar by the Tally\'s hand.' } },
@@ -457,9 +459,19 @@ export const EVENTS: Record<EventId, StoryEvent> = {
     title: 'The way down',
     text: (f) => [
       'When the Sleeper is still again, the Limb has split clean open. Below it, lamplight: the Church\'s refinery in the Gut, and the warrens of the people who live there.',
-      f.tookBribe ? 'Coyle\'s men saw who stood with them on the ledges. Some of them will remember.' : f.reportedCoyle ? 'Coyle lost his barrels, and his daughter\'s cure with them. He knows whose name to curse.' : '',
+      f.roadSeizure
+        ? 'Coyle\'s men saw the Tally ride in beside the inquisitor. They will remember it.'
+        : f.roadFlight
+          ? f.reportedCoyle
+            ? 'Coyle has not forgotten who reported him to the Church. He also knows who pushed the cart.'
+            : 'Coyle\'s men saw who stood with them on the Limb road. Some of them will remember.'
+          : f.reportedCoyle
+            ? 'Coyle lost his barrels, and his daughter\'s cure with them. He knows whose name to curse.'
+            : f.tookBribe
+              ? 'Coyle kept his barrels secret as long as he could. The Tally kept its word. That counts for something on the Limb.'
+              : '',
       f.motherSpared ? 'Somewhere below, the Chalk Mother is still singing.' : 'The Pilgrims have a new leader now, and a reason to hate you.',
-      f.tamJoined ? 'Tam Coyle looks back at the Limb once, and doesn\'t again.' : '',
+      f.tamJoined && !f.accusedTam && !f.tamDead ? 'Tam Coyle looks back at the Limb once, and doesn\'t again.' : '',
       f.brannocTurned ? 'Brannoc Reede keeps to the back of the line. Somewhere above, Ser Odile is reading his last letter, and believing it.' : '',
       f.pennExposed ? 'The founder has no paper now, only the Church\'s word.' : 'In the founder\'s coat, wrapped in oilcloth, is a debt of forty marks in Penn\'s hand.',
       f.wrenSeized
@@ -542,7 +554,7 @@ export const BRANCHES: Record<BranchId, Branch> = {
         trust: { church: 1, barons: -2 },
         flag: 'roadSeizure',
         taken: 'The Tally rides out with the inquisitor to seize Coyle\'s barrels.',
-        notTaken: 'The Church\'s guards seize Coyle\'s barrels without the Tally.',
+        notTaken: '',
       },
       {
         label: 'Stay out of it',

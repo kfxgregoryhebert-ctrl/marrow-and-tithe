@@ -16,7 +16,7 @@ export const CAMPAIGN = {
   /** Most Ichor a squad can carry into one battle. */
   battleIchor: 5,
   /** Act 1's Tithe takes most of the stock, as the Story Outline says. */
-  firstTithe: 8,
+  firstTithe: 10,
   titheIncrease: 2,
   /** Ichor an optional contract pays, inclusive range. */
   rewardMin: 1,
@@ -192,15 +192,46 @@ export function nessLine(c: CampaignState): string {
   return 'Ness is at the foundling house at Lantern Gate, surety for the contract.';
 }
 
-/** The Free Company charter's three seals, in words. */
-export function charterLines(c: CampaignState): string[] {
+export interface Seal {
+  name: string;
+  state: 'held' | 'lost' | 'open';
+  note: string;
+}
+
+/** The Free Company charter's three seals, once the company knows of the charter. */
+export function charterSeals(c: CampaignState): Seal[] {
   const f = c.flags;
   if (!(f.pennExposed || f.pennRewrote || f.pennSpared)) return [];
   return [
-    f.pennExposed ? 'The true paper: given to the Church. This seal is lost.' : 'The true paper: held, forty marks in Penn\'s hand.',
-    'A patron\'s seal: not yet. One faction must trust the Tally enough to sign.',
-    'Standing at the heart: not yet.',
+    f.pennExposed
+      ? { name: 'The true paper', state: 'lost', note: 'Given to the Church auditor. This seal is lost.' }
+      : { name: 'The true paper', state: 'held', note: 'Held: forty marks in Penn\'s hand.' },
+    { name: 'A patron\'s seal', state: 'open', note: 'Not yet. One faction must trust the Tally enough to sign.' },
+    { name: 'Standing at the heart', state: 'open', note: 'Not yet.' },
   ];
+}
+
+/** The Free Company charter's three seals, in words. */
+export function charterLines(c: CampaignState): string[] {
+  return charterSeals(c).map((s) => `${s.name}: ${s.note[0].toLowerCase()}${s.note.slice(1)}`);
+}
+
+/** The roads the company took through the act, for the closing page. */
+export function recapLines(c: CampaignState): string[] {
+  const f = c.flags;
+  const pick = (...pairs: [boolean | undefined, string][]) => pairs.find(([ok]) => ok)?.[1] ?? '';
+  return [
+    'The founder signed the family debt over to the Tally. Ness was held at Lantern Gate as surety.',
+    pick([f.tamDied, 'Tam Coyle died on the ledges in the first contract.'], [f.accusedTam, 'Tam Coyle joined the Tally, and was wrongly accused of the leak.'], [f.tamJoined, 'Tam Coyle joined the Tally.'], [f.tamSentHome, 'Tam Coyle was sent home to his uncle.']),
+    pick([f.roadRace, 'The Tally raced Vell\'s Lanterns to the shrine.'], [f.wrenTaken, 'The Tally defended Coyle\'s holdfast, and the Pilgrims carried Wren off.'], [f.roadHoldfast, 'The Tally defended Coyle\'s holdfast and kept Wren safe.']),
+    pick([f.reportedCoyle, 'Coyle\'s untithed barrels were reported to the Church.'], [f.tookBribe, 'The Tally took Coyle\'s share and kept his secret.']),
+    pick([f.brannocTaken, 'Brannoc Reede, the informer, was handed to the inquisitor.'], [f.brannocTurned, 'Brannoc Reede, the informer, was turned against Odile.'], [f.brannocCast, 'Brannoc Reede, the informer, was cast out.'], [f.brannocJoined && f.leakIgnored, 'Brannoc Reede joined the Tally. The leak was never named.'], [f.brannocTurnedAway, 'Brannoc Reede was turned away at the gate.']),
+    pick([f.roadLines, 'The Tally went down the tapping lines with Coyle\'s guides.'], [f.roadJoint, 'The Tally took Ser Odile\'s truce for the assault on the shrine.'], [f.roadDeep, f.brokeStatue ? 'The Tally took the deep path, and broke some of the Quieted on the way.' : 'The Tally took the deep path through the Quieted, and broke none of them.']),
+    pick([f.motherSpared, 'The Chalk Mother was let go into the deep Wound.'], [f.motherKilled, 'The Chalk Mother died at her altar.']),
+    pick([f.paidInBlood, 'The first Tithe was paid in blood.'], [c.deferUsed, 'The first Tithe was deferred.'], [true, 'The first Tithe was paid in Ichor.']),
+    pick([f.pennExposed, 'Penn was exposed to the Church, and the true paper went with him.'], [f.pennRewrote, 'Penn was made to halve the interest. The founder kept the true paper.'], [f.pennSpared, 'The founder took Penn\'s true paper and left him be.']),
+    pick([f.wrenSeized, 'The inquisitors took Wren off the Limb road.'], [f.roadFlight, 'The Tally got Wren out of the Limb, against the Church.'], [f.roadSeizure, 'The Tally seized Coyle\'s barrels for the Church.'], [f.roadStayOut, 'The Tally stayed out of the fight over Coyle\'s barrels.']),
+  ].filter(Boolean);
 }
 
 export const FACTION_NAMES: Record<Faction, string> = { church: 'Church of the Marrow', barons: 'Hollow Barons', pilgrims: 'Quiet Pilgrims', gutter: 'Gutter Folk' };
@@ -354,6 +385,16 @@ function joinStoryMember(c: CampaignState, id: StoryMemberId) {
   const first = s.name.split(' ')[0];
   c.candidates = c.candidates.filter((m) => m.name.split(' ')[0] !== first);
   join(c, { id: c.nextId++, name: s.name, kind: s.kind, hp, maxHp: hp, dread: 0, quieting: s.trait === 'refinery' ? 1 : 0, relic: null, battles: 0, trait: s.trait, wounds: [], story: id });
+}
+
+/** Which chapter of the act the company is in: 1-based, out of how many, and its title. */
+export function chapterOf(c: CampaignState): { index: number; total: number; title: string } {
+  const starts = ACT_1.map((s, i) => ({ i, title: s.chapter })).filter((s) => s.title) as { i: number; title: string }[];
+  let index = 0;
+  starts.forEach((s, k) => {
+    if (s.i <= c.step) index = k;
+  });
+  return { index: index + 1, total: starts.length, title: starts[index].title };
 }
 
 /** The current branch, if the company stands at one. */

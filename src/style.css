@@ -200,3 +200,73 @@ img.title-art { object-fit: cover; object-position: 50% 100%; image-rendering: p
 .scene-who { margin: 4px 0 8px; }
 .scene-who h3 { margin: 0; }
 .portrait.face { width: 64px; height: 64px; image-rendering: pixelated; background: #170e0b; border: 1px solid var(--line); border-radius: 6px; padding: 2px; }
+
+/* ---- Lantern Gate, build 0.7 layout -------------------------------------- */
+.chapter { position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-height: 200px; display: grid; align-items: end; background: #0b0706; }
+.chapter-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; opacity: 0.75; }
+.chapter::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(11, 7, 6, 0.92) 0%, rgba(11, 7, 6, 0.65) 55%, rgba(11, 7, 6, 0.1) 100%); }
+.chapter-text { position: relative; z-index: 1; padding: 18px 20px; display: grid; gap: 8px; max-width: 620px; }
+.chapter .kicker { margin: 0; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ichor); }
+.chapter h2 { margin: 0; font-size: clamp(30px, 5vw, 40px); }
+.progress { display: flex; gap: 6px; }
+.progress i { width: 34px; height: 6px; border-radius: 3px; background: #3b2b26; }
+.progress i.done { background: #8a6a3a; }
+.progress i.now { background: var(--ichor); box-shadow: 0 0 8px rgba(240, 183, 47, 0.6); }
+.purse { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: rgba(33, 24, 21, 0.9); border: 1px solid var(--line); font-size: 14px; color: var(--muted); white-space: nowrap; }
+.chip b { color: var(--ink); }
+.chip img { image-rendering: pixelated; }
+.chip.ichor b { color: var(--ichor); }
+.chip.due { border-color: var(--threat); color: #ffd9d2; }
+.side { display: grid; gap: 14px; align-content: start; }
+.card-box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 10px; }
+.card-box h3 { font-size: 22px; }
+.card-box p { margin: 0; font-size: 15px; color: var(--muted); }
+.card-box p b { color: var(--ink); }
+.toward { border-left: 3px solid var(--ichor); }
+.toward .who-row { align-items: flex-start; }
+.portrait.face { width: 56px; height: 56px; }
+.seals { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.seals li { display: flex; gap: 10px; align-items: center; font-size: 14px; color: var(--muted); }
+.seals li img { image-rendering: pixelated; flex: none; }
+.seals li b { color: var(--ink); }
+.seals li.lost span { text-decoration: line-through; text-decoration-color: var(--threat); }
+.faction { display: flex; gap: 10px; align-items: center; font-size: 15px; color: var(--muted); }
+.faction img { image-rendering: pixelated; flex: none; background: #170e0b; border: 1px solid var(--line); border-radius: 6px; padding: 2px; width: 30px; height: 30px; }
+.faction b { color: var(--ink); }
+.now h2 { margin-bottom: 10px; }
+.member { gap: 10px; }
+.member.resting { opacity: 0.72; }
+.member .who { flex: 1; }
+.member h3 { font-size: 22px; }
+.tag { display: inline-block; margin-top: 4px; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.tag.on { border-color: var(--ichor); color: var(--ichor); }
+.vitals { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.vitals .num { min-width: 34px; text-align: right; }
+.hp { height: 8px; border-radius: 4px; background: #0f0b0a; overflow: hidden; }
+.hp i { display: block; height: 100%; background: var(--bone); }
+.dots { display: flex; gap: 4px; }
+.dots i { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #4a3a33; }
+.dots.dread i.on { background: #9a6fa0; border-color: #9a6fa0; }
+.dots.quiet i { border-radius: 2px; transform: rotate(45deg) scale(0.85); }
+.dots.quiet i.on { background: var(--ichor); border-color: var(--ichor); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.wound-chip { border-color: var(--threat); color: #f0b8ad; }
+.relic-chip { border-color: #8a6a3a; color: var(--ichor); white-space: normal; }
+.member-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.member-acts .btn { flex: 1 1 auto; }
+details > summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 4px 0; list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before { content: '▸ '; color: var(--ichor); }
+details[open] > summary::before { content: '▾ '; }
+details[open] > summary { margin-bottom: 6px; }
+.contract-map { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; }
+.mapthumb { width: 88px; height: auto; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 4px; }
+.foes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.foe-chip { display: inline-flex; align-items: center; gap: 2px; background: #170e0b; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px 1px 1px; font-size: 13px; color: var(--ink); }
+.foe-chip img { image-rendering: pixelated; }
+.recap { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--muted); }
+.final h3 { margin-top: 6px; }
+.ledger h2 { margin-bottom: 12px; }
+.ledger details { margin-top: 8px; }
+.hint-line { font-style: italic; }
