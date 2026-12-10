@@ -102,6 +102,8 @@ export interface CampaignState {
   contractsDone: number;
   ichor: number;
   debt: number;
+  /** What the debt really was, in Penn's copy (set by the founder's background). */
+  trueDebt?: number;
   titheAmount: number;
   titheDue: boolean;
   deferUsed: boolean;
@@ -205,7 +207,7 @@ export function charterSeals(c: CampaignState): Seal[] {
   return [
     f.pennExposed
       ? { name: 'The true paper', state: 'lost', note: 'Given to the Church auditor. This seal is lost.' }
-      : { name: 'The true paper', state: 'held', note: 'Held: forty marks in Penn\'s hand.' },
+      : { name: 'The true paper', state: 'held', note: `Held: ${c.trueDebt ?? 40} marks in Penn's hand.` },
     { name: 'A patron\'s seal', state: 'open', note: 'Not yet. One faction must trust the Tally enough to sign.' },
     { name: 'Standing at the heart', state: 'open', note: 'Not yet.' },
   ];
@@ -216,12 +218,17 @@ export function charterLines(c: CampaignState): string[] {
   return charterSeals(c).map((s) => `${s.name}: ${s.note[0].toLowerCase()}${s.note.slice(1)}`);
 }
 
+/** The numbers the story text can mention. */
+export function eventVars(c: CampaignState) {
+  return { debt: c.debt, trueDebt: c.trueDebt ?? 40 };
+}
+
 /** The roads the company took through the act, for the closing page. */
 export function recapLines(c: CampaignState): string[] {
   const f = c.flags;
   const pick = (...pairs: [boolean | undefined, string][]) => pairs.find(([ok]) => ok)?.[1] ?? '';
   return [
-    'The founder signed the family debt over to the Tally. Ness was held at Lantern Gate as surety.',
+    `${f.originTapper ? 'The founder, a ledge-tapper\'s child,' : f.originServant ? 'The founder, child of a Tithe-house servant,' : 'The founder, child of a refinery hand,'} signed the family debt over to the Tally. Ness was held at Lantern Gate as surety.`,
     pick([f.tamDied, 'Tam Coyle died on the ledges in the first contract.'], [f.accusedTam, 'Tam Coyle joined the Tally, and was wrongly accused of the leak.'], [f.tamJoined, 'Tam Coyle joined the Tally.'], [f.tamSentHome, 'Tam Coyle was sent home to his uncle.']),
     pick([f.roadRace, 'The Tally raced Vell\'s Lanterns to the shrine.'], [f.wrenTaken, 'The Tally defended Coyle\'s holdfast, and the Pilgrims carried Wren off.'], [f.roadHoldfast, 'The Tally defended Coyle\'s holdfast and kept Wren safe.']),
     pick([f.reportedCoyle, 'Coyle\'s untithed barrels were reported to the Church.'], [f.tookBribe, 'The Tally took Coyle\'s share and kept his secret.']),
@@ -301,7 +308,6 @@ export function newCampaign(seed: number): CampaignState {
   // Which clue points at the informer is drawn per company, so replays differ.
   c.flags[rand(c) < 0.5 ? 'clueWick' : 'clueLetter'] = true;
   refreshCandidates(c);
-  log(c, `The founder signs the family debt of ${CAMPAIGN.startingDebt} marks over to the Tally. The Church accepts it in labour.`);
   enterStep(c);
   return c;
 }
@@ -364,6 +370,11 @@ export function choose(c: CampaignState, index: number): boolean {
   if (e.flag) c.flags[e.flag] = true;
   log(c, e.ledger);
   if (e.join) joinStoryMember(c, e.join);
+  if (e.origin) {
+    c.debt = e.origin.debt + Math.round(rand(c) * 40) - 20;
+    c.trueDebt = e.origin.trueDebt;
+    log(c, `The Church's books say the founder's mother died owing ${c.debt} marks.`);
+  }
   if (e.leave) {
     const m = c.members.find((x) => x.story === e.leave);
     if (m) c.members = c.members.filter((x) => x !== m);

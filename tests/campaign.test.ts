@@ -46,7 +46,7 @@ function advanceTo(c: CampaignState, kind: string, id?: string): void {
   for (let guard = 0; guard < 30; guard++) {
     const st = currentStep(c)!;
     if (st.kind === kind && (!id || ('id' in st && st.id === id))) return;
-    if (st.kind === 'event') choose(c, 0);
+    if (st.kind === 'event') choose(c, st.id === 'origin' ? 1 : 0); // a refinery hand's child: no trust either way
     else if (st.kind === 'optional') skipOptional(c);
     else if (st.kind === 'tithe') {
       c.ichor += 20;
@@ -61,15 +61,14 @@ describe('a new company', () => {
     const c = newCampaign(7);
     expect(c.members).toHaveLength(3);
     expect(c.ichor).toBe(CAMPAIGN.startingIchor);
-    expect(c.debt).toBe(CAMPAIGN.startingDebt);
-    expect(currentEvent(c)).toBe('arrival');
+    expect(currentEvent(c)).toBe('origin');
     expect(takeContract(c, 1)).toBeNull();
   });
 });
 
 describe('the Act 1 script', () => {
   it('runs arrival, two story battles, the skim, optional work, the Chalk Mother, her fate, the Tithe, the Spasm and the end', () => {
-    expect(ACT_1.map((s) => ('id' in s ? s.id : s.kind))).toEqual(['arrival', 'ledges', 'foundling', 'tamAsk', 'morning', 'skim', 'deserter', 'lanternRoad', 'optional', 'fouled', 'lanternsFirst', 'shrineWay', 'mother', 'motherFate', 'leak', 'brannocFate', 'tithe', 'pennLedger', 'optional', 'barrels', 'spasm', 'actEnd']);
+    expect(ACT_1.map((s) => ('id' in s ? s.id : s.kind))).toEqual(['origin', 'arrival', 'ledges', 'foundling', 'tamAsk', 'morning', 'skim', 'deserter', 'lanternRoad', 'optional', 'fouled', 'lanternsFirst', 'shrineWay', 'mother', 'motherFate', 'leak', 'brannocFate', 'tithe', 'pennLedger', 'optional', 'barrels', 'spasm', 'actEnd']);
   });
 
   it('story battles pay but do not move trust', () => {
@@ -194,7 +193,7 @@ describe('battles carry over', () => {
     const hurt = b.units.find((u) => u.side === 'squad')!;
     hurt.hp = 2;
     finishBattle(c, win(b));
-    expect(c.ichor).toBe(CAMPAIGN.startingIchor - 2 + STORY.ledges.reward);
+    expect(c.ichor).toBe(CAMPAIGN.startingIchor + 1 - 2 + STORY.ledges.reward); // +1 from the refinery background
     const m = c.members.find((x) => x.id === hurt.memberId)!;
     expect(m.hp).toBe(Math.min(m.maxHp, 2 + Math.ceil(m.maxHp * CAMPAIGN.restHealFraction)));
   });
@@ -516,8 +515,10 @@ describe('Act 1, stage 3: the leak and the paper', () => {
 describe('the debt', () => {
   it('is built never to be paid: through Act 1 it ends higher than it started', () => {
     const c = newCampaign(7);
+    choose(c, 1); // a refinery hand's child: about 300 marks
+    const start = c.debt;
     advanceTo(c, 'event', 'pennLedger');
-    expect(c.debt).toBeGreaterThan(CAMPAIGN.startingDebt);
+    expect(c.debt).toBeGreaterThan(start);
   });
 });
 
@@ -561,5 +562,29 @@ describe('chapters', () => {
     expect(chapterOf(c).index).toBe(2);
     advanceTo(c, 'event', 'actEnd');
     expect(chapterOf(c)).toMatchObject({ index: 5, title: 'The way down' });
+  });
+});
+
+describe("the founder's background", () => {
+  it('sets the debt within 20 of its base, the true figure, and a small edge', () => {
+    for (const [i, base, truth] of [[0, 220, 30], [1, 300, 40], [2, 380, 50]] as const) {
+      const c = newCampaign(11 + i);
+      const before = { ...c.trust, ichor: c.ichor };
+      choose(c, i);
+      expect(Math.abs(c.debt - base)).toBeLessThanOrEqual(20);
+      expect(c.trueDebt).toBe(truth);
+      expect(currentEvent(c)).toBe('arrival');
+      if (i === 0) expect(c.trust.barons).toBe(before.barons + 1);
+      if (i === 1) expect(c.ichor).toBe(before.ichor + 1);
+      if (i === 2) expect(c.trust.church).toBe(before.church + 1);
+    }
+  });
+
+  it("Penn's paper shows the true figure", () => {
+    const c = newCampaign(7);
+    choose(c, 2);
+    advanceTo(c, 'event', 'pennLedger');
+    choose(c, 2);
+    expect(charterLines(c)[0]).toMatch(/50 marks/);
   });
 });

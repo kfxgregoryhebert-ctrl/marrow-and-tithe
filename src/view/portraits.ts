@@ -99,6 +99,7 @@ export const PORTRAITS: Record<string, () => Grid> = { penn, ness, wren, tam, br
 
 /** Who appears on each scene card. */
 export const EVENT_PORTRAIT: Record<string, string> = {
+  origin: 'ness',
   arrival: 'penn',
   foundling: 'ness',
   tamAsk: 'tam',

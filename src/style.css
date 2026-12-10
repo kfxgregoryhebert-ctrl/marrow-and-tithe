@@ -270,3 +270,23 @@ details[open] > summary { margin-bottom: 6px; }
 .ledger h2 { margin-bottom: 12px; }
 .ledger details { margin-top: 8px; }
 .hint-line { font-style: italic; }
+
+/* ---- The company as collapsible rows ------------------------------------- */
+.company-wrap h2 .note { font: 400 14px 'Alegreya Sans', system-ui, sans-serif; color: var(--muted); margin-left: 8px; }
+.company { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px; align-items: start; }
+details.member { padding: 0; gap: 0; display: block; }
+details.member > summary { display: grid; grid-template-columns: 36px minmax(0, 1fr) 92px auto; align-items: center; gap: 10px; padding: 8px 12px; min-height: 52px; color: var(--ink); }
+details.member > summary::before { display: none; }
+details.member[open] > summary { margin: 0; border-bottom: 1px solid var(--line); }
+details.member .who { display: grid; line-height: 1.2; }
+details.member .who b { font-size: 16px; }
+details.member .who .note { font-size: 13px; }
+.mini { display: grid; gap: 5px; }
+.mini .hp { height: 6px; }
+.mini-dots { display: flex; gap: 6px; }
+.mini-dots .dots { gap: 2px; }
+.mini-dots .dots i { width: 7px; height: 7px; border-width: 1px; }
+.flag { width: 9px; height: 9px; border-radius: 50%; background: var(--threat); box-shadow: 0 0 6px rgba(224, 74, 53, 0.7); }
+.member-body { padding: 12px; display: grid; gap: 10px; }
+.portrait.empty { display: block; border-style: dashed; }
+details.member.slot > summary { grid-template-columns: 36px minmax(0, 1fr); }

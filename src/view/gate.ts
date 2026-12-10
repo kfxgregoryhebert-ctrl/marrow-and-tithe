@@ -1,6 +1,6 @@
 // Lantern Gate: the company, the contracts on offer, the Tithe and the Ledger. Plain DOM.
 import { BRANCHES, EVENTS } from '../core/act1';
-import { CAMPAIGN, FACTION_NAMES, battleInterest, canTakeContract, chapterOf, charterSeals, storyDef, currentBranch, nessLine, currentEvent, currentStep, fielded, recapLines, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
+import { CAMPAIGN, FACTION_NAMES, battleInterest, canTakeContract, chapterOf, eventVars, charterSeals, storyDef, currentBranch, nessLine, currentEvent, currentStep, fielded, recapLines, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
 import { TRAITS, WOUNDS } from '../core/traits';
 import { Grid, gridUrl, spriteUrl } from './pixelArt';
 import { ICONS } from './icons';
@@ -28,45 +28,50 @@ function memberCard(c: CampaignState, m: Member, going: boolean): string {
   const many = c.members.length > 3;
   const squad = fielded(c);
   const swap = squad[squad.length - 1];
-  return `<article class="member ${going ? 'going' : 'resting'}">
-    <div class="who-row">
-      <img class="portrait" src="${spriteUrl(m.kind)}" alt="" width="48" height="48">
-      <div class="who"><h3>${esc(m.name)}</h3><p class="note role">${SQUAD[m.kind].name} · ${esc(t.name)}</p>${many ? `<span class="tag ${going ? 'on' : ''}">${going ? 'In the squad' : 'At the gate'}</span>` : ''}</div>
-    </div>
-    <div class="vitals">
-      <span class="lbl">Health</span><span class="hp"><i style="width:${hpPct}%"></i></span><span class="num">${m.hp}/${m.maxHp}</span>
-      <span class="lbl">Dread</span>${pips(m.dread, RULES.maxDread, 'dread')}<span class="num">${m.dread >= RULES.shakenAt ? 'shaken' : ''}</span>
-      <span class="lbl">Quieting</span>${pips(m.quieting, RULES.maxQuieting, 'quiet')}<span class="num"></span>
-    </div>
-    ${m.wounds.length || m.relic ? `<div class="chips">${m.wounds.map((w) => `<span class="chip wound-chip">${WOUNDS[w].name}</span>`).join('')}${m.relic ? `<span class="chip relic-chip">${esc(m.relic)}</span>` : ''}</div>` : ''}
-    ${
-      m.hp < m.maxHp || many
-        ? `<div class="member-acts">
-      ${m.hp < m.maxHp ? `<button class="btn small" type="button" data-tonic="${m.id}" ${canTonic ? '' : 'disabled'} title="Full heal, +1 Quieting">Tonic: full heal, +1 Quieting · ${cost} Ichor</button>` : ''}
-      ${many ? `<button class="btn small" type="button" data-rest="${m.id}">${going ? 'Hold back' : `Send in for ${esc(swap.name.split(' ')[0])}`}</button>` : ''}
-    </div>`
-        : ''
-    }
-    <details data-key="m${m.id}"><summary>About ${esc(m.name.split(' ')[0])}</summary>
+  const hurt = m.hp < m.maxHp || m.wounds.length > 0;
+  return `<details class="member ${going ? 'going' : 'resting'}" data-key="m${m.id}">
+    <summary>
+      <img class="portrait small" src="${spriteUrl(m.kind)}" alt="" width="36" height="36">
+      <span class="who"><b>${esc(m.name)}</b><span class="note">${SQUAD[m.kind].name}${many && !going ? ' · at the gate' : ''}</span></span>
+      <span class="mini">
+        <span class="hp" title="Health ${m.hp}/${m.maxHp}"><i style="width:${hpPct}%"></i></span>
+        <span class="mini-dots">${pips(m.dread, RULES.maxDread, 'dread')}${pips(m.quieting, RULES.maxQuieting, 'quiet')}</span>
+      </span>
+      ${hurt ? `<span class="flag" title="${m.wounds.length ? 'Wounded' : 'Hurt'}"></span>` : ''}
+    </summary>
+    <div class="member-body">
+      <div class="vitals">
+        <span class="lbl">Health</span><span class="hp"><i style="width:${hpPct}%"></i></span><span class="num">${m.hp}/${m.maxHp}</span>
+        <span class="lbl">Dread</span>${pips(m.dread, RULES.maxDread, 'dread')}<span class="num">${m.dread >= RULES.shakenAt ? 'shaken' : ''}</span>
+        <span class="lbl">Quieting</span>${pips(m.quieting, RULES.maxQuieting, 'quiet')}<span class="num"></span>
+      </div>
       <p class="trait"><b>${esc(t.name)}.</b> ${esc(t.origin)} ${esc(t.effect)}</p>
       <p class="trait">${m.battles} battle${m.battles === 1 ? '' : 's'} with the Tally.${m.relic ? ` Carries the ${esc(m.relic)} (+${CAMPAIGN.relicHp} HP).` : ''}</p>
       ${wounds}
-    </details>
-  </article>`;
+      ${
+        m.hp < m.maxHp || many
+          ? `<div class="member-acts">
+        ${m.hp < m.maxHp ? `<button class="btn small" type="button" data-tonic="${m.id}" ${canTonic ? '' : 'disabled'}>Tonic: full heal, +1 Quieting · ${cost} Ichor</button>` : ''}
+        ${many ? `<button class="btn small" type="button" data-rest="${m.id}">${going ? 'Hold back from the next battle' : `Send in for ${esc(swap.name.split(' ')[0])}`}</button>` : ''}
+      </div>`
+          : ''
+      }
+    </div>
+  </details>`;
 }
 
 function recruitCard(c: CampaignState, open: number): string {
   const can = c.ichor >= CAMPAIGN.recruitCost;
   const relic = c.relics[0];
-  return `<article class="member slot">
-    <h3>${open === 1 ? 'An empty place' : `${open} empty places`}</h3>
-    <p>Desperate souls wait at the gate. Signing one costs ${CAMPAIGN.recruitCost} Ichor.${relic ? ` The next to sign carries the ${esc(relic)}.` : ''}</p>
-    <details data-key="recruits"><summary>See who is waiting (${c.candidates.length})</summary>
+  return `<details class="member slot" data-key="recruits">
+    <summary><span class="portrait small empty"></span><span class="who"><b>${open === 1 ? 'An empty place' : `${open} empty places`}</b><span class="note">${c.candidates.length} waiting · ${CAMPAIGN.recruitCost} Ichor to sign</span></span></summary>
+    <div class="member-body">
+      <p class="trait">Desperate souls wait at the gate.${relic ? ` The next to sign carries the ${esc(relic)}.` : ''}</p>
       <div class="recruits">${c.candidates
         .map((m) => `<div class="candidate"><div class="who-row"><img class="portrait small" src="${spriteUrl(m.kind)}" alt="" width="36" height="36"><div><b>${esc(m.name)}</b>, ${SQUAD[m.kind].name}</div></div><p class="trait"><b>${TRAITS[m.trait].name}.</b> ${esc(TRAITS[m.trait].origin)} ${esc(TRAITS[m.trait].effect)}</p><button class="btn small" type="button" data-recruit="${m.id}" ${can ? '' : 'disabled'}>Sign ${esc(m.name.split(' ')[0])} · ${CAMPAIGN.recruitCost} Ichor</button></div>`)
         .join('')}${c.candidates.length ? '' : '<p>No one else is waiting today.</p>'}</div>
-    </details>
-  </article>`;
+    </div>
+  </details>`;
 }
 
 /** A small picture of a battle map: floor, walls, pits, and where the people to protect stand. */
@@ -144,7 +149,7 @@ function eventCard(c: CampaignState): string {
   return `<article class="event">
     ${scene ? `<img class="scene" src="${gridUrl(`scene-${id}`, scene)}" alt="" width="448" height="224">` : ''}
     ${eventHeading(id, ev.title)}
-    ${ev.text(c.flags).map((p) => `<p>${esc(p)}</p>`).join('')}
+    ${ev.text(c.flags, eventVars(c)).map((p) => `<p>${esc(p)}</p>`).join('')}
     <div class="choices">${ev.choices.map((ch, i) => (ch.when && !ch.when(c.flags) ? '' : `<button class="btn ${ev.choices.length === 1 ? 'primary' : ''}" type="button" data-choice="${i}">${esc(ch.label)}</button>`)).join('')}</div>
   </article>`;
 }
@@ -264,11 +269,11 @@ export function renderGate(el: HTMLElement, c: CampaignState): void {
   keepOpen(el, () => {
     el.innerHTML = `
     ${banner(c)}
+    <section class="company-wrap"><h2>The company <span class="note">${squad.size} in the squad${c.members.length > squad.size ? `, ${c.members.length - squad.size} at the gate` : ''} · tap a name for more</span></h2><div class="company">${c.members.map((m) => memberCard(c, m, squad.has(m.id))).join('')}${open ? recruitCard(c, open) : ''}</div></section>
     <div class="gate-cols">
       <section class="now"><h2>${esc(main.title)}</h2><div class="offers">${main.body}</div></section>
       <div class="side">${workingToward(c)}${standing(c)}</div>
     </div>
-    <section><h2>The company</h2><div class="company">${c.members.map((m) => memberCard(c, m, squad.has(m.id))).join('')}${open ? recruitCard(c, open) : ''}</div></section>
     ${ledger(c)}
     <section class="abandon">
       <button class="btn small" type="button" data-abandon>Abandon this company</button>

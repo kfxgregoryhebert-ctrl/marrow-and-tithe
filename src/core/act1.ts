@@ -6,7 +6,7 @@ import type { EnemyKind, NeutralKind, Objective, SquadKind } from './types';
 export type Faction = 'church' | 'barons' | 'pilgrims' | 'gutter';
 
 export type StoryId = 'ledges' | 'race' | 'holdfast' | 'lanternRoad' | 'fouled' | 'lines' | 'joint' | 'deep' | 'mother' | 'flight' | 'seizure' | 'spasm';
-export type EventId = 'arrival' | 'foundling' | 'tamAsk' | 'skim' | 'deserter' | 'lanternsFirst' | 'motherFate' | 'leak' | 'brannocFate' | 'pennLedger' | 'actEnd';
+export type EventId = 'origin' | 'arrival' | 'foundling' | 'tamAsk' | 'skim' | 'deserter' | 'lanternsFirst' | 'motherFate' | 'leak' | 'brannocFate' | 'pennLedger' | 'actEnd';
 export type BranchId = 'morning' | 'shrineWay' | 'barrels';
 /** Named people who can join the company in the story. */
 export type StoryMemberId = 'tam' | 'brannoc';
@@ -22,7 +22,8 @@ export type Step = ({ kind: 'event'; id: EventId } | { kind: 'story'; id: StoryI
 
 /** Act 1 in order. Optional contracts can be skipped; a branch takes exactly one road. */
 export const ACT_1: Step[] = [
-  { kind: 'event', id: 'arrival', chapter: 'The first contract' },
+  { kind: 'event', id: 'origin', chapter: 'The first contract' },
+  { kind: 'event', id: 'arrival' },
   { kind: 'story', id: 'ledges' },
   { kind: 'event', id: 'foundling' },
   { kind: 'event', id: 'tamAsk', when: (f) => !f.tamDied },
@@ -301,26 +302,48 @@ export interface ChoiceEffect {
   endsAct?: boolean;
   /** A named person joins the company. */
   join?: StoryMemberId;
+  /** The founder's mother's trade: sets the debt the Church claims (give or take 20) and what it really was. */
+  origin?: { debt: number; trueDebt: number };
   /** A named person leaves the company. */
   leave?: StoryMemberId;
   /** The leaving is struck through in the Ledger (taken, not walked away). */
   struck?: boolean;
 }
 
+/** Numbers the story text can mention. */
+export interface EventVars {
+  /** What the Church's books say the debt is. */
+  debt: number;
+  /** What the debt really was, in Penn's own copy. */
+  trueDebt: number;
+}
+
 export interface StoryEvent {
   title: string;
-  /** Paragraphs. A function receives the company's flags so text can follow earlier choices. */
-  text: (flags: Record<string, boolean>) => string[];
+  /** Paragraphs. A function receives the company's flags (and a few of its numbers) so text can follow earlier choices. */
+  text: (flags: Record<string, boolean>, v: EventVars) => string[];
   choices: { label: string; effect: ChoiceEffect; when?: (f: Flags) => boolean }[];
 }
 
 export const EVENTS: Record<EventId, StoryEvent> = {
+  origin: {
+    title: 'Your mother\'s trade',
+    text: () => [
+      'Your mother is two days buried in the Rib Quarter. She left you a cot, a daughter to raise, and a debt to the Church that grew every season she was alive.',
+      'The clerks at the Tithe-house will want to know what she did with her life. It decides what they say she owed, and who on the Limb still remembers her name.',
+    ],
+    choices: [
+      { label: 'She tapped the ledges for Baron Coyle', effect: { origin: { debt: 220, trueDebt: 30 }, trust: { barons: 1 }, flag: 'originTapper', ledger: 'The founder\'s mother tapped Coyle\'s ledges for thirty years. The Barons remember her.' } },
+      { label: 'She worked the Church\'s refinery', effect: { origin: { debt: 300, trueDebt: 40 }, ichor: 1, flag: 'originRefinery', ledger: 'The founder\'s mother worked the refinery until her hands went white. She left a little Ichor put by.' } },
+      { label: 'She kept the Tithe-house lamps', effect: { origin: { debt: 380, trueDebt: 50 }, trust: { church: 1 }, flag: 'originServant', ledger: 'The founder\'s mother kept the Tithe-house lamps. The Church remembers her, and lent her more than she could ever pay.' } },
+    ],
+  },
   arrival: {
     title: 'Lantern Gate',
-    text: () => [
-      'At the mouth of the Long Wound the Church keeps its Tithe-house, lit day and night with ichor lamps. The Church\'s books say your mother died owing 300 marks, and the debt is yours now. The clerk does not look up.',
+    text: (_f, v) => [
+      `At the mouth of the Long Wound the Church keeps its Tithe-house, lit day and night with ichor lamps. The Church's books say your mother died owing ${v.debt} marks, and the debt is yours now. The clerk does not look up.`,
       'There is a way to keep your daughter out of Church service: sign the debt over to a company, and pay it in labour. Dangerous work, in the wounds no one else will take. The Church asks one thing more, a surety. Ness will live in the foundling house here at the gate for as long as the contract runs. If the company fails, she is the Church\'s.',
-      'Brother Mattias Penn copies the debt into a fresh Ledger. He writes a figure, scrapes it out with his thumbnail, and writes 300 over it. "The interest," he says, before you can ask.',
+      `Brother Mattias Penn copies the debt into a fresh Ledger. He writes a figure, scrapes it out with his thumbnail, and writes ${v.debt} over it. "The interest," he says, before you can ask.`,
       'Ness is nine. She holds your hand all the way to the foundling-house door, and lets go of it herself.',
     ],
     choices: [{ label: 'Sign the Ledger and found the Tally', effect: { flag: 'sawCorrection', ledger: 'The Tally takes its first contract from the Church: clear the Pilgrims from Coyle\'s ledges.' } }],
@@ -336,8 +359,9 @@ export const EVENTS: Record<EventId, StoryEvent> = {
   },
   tamAsk: {
     title: 'The Baron\'s nephew',
-    text: () => [
+    text: (f) => [
       'Tam Coyle finds you at the gate with his tapping hook over his shoulder and his uncle\'s mark still on his coat. He might be nineteen.',
+      ...(f.originTapper ? ['"I knew your mother," he says. "She showed me where the veins run, when I was small enough to fit the scaffolds."'] : []),
       '"I\'ve bled the ledges since I was nine. I know where the veins run, and I can close a cut as well as any leech." He looks back up toward the Limb. "I\'d rather owe the Church than owe my uncle one more year."',
     ],
     choices: [
@@ -432,9 +456,9 @@ export const EVENTS: Record<EventId, StoryEvent> = {
   },
   pennLedger: {
     title: 'Penn\'s ledger',
-    text: () => [
+    text: (_f, v) => [
       'With the Tithe settled, the Ledger shows the interest has already eaten more than the Tally has earned. No company could pay this. You go to Penn after dark.',
-      'His own copy is in a locked drawer. On the night your mother died, the debt was forty marks. Every line after that is in his hand.',
+      `His own copy is in a locked drawer. On the night your mother died, the debt was ${v.trueDebt} marks. Every line after that is in his hand.`,
       '"Agnes has three years left," he says. "Every company I bind to a debt it can\'t pay takes a month off her service. Yours is the twentieth. I\'m sorry about your girl. I am."',
       'He tells you one more thing, because he owes you that much. A company that owes nothing and answers to no one can hold a Free Company charter, and the Church cannot call in a chartered company\'s people. Not its members. Not their children. The first thing a charter asks for is the true paper.',
     ],
@@ -457,7 +481,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
   },
   actEnd: {
     title: 'The way down',
-    text: (f) => [
+    text: (f, v) => [
       'When the Sleeper is still again, the Limb has split clean open. Below it, lamplight: the Church\'s refinery in the Gut, and the warrens of the people who live there.',
       f.roadSeizure
         ? 'Coyle\'s men saw the Tally ride in beside the inquisitor. They will remember it.'
@@ -473,7 +497,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
       f.motherSpared ? 'Somewhere below, the Chalk Mother is still singing.' : 'The Pilgrims have a new leader now, and a reason to hate you.',
       f.tamJoined && !f.accusedTam && !f.tamDead ? 'Tam Coyle looks back at the Limb once, and doesn\'t again.' : '',
       f.brannocTurned ? 'Brannoc Reede keeps to the back of the line. Somewhere above, Ser Odile is reading his last letter, and believing it.' : '',
-      f.pennExposed ? 'The founder has no paper now, only the Church\'s word.' : 'In the founder\'s coat, wrapped in oilcloth, is a debt of forty marks in Penn\'s hand.',
+      f.pennExposed ? 'The founder has no paper now, only the Church\'s word.' : `In the founder's coat, wrapped in oilcloth, is a debt of ${v.trueDebt} marks in Penn's hand.`,
       f.wrenSeized
         ? 'The inquisitors took Wren off the Limb road. No one at the gate will say where.'
         : f.roadFlight

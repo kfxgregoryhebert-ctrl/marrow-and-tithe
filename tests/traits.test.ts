@@ -76,6 +76,7 @@ describe('traits and wounds in the company', () => {
   function atLedges(trait?: CampaignState['members'][number]['trait']): CampaignState {
     const c = newCampaign(3);
     if (trait) for (const m of c.members) m.trait = trait;
+    choose(c, 1); // the founder's background
     choose(c, 0);
     return c;
   }
@@ -141,7 +142,7 @@ describe('traits and wounds in the company', () => {
     const c = newCampaign(3);
     for (let g = 0; g < 20 && currentStep(c)?.kind !== 'tithe'; g++) {
       const st = currentStep(c)!;
-      if (st.kind === 'event') choose(c, 0);
+      if (st.kind === 'event') choose(c, st.id === 'origin' ? 1 : 0);
       else if (st.kind === 'optional') skipOptional(c);
       else finishBattle(c, win(battleOf(c)));
     }
