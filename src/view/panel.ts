@@ -50,6 +50,10 @@ function goal(s: Controller['state']): string {
     const b = bossOf(s);
     return b ? `Boss: ${ENEMIES[b.kind as EnemyKind].name} ${Math.max(0, b.hp)}/${b.maxHp}` : 'Bring down the boss';
   }
+  if (o.type === 'escort') {
+    const cart = s.units.find((u) => u.kind === 'cart' && !u.dead);
+    return cart ? `Wren's cart: ${o.toX - cart.x} tiles to go` : `The cart is lost. Survive: round ${Math.min(s.round, o.rounds)} of ${o.rounds}`;
+  }
   if (o.type === 'valves') return `Valves shut: ${s.shut?.length ?? 0} of ${o.tiles.length}`;
   if (o.type === 'reach') {
     const squad = s.units.filter((u) => u.side === 'squad' && !u.dead);

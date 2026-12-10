@@ -9,7 +9,7 @@ import { Controller } from './view/controller';
 import { bindPanel } from './view/panel';
 
 const scene = new BattleScene();
-const size = TILE * 8; // every battle map is 8×8
+const size = TILE * 8; // most maps are 8×8; the scene resizes for wider ones
 
 new Phaser.Game({
   type: Phaser.AUTO,

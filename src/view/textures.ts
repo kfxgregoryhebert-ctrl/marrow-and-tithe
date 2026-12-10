@@ -87,6 +87,25 @@ const DRAW: Record<UnitKind, Draw> = {
     g.fillStyle(0x5f5d57).fillEllipse(s(20), s(9), s(14), s(6));
     g.fillStyle(ICHOR).fillRect(s(15), s(23), s(4), s(5));
   },
+  churchPike: (g) => {
+    g.lineStyle(s(2.5), 0x8a7a63).lineBetween(s(31), s(3), s(12), s(37));
+    g.fillStyle(0xb7b0a2).fillTriangle(s(31), s(1), s(34), s(6), s(28), s(6));
+    g.fillStyle(0x1e1412).lineStyle(s(2), DARK);
+    g.fillRoundedRect(s(10), s(20), s(20), s(17), s(3)).strokeRoundedRect(s(10), s(20), s(20), s(17), s(3));
+    g.fillStyle(0x9a948a).fillCircle(s(20), s(12), s(7)).strokeCircle(s(20), s(12), s(7));
+    g.fillStyle(ICHOR).fillCircle(s(20), s(27), s(2.5));
+  },
+  cart: (g) => {
+    g.fillStyle(0x6b4c36).lineStyle(s(2), DARK);
+    g.fillRect(s(4), s(18), s(32), s(10)).strokeRect(s(4), s(18), s(32), s(10));
+    g.fillStyle(CHALK).fillEllipse(s(20), s(17), s(30), s(14));
+    g.fillStyle(0x2e1f17).fillCircle(s(10), s(31), s(4)).fillCircle(s(30), s(31), s(4));
+  },
+  barrel: (g) => {
+    g.fillStyle(0x6b4c36).lineStyle(s(2), DARK);
+    g.fillEllipse(s(20), s(22), s(20), s(26)).strokeEllipse(s(20), s(22), s(20), s(26));
+    g.fillStyle(ICHOR).fillEllipse(s(20), s(11), s(16), s(5));
+  },
   statue: (g) => {
     // A kneeling chalk figure.
     g.fillStyle(CHALK).lineStyle(s(2), 0x5f574c);

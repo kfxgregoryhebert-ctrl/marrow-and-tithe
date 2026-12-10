@@ -286,8 +286,14 @@ export function currentEvent(c: CampaignState): EventId | null {
   return c.phase === 'gate' && st?.kind === 'event' ? st.id : null;
 }
 
-function storyContract(c: CampaignState, id: StoryId): Contract {
+/** A story battle as it stands for this company: its words and enemies can follow earlier choices. */
+export function storyDef(c: CampaignState, id: StoryId) {
   const b = STORY[id];
+  return { ...b, ...(b.vary?.(c.flags) ?? {}) };
+}
+
+function storyContract(c: CampaignState, id: StoryId): Contract {
+  const b = storyDef(c, id);
   return { id: c.nextId++, title: b.title, giver: b.giver, mapId: b.mapId, enemies: [...b.enemies], neutrals: b.neutrals, reward: b.reward, spawnRounds: b.spawnRounds, spawnKinds: b.spawnKinds, objective: b.objective, spasmInterval: b.spasmInterval, story: id };
 }
 
@@ -365,7 +371,7 @@ function takeRoad(c: CampaignState, branch: BranchId, index: number) {
       log(c, r.taken);
     } else {
       if (r.notTakenFlag) c.flags[r.notTakenFlag] = true;
-      log(c, r.notTaken);
+      if (r.notTaken) log(c, r.notTaken);
     }
   });
 }

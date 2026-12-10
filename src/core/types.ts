@@ -12,8 +12,8 @@ export interface Pos {
 }
 
 export type SquadKind = 'warden' | 'leech' | 'tithe';
-export type EnemyKind = 'husk' | 'spitter' | 'penitent' | 'inquisitor' | 'pikeman' | 'chanter' | 'chalkMother' | 'hireling';
-export type NeutralKind = 'tapper' | 'wren' | 'statue';
+export type EnemyKind = 'husk' | 'spitter' | 'penitent' | 'inquisitor' | 'pikeman' | 'chanter' | 'chalkMother' | 'hireling' | 'churchPike';
+export type NeutralKind = 'tapper' | 'wren' | 'statue' | 'cart' | 'barrel';
 export type UnitKind = SquadKind | EnemyKind | NeutralKind;
 
 /** 'fled': an enemy cut off by the Wound gives up the fight (no Dread either way). */
@@ -79,6 +79,8 @@ export type Objective =
   | { type: 'valves'; tiles: Pos[] }
   /** Bring every living squad member to this row. */
   | { type: 'reach'; row: number }
+  /** A cart rolls east each enemy phase; win when it reaches column toX. If it is lost, survive until `rounds` instead. */
+  | { type: 'escort'; toX: number; speed: number; rounds: number }
   | { type: 'boss' }
   | { type: 'survive'; rounds: number };
 

@@ -59,6 +59,14 @@ function score(s: BattleState): number {
     if (open.length && squad.length) v -= 3 * Math.min(...open.flatMap((p) => squad.map((u) => dist(u, p))));
   }
   if (o.type === 'reach') for (const u of squad) v += u.y === o.row ? 40 : -4 * stepsToRow(s, u, o.row);
+  if (o.type === 'escort') {
+    const cart = s.units.find((u) => u.kind === 'cart' && !u.dead);
+    if (cart) {
+      v += 30 * cart.x;
+      // Keep the road ahead of the cart clear, including of ourselves.
+      for (const u of s.units) if (!u.dead && u.y === cart.y && u.x > cart.x && u.x <= cart.x + 2) v -= u.side === 'enemy' ? 12 : 20;
+    } else v -= 200;
+  }
   return v + 1.5 * s.ichor;
 }
 

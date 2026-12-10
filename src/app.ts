@@ -133,7 +133,7 @@ export class App {
 
   private showGate() {
     document.body.dataset.screen = 'gate';
-    $('where').textContent = 'Lantern Gate · build 0.6';
+    $('where').textContent = 'Lantern Gate · build 0.7';
     $('status').innerHTML = gateStatus(this.campaign);
     renderGate($('gate'), this.campaign);
     this.save();
@@ -142,7 +142,7 @@ export class App {
 
   private showBattle(params: Parameters<Controller['start']>[0]) {
     document.body.dataset.screen = 'battle';
-    $('where').textContent = `${this.battleName} · build 0.6`;
+    $('where').textContent = `${this.battleName} · build 0.7`;
     this.ctl.names = Object.fromEntries(this.campaign.members.map((m) => [m.id, m.name]));
     this.ctl.about = Object.fromEntries(
       this.campaign.members.map((m) => [m.id, [`${TRAITS[m.trait].name}: ${TRAITS[m.trait].effect}`, ...m.wounds.map((w) => `${WOUNDS[w].name}: ${WOUNDS[w].effect}`)].join(' ')]),

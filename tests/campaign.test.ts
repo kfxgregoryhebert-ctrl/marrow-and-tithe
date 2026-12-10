@@ -20,6 +20,8 @@ import {
   toggleRest,
   charterLines,
   nessLine,
+  chooseRoad,
+  storyDef,
   type CampaignState,
 } from '../src/core/campaign';
 import type { BattleState } from '../src/core/types';
@@ -67,7 +69,7 @@ describe('a new company', () => {
 
 describe('the Act 1 script', () => {
   it('runs arrival, two story battles, the skim, optional work, the Chalk Mother, her fate, the Tithe, the Spasm and the end', () => {
-    expect(ACT_1.map((s) => ('id' in s ? s.id : s.kind))).toEqual(['arrival', 'ledges', 'foundling', 'tamAsk', 'morning', 'skim', 'deserter', 'lanternRoad', 'optional', 'fouled', 'lanternsFirst', 'shrineWay', 'mother', 'motherFate', 'leak', 'brannocFate', 'tithe', 'pennLedger', 'optional', 'spasm', 'actEnd']);
+    expect(ACT_1.map((s) => ('id' in s ? s.id : s.kind))).toEqual(['arrival', 'ledges', 'foundling', 'tamAsk', 'morning', 'skim', 'deserter', 'lanternRoad', 'optional', 'fouled', 'lanternsFirst', 'shrineWay', 'mother', 'motherFate', 'leak', 'brannocFate', 'tithe', 'pennLedger', 'optional', 'barrels', 'spasm', 'actEnd']);
   });
 
   it('story battles pay but do not move trust', () => {
@@ -516,5 +518,36 @@ describe('the debt', () => {
     const c = newCampaign(7);
     advanceTo(c, 'event', 'pennLedger');
     expect(c.debt).toBeGreaterThan(CAMPAIGN.startingDebt);
+  });
+});
+
+describe('Act 1, stage 4: the barrels and the Spasm', () => {
+  it('the third branch: two battles and a road with none', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'branch', 'barrels');
+    expect(c.offers.map((o) => o.story)).toEqual(['flight', 'seizure']);
+    expect(chooseRoad(c, 2)).toBe(true);
+    expect(c.flags.roadStayOut).toBe(true);
+    expect(currentStep(c)).toMatchObject({ kind: 'story', id: 'spasm' });
+  });
+
+  it("Wren's flight is fought on a 10-wide board, against the Church", () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'branch', 'barrels');
+    const church = c.trust.church;
+    const t = takeContract(c, c.offers[0].id)!;
+    expect(c.trust.church).toBe(Math.max(-3, church - 2));
+    const b = createBattle(t.scenario, t.seed, t.options).state;
+    expect(b.width).toBe(10);
+    expect(b.units.some((u) => u.kind === 'cart')).toBe(true);
+    expect(b.units.some((u) => u.kind === 'churchPike')).toBe(true);
+  });
+
+  it('the Spasm: the Lanterns hold the high shelf unless the informer was turned', () => {
+    const a = newCampaign(7);
+    advanceTo(a, 'story', 'spasm');
+    expect(a.offers[0].enemies.filter((k) => k === 'hireling')).toHaveLength(a.flags.brannocTurned || a.flags.leakStopped ? 0 : 2);
+    a.flags.brannocTurned = true;
+    expect(storyDef(a, 'spasm').intro).toMatch(/wrong ledge/);
   });
 });

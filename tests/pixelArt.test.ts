@@ -35,3 +35,18 @@ describe('idle frame', () => {
     }
   });
 });
+
+describe('portraits', () => {
+  it('every portrait is 24×24 in palette colours, and every scene portrait exists', async () => {
+    const { PORTRAITS, EVENT_PORTRAIT } = await import('../src/view/portraits');
+    for (const [who, make] of Object.entries(PORTRAITS)) {
+      const g = make();
+      expect([g.w, g.h], who).toEqual([24, 24]);
+      for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+        const c = g.get(x, y);
+        if (c) expect(PALETTE[c], `${who} ${c}`).toBeDefined();
+      }
+    }
+    for (const who of Object.values(EVENT_PORTRAIT)) expect(PORTRAITS[who]).toBeDefined();
+  });
+});

@@ -361,6 +361,52 @@ function hireling(): Grid {
   return g.outline();
 }
 
+function churchPike(): Grid {
+  const g = new Grid(24, 24);
+  // A Tithe-house guard: a bone-white tabard over dark mail, an iron cap, a pike.
+  g.rect(9, 18, 2, 4, 'm').rect(13, 18, 2, 4, 'm');
+  g.rect(8, 10, 8, 9, 'n');
+  g.rect(9, 10, 6, 9, 'B');
+  g.ellipse(12, 7, 2.6, 2.4, 'S');
+  g.ellipse(12, 4.6, 3, 2, 'I');
+  g.shade();
+  g.line(5, 21, 18, 3, 'b', true).line(6, 21, 19, 3, 'd', true);
+  g.line(18, 1, 20, 3, 'W', true).set(20, 1, 'I', true).set(19, 2, 'I', true);
+  g.set(11, 7, 'k', true).set(13, 7, 'k', true);
+  g.line(9, 10, 14, 10, 'x', true);
+  // The Church's mark: a gold drop on the breast.
+  g.set(11, 13, 'G', true).rect(10, 14, 3, 2, 'G', true).set(11, 16, 'g', true);
+  return g.outline();
+}
+
+function cart(): Grid {
+  const g = new Grid(24, 24);
+  // A covered handcart: a canvas hood, a barrel's end, two wheels.
+  g.rect(3, 12, 18, 6, 'L');
+  g.ellipse(12, 11, 9, 5, 'c');
+  g.ellipse(6, 19, 2.6, 2.6, 'l').ellipse(18, 19, 2.6, 2.6, 'l');
+  g.shade();
+  g.ellipse(6, 19, 1, 1, 'd', true).ellipse(18, 19, 1, 1, 'd', true);
+  g.line(3, 15, 20, 15, 'm', true);
+  // Wren's face at the opening, and a gold seep from a barrel.
+  g.ellipse(15, 11, 1.6, 1.8, 'S', true).set(15, 10, 'm', true).set(14, 10, 'm', true);
+  g.rect(6, 12, 3, 3, 'l', true).set(7, 13, 'G', true);
+  g.line(21, 14, 23, 13, 'd', true);
+  return g.outline();
+}
+
+function barrel(): Grid {
+  const g = new Grid(24, 24);
+  // An unsealed barrel of ichor, a gold rim where the lid sits badly.
+  g.ellipse(12, 14, 6, 7.5, 'L');
+  g.shade();
+  g.line(6, 10, 18, 10, 'i', true).line(6, 18, 18, 18, 'i', true);
+  g.ellipse(12, 7.5, 5, 1.6, 'G', true);
+  g.ellipse(12, 7.5, 3, 0.8, 'Y', true);
+  g.line(10, 19, 10, 21, 'G', true).set(10, 22, 'g', true);
+  return g.outline();
+}
+
 function statue(): Grid {
   const g = new Grid(24, 24);
   // A pilgrim gone fully to chalk, kneeling, hands together, face lifted.
@@ -442,7 +488,7 @@ function wren(): Grid {
   return g.outline();
 }
 
-export const UNIT_SPRITES: Record<string, () => Grid> = { warden, leech, tithe, husk, spitter, penitent, inquisitor, pikeman, chanter, chalkMother, tapper, wren, hireling, statue };
+export const UNIT_SPRITES: Record<string, () => Grid> = { warden, leech, tithe, husk, spitter, penitent, inquisitor, pikeman, chanter, chalkMother, tapper, wren, hireling, statue, churchPike, cart, barrel };
 
 // ---- Tiles (16×16) ---------------------------------------------------------
 

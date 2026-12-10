@@ -5,9 +5,9 @@ import type { EnemyKind, NeutralKind, Objective, SquadKind } from './types';
 
 export type Faction = 'church' | 'barons' | 'pilgrims' | 'gutter';
 
-export type StoryId = 'ledges' | 'race' | 'holdfast' | 'lanternRoad' | 'fouled' | 'lines' | 'joint' | 'deep' | 'mother' | 'spasm';
+export type StoryId = 'ledges' | 'race' | 'holdfast' | 'lanternRoad' | 'fouled' | 'lines' | 'joint' | 'deep' | 'mother' | 'flight' | 'seizure' | 'spasm';
 export type EventId = 'arrival' | 'foundling' | 'tamAsk' | 'skim' | 'deserter' | 'lanternsFirst' | 'motherFate' | 'leak' | 'brannocFate' | 'pennLedger' | 'actEnd';
-export type BranchId = 'morning' | 'shrineWay';
+export type BranchId = 'morning' | 'shrineWay' | 'barrels';
 /** Named people who can join the company in the story. */
 export type StoryMemberId = 'tam' | 'brannoc';
 
@@ -39,6 +39,7 @@ export const ACT_1: Step[] = [
   { kind: 'tithe' },
   { kind: 'event', id: 'pennLedger' },
   { kind: 'optional' },
+  { kind: 'branch', id: 'barrels' },
   { kind: 'story', id: 'spasm' },
   { kind: 'event', id: 'actEnd' },
 ];
@@ -96,6 +97,8 @@ export interface StoryBattle {
   objective: Objective;
   spasmInterval?: number;
   reward: number;
+  /** Changes to the battle that follow earlier choices. */
+  vary?: (f: Flags) => Partial<Pick<StoryBattle, 'intro' | 'goal' | 'enemies'>>;
   /** Win within this many rounds for the bonus (the Lantern race). */
   par?: number;
   parBonus?: number;
@@ -233,10 +236,47 @@ export const STORY: Record<StoryId, StoryBattle> = {
     objective: { type: 'boss' },
     reward: 2,
   },
+  flight: {
+    title: 'Wren\'s flight',
+    giver: 'barons',
+    mapId: 'limb-road',
+    intro: 'Coyle loads Wren into a handcart with the last of his barrels and puts the handles in your hands. "Get her off the Limb. There\'s a physician in the Gut who doesn\'t work for the Church." The Tithe-house guards are already on the road.',
+    goal: 'Get Wren\'s cart to the far edge: it rolls 2 tiles east each enemy turn if the way is clear. If the cart is lost, survive 6 rounds instead.',
+    enemies: ['churchPike', 'churchPike', 'churchPike', 'inquisitor', 'inquisitor'],
+    neutrals: [{ kind: 'cart', x: 0, y: 3, name: 'Wren\'s cart', flag: 'wrenSeized', lost: 'The inquisitors take Wren\'s cart on the Limb road, and Wren with it. Coyle pays the Tally nothing.' }],
+    spawnRounds: [2, 3],
+    spawnKinds: ['churchPike', 'inquisitor'],
+    objective: { type: 'escort', toX: 9, speed: 2, rounds: 6 },
+    reward: 2,
+  },
+  seizure: {
+    title: 'The seizure',
+    giver: 'church',
+    mapId: 'coyles-holdfast',
+    intro: 'The inquisitor has a writ for every barrel in Coyle\'s cellar. Coyle\'s pikemen have torches, and they would rather burn the ichor than hand it over. Coyle is not with them. He is upstairs, with Wren.',
+    goal: 'Kill every enemy. Coyle\'s men will try to burn the barrels: each one lost costs 1 Ichor of the pay.',
+    enemies: ['pikeman', 'pikeman', 'pikeman', 'pikeman'],
+    neutrals: [
+      { kind: 'barrel', x: 2, y: 4, name: 'A barrel', lost: 'One of Coyle\'s barrels burns. The Church docks the pay.' },
+      { kind: 'barrel', x: 5, y: 4, name: 'A barrel', lost: 'One of Coyle\'s barrels burns. The Church docks the pay.' },
+      { kind: 'barrel', x: 3, y: 5, name: 'A barrel', lost: 'One of Coyle\'s barrels burns. The Church docks the pay.' },
+    ],
+    spawnRounds: [2, 4],
+    spawnKinds: ['pikeman'],
+    objective: { type: 'rout' },
+    reward: 3,
+  },
   spasm: {
     title: 'The great Spasm',
     giver: 'church',
     mapId: 'spasm-split',
+    vary: (f) =>
+      f.brannocTurned || f.leakStopped
+        ? { intro: 'The Sleeper convulses as it has not in forty years. The Limb is splitting open, Coyle\'s men are fleeing through you, and the only way out is down. The Lanterns are nowhere: Brannoc\'s last letter sent them to the wrong ledge.' }
+        : {
+            intro: 'The Sleeper convulses as it has not in forty years. The Limb is splitting open, Coyle\'s men are fleeing through you, and the only way out is down. Ser Odile\'s hirelings already hold the high shelf, and in the chaos no one is asking who is on whose side.',
+            enemies: ['pikeman', 'pikeman', 'husk', 'husk', 'inquisitor', 'hireling', 'hireling'],
+          },
     intro: 'The Sleeper convulses as it has not in forty years. The Limb is splitting open, Coyle\'s men are fleeing through you, and the only way out is down.',
     goal: 'Survive 5 rounds. The ground gives way every 2 rounds.',
     enemies: ['pikeman', 'pikeman', 'husk', 'husk', 'inquisitor'],
@@ -422,6 +462,15 @@ export const EVENTS: Record<EventId, StoryEvent> = {
       f.tamJoined ? 'Tam Coyle looks back at the Limb once, and doesn\'t again.' : '',
       f.brannocTurned ? 'Brannoc Reede keeps to the back of the line. Somewhere above, Ser Odile is reading his last letter, and believing it.' : '',
       f.pennExposed ? 'The founder has no paper now, only the Church\'s word.' : 'In the founder\'s coat, wrapped in oilcloth, is a debt of forty marks in Penn\'s hand.',
+      f.wrenSeized
+        ? 'The inquisitors took Wren off the Limb road. No one at the gate will say where.'
+        : f.roadFlight
+          ? 'Wren rode out of the Limb in a handcart. The Church will want to know who pushed it.'
+          : f.roadSeizure
+            ? 'Coyle\'s barrels are in the Church\'s cellar now. Wren\'s cure stops at the end of the month.'
+            : f.roadStayOut
+              ? 'The Church took Coyle\'s barrels without you. Wren\'s cure stops at the end of the month.'
+              : '',
       'Ness is at the foundling-house window as the Tally goes down. She does not wave. She is counting.',
       'The Church sends word: the Tally will go down into the Gut. The debt is not finished with you.',
     ].filter(Boolean),
@@ -446,7 +495,7 @@ export interface Road {
 
 export interface Branch {
   title: string;
-  lead: string;
+  lead: string | ((f: Flags) => string);
   roads: Road[];
 }
 
@@ -471,6 +520,36 @@ export const BRANCHES: Record<BranchId, Branch> = {
         taken: 'The Tally answers Baron Coyle\'s call: the Pilgrims are over his wall.',
         notTaken: 'Coyle\'s holdfast holds against the Pilgrims, barely. Vell\'s Lanterns were on the road below and lent a hand. Coyle owes Ser Odile now.',
         notTakenFlag: 'odileHelpedCoyle',
+      },
+    ],
+  },
+  barrels: {
+    title: 'The Church comes for the barrels',
+    lead: (f) =>
+      `${f.reportedCoyle ? 'The Church has come for Coyle\'s untithed ichor, as the Tally told it to.' : 'Word comes down from the gate: the Church knows about Coyle\'s untithed ichor.'} An inquisitor is riding out with a writ for the barrels, and another for Wren, for the debt her cure has run up. Coyle sends a boy to ask for the Tally. So does the inquisitor.`,
+    roads: [
+      {
+        label: 'Get Wren out of the Limb',
+        story: 'flight',
+        trust: { barons: 2, church: -2 },
+        flag: 'roadFlight',
+        taken: 'The Tally takes Wren Coyle and her father\'s last barrels down the Limb road, ahead of the Church.',
+        notTaken: 'No one carries Wren out of the Limb.',
+      },
+      {
+        label: 'Seize the barrels for the Church',
+        story: 'seizure',
+        trust: { church: 1, barons: -2 },
+        flag: 'roadSeizure',
+        taken: 'The Tally rides out with the inquisitor to seize Coyle\'s barrels.',
+        notTaken: 'The Church\'s guards seize Coyle\'s barrels without the Tally.',
+      },
+      {
+        label: 'Stay out of it',
+        trust: {},
+        flag: 'roadStayOut',
+        taken: 'The Tally stays out of it. The Church takes Coyle\'s barrels, and Wren\'s cure stops at the end of the month.',
+        notTaken: '',
       },
     ],
   },

@@ -1,9 +1,10 @@
 // Lantern Gate: the company, the contracts on offer, the Tithe and the Ledger. Plain DOM.
-import { ACT_1, BRANCHES, EVENTS, STORY } from '../core/act1';
-import { CAMPAIGN, FACTION_NAMES, battleInterest, canTakeContract, charterLines, currentBranch, nessLine, currentEvent, currentStep, fielded, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
+import { ACT_1, BRANCHES, EVENTS } from '../core/act1';
+import { CAMPAIGN, FACTION_NAMES, battleInterest, canTakeContract, charterLines, storyDef, currentBranch, nessLine, currentEvent, currentStep, fielded, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
 import { TRAITS, WOUNDS } from '../core/traits';
 import { gridUrl, spriteUrl } from './pixelArt';
 import { SCENES } from './pixelScenes';
+import { EVENT_PORTRAIT, PORTRAITS, PORTRAIT_NAMES } from './portraits';
 import { ENEMIES, RULES, SQUAD } from '../core/data';
 import { MAPS } from '../core/scenarios';
 import type { EnemyKind } from '../core/types';
@@ -70,7 +71,7 @@ function enemySummary(list: EnemyKind[]): string {
 function contractCard(c: CampaignState, o: Contract): string {
   const map = MAPS.find((m) => m.id === o.mapId) ?? MAPS[0];
   const can = canTakeContract(c);
-  const story = o.story ? STORY[o.story] : null;
+  const story = o.story ? storyDef(c, o.story) : null;
   const road = o.road ? BRANCHES[o.road.branch].roads[o.road.index] : null;
   return `<article class="contract ${story ? 'story' : ''}">
     <span class="giver">${road ? `A road: ${esc(road.label)}` : story ? 'Story' : `Optional work for the ${FACTION_NAMES[o.giver]}`}</span>
@@ -98,13 +99,20 @@ function titheCard(c: CampaignState): string {
   </article>`;
 }
 
+/** The scene's title, with a portrait of who it is about. */
+function eventHeading(id: string, title: string): string {
+  const who = EVENT_PORTRAIT[id];
+  if (!who) return `<h3>${esc(title)}</h3>`;
+  return `<div class="who-row scene-who"><img class="portrait face" src="${gridUrl(`face-${who}`, PORTRAITS[who])}" alt="${esc(PORTRAIT_NAMES[who])}" width="64" height="64"><div><h3>${esc(title)}</h3><p class="note">${esc(PORTRAIT_NAMES[who])}</p></div></div>`;
+}
+
 function eventCard(c: CampaignState): string {
   const id = currentEvent(c)!;
   const ev = EVENTS[id];
   const scene = SCENES[id];
   return `<article class="event">
     ${scene ? `<img class="scene" src="${gridUrl(`scene-${id}`, scene)}" alt="" width="448" height="224">` : ''}
-    <h3>${esc(ev.title)}</h3>
+    ${eventHeading(id, ev.title)}
     ${ev.text(c.flags).map((p) => `<p>${esc(p)}</p>`).join('')}
     <div class="choices">${ev.choices.map((ch, i) => (ch.when && !ch.when(c.flags) ? '' : `<button class="btn ${ev.choices.length === 1 ? 'primary' : ''}" type="button" data-choice="${i}">${esc(ch.label)}</button>`)).join('')}</div>
   </article>`;
@@ -119,7 +127,8 @@ function optionalSection(c: CampaignState): string {
 function branchSection(c: CampaignState): string {
   const b = BRANCHES[currentBranch(c)!];
   const quiet = b.roads.map((r, i) => (r.story ? '' : `<button class="btn" type="button" data-road="${i}">${esc(r.label)}</button>`)).join('');
-  return `<p class="lead">${esc(b.lead)} The road you take can't be undone.</p>
+  const lead = typeof b.lead === 'function' ? b.lead(c.flags) : b.lead;
+  return `<p class="lead">${esc(lead)} The road you take can't be undone.</p>
     ${c.offers.map((o) => contractCard(c, o)).join('')}
     ${quiet ? `<div class="choices">${quiet}</div>` : ''}`;
 }

@@ -477,3 +477,62 @@ describe('the ground around objectives', () => {
     }
   });
 });
+
+describe('escort', () => {
+  const road = () =>
+    createBattle(
+      { name: 't', map: ['..........', '..........', '..........'], squad: [{ kind: 'warden', x: 0, y: 0 }], enemies: [{ kind: 'penitent', x: 9, y: 2 }], neutrals: [{ kind: 'cart', x: 0, y: 1 }], spawnRounds: [], objective: { type: 'escort', toX: 9, speed: 2, rounds: 6 } },
+      1,
+    ).state;
+
+  it('the cart rolls two tiles east each enemy phase and wins at the far edge', () => {
+    const s = road();
+    const cart = s.units.find((u) => u.kind === 'cart')!;
+    s.units.find((u) => u.kind === 'penitent')!.dead = true;
+    for (let i = 0; i < 4; i++) endTurn(s);
+    expect(cart.x).toBe(8);
+    expect(s.phase).toBe('player');
+    endTurn(s);
+    expect(s.phase).toBe('won');
+  });
+
+  it('a blocked cart waits', () => {
+    const s = road();
+    const cart = s.units.find((u) => u.kind === 'cart')!;
+    const w = s.units.find((u) => u.kind === 'warden')!;
+    w.x = 1;
+    w.y = 1;
+    endTurn(s);
+    expect(cart.x).toBe(0);
+  });
+
+  it('if the cart is lost, surviving the set rounds still wins', () => {
+    const s = road();
+    s.units.find((u) => u.kind === 'cart')!.dead = true;
+    s.units.find((u) => u.kind === 'penitent')!.x = 9;
+    for (let i = 0; i < 6 && s.phase === 'player'; i++) endTurn(s);
+    expect(s.phase).toBe('won');
+  });
+
+  it('a wider board cracks more tiles at each Spasm', () => {
+    const s = road();
+    s.spasmIn = 2;
+    endTurn(s);
+    const cracks = s.tiles.flat().filter((t) => t === 'crack').length;
+    expect(cracks).toBe(Math.round((RULES.cracksPerSpasm * 30) / 64));
+  });
+});
+
+describe('the cart road', () => {
+  it('never cracks along the cart row', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const { state: s } = createBattle(
+        { name: 't', map: ['..........', '..........', '..........'], squad: [{ kind: 'warden', x: 0, y: 0 }], enemies: [{ kind: 'penitent', x: 9, y: 0 }], neutrals: [{ kind: 'cart', x: 0, y: 1 }], spawnRounds: [], objective: { type: 'escort', toX: 9, speed: 2, rounds: 6 } },
+        seed,
+      );
+      s.spasmIn = 2;
+      endTurn(s);
+      expect(s.tiles[1].includes('crack')).toBe(false);
+    }
+  });
+});

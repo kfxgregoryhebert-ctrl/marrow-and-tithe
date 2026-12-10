@@ -103,10 +103,25 @@ export class BattleScene extends Phaser.Scene {
     return y * TILE + TILE / 2;
   }
 
+  /** Most maps are 8×8, a few are wider: size the canvas and its frame to the map. */
+  private fitBoard(s: BattleState): void {
+    const w = s.width * TILE;
+    const h = s.height * TILE;
+    if (this.scale.width === w && this.scale.height === h) return;
+    this.scale.setGameSize(w, h);
+    this.cameras.main.setSize(w, h);
+    const wrap = this.game.canvas.closest<HTMLElement>('.boardwrap');
+    if (wrap) {
+      wrap.style.aspectRatio = `${s.width} / ${s.height}`;
+      wrap.style.maxWidth = `${s.width * 80}px`;
+    }
+  }
+
   // ---- Static drawing ------------------------------------------------------
 
   /** Redraw everything from state. Called after every animation finishes. */
   sync(s: BattleState, h: Highlights): void {
+    this.fitBoard(s);
     this.drawTiles(s, h);
     this.drawOverlay(s);
     const alive = new Set<number>();
@@ -226,6 +241,10 @@ export class BattleScene extends Phaser.Scene {
             g.lineBetween(cx - Math.cos(t) * r, cy - Math.sin(t) * r, cx + Math.cos(t) * r, cy + Math.sin(t) * r);
           }
           if (!shut) g.fillStyle(C.ichor, 0.12).fillCircle(cx, cy, r + 6);
+        }
+        if (o.type === 'escort' && x === o.toX) {
+          const cart = s.units.find((u) => u.kind === 'cart' && !u.dead);
+          if (cart && y === cart.y) g.fillStyle(C.ichor, 0.2).fillRect(px, py, w, w).lineStyle(3, C.ichor, 0.8).strokeRect(px + 3, py + 3, w - 6, w - 6);
         }
         if (o.type === 'reach' && y === o.row && tile !== 'wall' && tile !== 'pit') g.fillStyle(C.ichor, 0.14).fillRect(px, py, w, w).lineStyle(2, C.ichor, 0.5).strokeRect(px + 3, py + 3, w - 6, w - 6);
         const d = danger.get(`${x},${y}`);

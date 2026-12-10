@@ -210,6 +210,28 @@ export const MAPS: BattleMap[] = [
     storyOnly: true,
   },
   {
+    id: 'limb-road',
+    name: 'The Limb Road',
+    blurb: 'The cart road down off the Limb, ten tiles of open scar with the Tithe-house guards waiting along it.',
+    map: [
+      '..........',
+      '.#..#...#.',
+      '..........',
+      '..........',
+      '..O....O..',
+      '.#...#....',
+      '..........',
+      '..........',
+    ],
+    squad: [
+      { x: 1, y: 2 },
+      { x: 1, y: 4 },
+      { x: 2, y: 2 },
+    ],
+    enemyRows: [0, 7],
+    storyOnly: true,
+  },
+  {
     id: 'pilgrim-shrine',
     name: 'The Pilgrim Shrine',
     blurb: 'A chalk altar on a ledge of white, still flesh, where the Pilgrims sing the Quiet.',

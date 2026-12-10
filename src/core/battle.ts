@@ -180,6 +180,10 @@ export function endTurn(s: BattleState): GameEvent[] {
   }
   s.strikes = [];
 
+  // 1b. An escorted cart rolls on, as far as its speed and the open road allow.
+  rollCart(c);
+  if (checkEnd(c)) return c.events;
+
   // 2. Spasm: cracked tiles collapse into pits.
   s.spasmIn--;
   if (s.spasmIn <= 0) {
@@ -226,7 +230,9 @@ export function endTurn(s: BattleState): GameEvent[] {
   // 6. New round.
   s.round++;
   c.events.push({ type: 'round', round: s.round });
-  if (s.objective.type === 'survive' && s.round > s.objective.rounds && living(s, 'squad').length) {
+  const o = s.objective;
+  const cartLost = o.type === 'escort' && !s.units.some((u) => u.kind === 'cart' && !u.dead);
+  if ((o.type === 'survive' || cartLost) && s.round > (o as { rounds: number }).rounds && living(s, 'squad').length) {
     s.phase = 'won';
     c.events.push({ type: 'phase', phase: 'won' });
     return c.events;
@@ -240,6 +246,22 @@ export function endTurn(s: BattleState): GameEvent[] {
   for (const u of living(s, 'squad')) u.ap = u.dread >= RULES.shakenAt ? RULES.shakenActions : RULES.actionsPerRound;
   checkEnd(c);
   return c.events;
+}
+
+/** The escorted cart rolls east, one tile at a time, until it is blocked or has gone its distance. */
+function rollCart(c: Ctx): void {
+  const s = c.s;
+  const o = s.objective;
+  if (o.type !== 'escort') return;
+  const cart = s.units.find((u) => u.kind === 'cart' && !u.dead);
+  if (!cart) return;
+  const from = { x: cart.x, y: cart.y };
+  for (let i = 0; i < o.speed; i++) {
+    const next = { x: cart.x + 1, y: cart.y };
+    if (!isOpen(s, next)) break;
+    cart.x = next.x;
+  }
+  if (cart.x !== from.x) c.events.push({ type: 'move', unit: cart.id, from, to: { x: cart.x, y: cart.y }, forced: false });
 }
 
 /** Once enough of them have fallen, the rest of the enemy gives up and leaves the field. */
@@ -305,12 +327,17 @@ function crackTiles(c: Ctx): void {
   const nearBoss = (p: Pos) => !!boss && !boss.dead && Math.abs(p.x - boss.x) + Math.abs(p.y - boss.y) <= 1;
   // Nor does the ground on or beside an objective: open valves, or the row the squad must reach.
   const o = s.objective;
+  const cart = o.type === 'escort' ? s.units.find((u) => u.kind === 'cart' && !u.dead) : undefined;
   const nearObjective = (p: Pos) =>
-    (o.type === 'valves' && o.tiles.some((v) => Math.abs(p.x - v.x) + Math.abs(p.y - v.y) <= 1)) || (o.type === 'reach' && Math.abs(p.y - o.row) <= 1);
+    (o.type === 'valves' && o.tiles.some((v) => Math.abs(p.x - v.x) + Math.abs(p.y - v.y) <= 1)) ||
+    (o.type === 'reach' && Math.abs(p.y - o.row) <= 1) ||
+    (!!cart && p.y === cart.y);
   for (let y = 0; y < s.height; y++)
     for (let x = 0; x < s.width; x++) if (s.tiles[y][x] === 'floor' && !unitAt(s, { x, y }) && !nearBoss({ x, y }) && !nearObjective({ x, y })) candidates.push({ x, y });
   const picked: Pos[] = [];
-  for (let i = 0; i < RULES.cracksPerSpasm && candidates.length; i++) {
+  // Bigger boards crack more: the count is set for 8×8.
+  const count = Math.round((RULES.cracksPerSpasm * s.width * s.height) / 64);
+  for (let i = 0; i < count && candidates.length; i++) {
     const p = candidates.splice(Math.floor(random(s) * candidates.length), 1)[0];
     s.tiles[p.y][p.x] = 'crack';
     picked.push(p);
@@ -351,7 +378,8 @@ function checkEnd(c: Ctx): boolean {
   else if (boss && boss.dead) s.phase = 'won';
   else if (o.type === 'valves' && o.tiles.every((p) => hasPos(s.shut ?? [], p))) s.phase = 'won';
   else if (o.type === 'reach' && squad.every((u) => u.y === o.row)) s.phase = 'won';
-  else if (o.type !== 'valves' && o.type !== 'reach' && !enemiesRemaining(s) && !s.spawnRounds.some((r) => r > s.round)) s.phase = 'won';
+  else if (o.type === 'escort' && s.units.some((u) => u.kind === 'cart' && !u.dead && u.x >= o.toX)) s.phase = 'won';
+  else if (o.type !== 'valves' && o.type !== 'reach' && o.type !== 'escort' && !enemiesRemaining(s) && !s.spawnRounds.some((r) => r > s.round)) s.phase = 'won';
   else return false;
   c.events.push({ type: 'phase', phase: s.phase });
   return true;
