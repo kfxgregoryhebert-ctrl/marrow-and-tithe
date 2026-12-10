@@ -52,7 +52,7 @@ function contractCard(c: CampaignState, o: Contract): string {
     ${story ? `<p class="intro">${esc(story.intro)}</p>` : ''}
     <p>${esc(map.name)}: ${esc(map.blurb)}</p>
     ${story ? `<p class="goal"><b>Goal:</b> ${esc(story.goal)}</p>` : ''}
-    <div class="facts"><span>Enemies: <b>${enemySummary(o.enemies)}</b>${c.shadowed > 0 ? ', and the inquisitor who follows you' : ''}</span><span>Reinforcement waves: <b>${o.spawnRounds.length}</b></span><span>Pay: <span class="reward">+${o.reward} Ichor</span>, ${CAMPAIGN.debtPaidPerContract} marks off the debt${story ? '' : `, but ${CAMPAIGN.optionalInterest} marks of interest for the time`}</span></div>
+    <div class="facts"><span>Enemies: <b>${enemySummary(o.enemies)}</b>${c.shadowed > 0 ? ', and the inquisitor who follows you' : ''}</span><span>Reinforcement waves: <b>${o.spawnRounds.length}</b></span>${o.neutrals?.length ? `<span>Protect: <b>${o.neutrals.length} tappers</b></span>` : ''}<span>Pay: <span class="reward">+${o.reward} Ichor</span>, ${CAMPAIGN.debtPaidPerContract} marks off the debt${story ? '' : `, but ${CAMPAIGN.optionalInterest} marks of interest for the time`}</span></div>
     <button class="btn primary" type="button" data-contract="${o.id}" ${can ? '' : 'disabled'}>${story ? 'Go' : 'Take the work'}</button>
   </article>`;
 }

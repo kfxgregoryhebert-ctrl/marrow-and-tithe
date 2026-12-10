@@ -105,7 +105,7 @@ export class Controller {
     }
     const u = unitAt(this.state, p);
     if (u?.side === 'squad') this.select(u.id);
-    else if (u?.side === 'enemy') {
+    else if (u?.side === 'enemy' || u?.side === 'neutral') {
       this.inspected = u.id;
       this.changed();
     }

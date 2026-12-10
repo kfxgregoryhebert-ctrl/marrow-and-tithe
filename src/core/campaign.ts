@@ -5,7 +5,7 @@ import { ACT_1, EVENTS, OPTIONAL_TITLES, STORY, type EventId, type Faction, type
 import type { BattleOptions, Scenario } from './battle';
 import { SQUAD } from './data';
 import { MAPS, type BattleMap } from './scenarios';
-import type { BattleState, EnemyKind, Objective, SquadKind } from './types';
+import type { BattleState, EnemyKind, NeutralKind, Objective, SquadKind } from './types';
 
 export type { Faction } from './act1';
 
@@ -33,6 +33,9 @@ export const CAMPAIGN = {
   shadowBattles: 2,
   rosterSize: 3,
   maxTrust: 3,
+  optionalEnemies: 6,
+  /** Pay lost for each protected person who dies. */
+  neutralLossPay: 1,
 } as const;
 
 export interface Member {
@@ -58,6 +61,8 @@ export interface Contract {
   spawnKinds?: EnemyKind[];
   objective?: Objective;
   spasmInterval?: number;
+  /** People to protect in this battle. */
+  neutrals?: { kind: NeutralKind; x: number; y: number; name: string }[];
   /** Set for story battles; optional contracts have none. */
   story?: StoryId;
 }
@@ -225,7 +230,7 @@ function enterStep(c: CampaignState) {
   if (!st) return;
   if (st.kind === 'story') {
     const b = STORY[st.id];
-    c.offers = [{ id: c.nextId++, title: b.title, giver: b.giver, mapId: b.mapId, enemies: [...b.enemies], reward: b.reward, spawnRounds: b.spawnRounds, spawnKinds: b.spawnKinds, objective: b.objective, spasmInterval: b.spasmInterval, story: st.id }];
+    c.offers = [{ id: c.nextId++, title: b.title, giver: b.giver, mapId: b.mapId, enemies: [...b.enemies], neutrals: b.neutrals, reward: b.reward, spawnRounds: b.spawnRounds, spawnKinds: b.spawnKinds, objective: b.objective, spasmInterval: b.spasmInterval, story: st.id }];
   } else if (st.kind === 'optional') makeOffers(c);
   else if (st.kind === 'tithe') {
     c.titheDue = true;
@@ -268,7 +273,7 @@ export function makeOffers(c: CampaignState): void {
       title: pick(c, OPTIONAL_TITLES[giver]),
       giver,
       mapId: pick(c, maps).id,
-      enemies: Array.from({ length: 5 }, () => pick(c, pool)),
+      enemies: Array.from({ length: CAMPAIGN.optionalEnemies }, () => pick(c, pool)),
       reward: CAMPAIGN.rewardMin + Math.floor(rand(c) * (CAMPAIGN.rewardMax - CAMPAIGN.rewardMin + 1)),
       spawnRounds: [2, 4],
       spawnKinds: giver === 'barons' ? ['pikeman', 'husk'] : ['husk', 'chanter'],
@@ -378,8 +383,9 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
   const members = c.members.slice(0, map.squad.length);
   const enemies = [...contract.enemies];
   if (c.shadowed > 0) enemies.push('inquisitor');
+  const neutrals = contract.neutrals ?? [];
   const slots: { x: number; y: number }[] = [];
-  for (const y of map.enemyRows) for (let x = 0; x < map.map[y].length; x++) if (map.map[y][x] === '.') slots.push({ x, y });
+  for (const y of map.enemyRows) for (let x = 0; x < map.map[y].length; x++) if (map.map[y][x] === '.' && !neutrals.some((n) => n.x === x && n.y === y)) slots.push({ x, y });
   const placed = enemies.slice(0, slots.length).map((kind) => ({ kind, ...slots.splice(Math.floor(rand(c) * slots.length), 1)[0] }));
   return {
     scenario: {
@@ -387,6 +393,7 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
       map: map.map,
       squad: members.map((m, i) => ({ kind: m.kind, ...map.squad[i] })),
       enemies: placed,
+      neutrals: neutrals.map(({ kind, x, y }) => ({ kind, x, y })),
       spawnRounds: contract.spawnRounds,
       spawnKinds: contract.spawnKinds,
       objective: contract.objective,
@@ -440,6 +447,13 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
 
   c.contractsDone++;
   let reward = contract.reward;
+  // Protected people come back in the battle in the order the contract lists them.
+  const protectedUnits = b.units.filter((u) => u.side === 'neutral');
+  (contract.neutrals ?? []).forEach((n, i) => {
+    if (!protectedUnits[i]?.dead) return;
+    reward = Math.max(0, reward - CAMPAIGN.neutralLossPay);
+    log(c, `${n.name} died on the ledges. The Church docks the pay.`, true);
+  });
   if (contract.story) {
     const story = STORY[contract.story];
     if (story.par) {

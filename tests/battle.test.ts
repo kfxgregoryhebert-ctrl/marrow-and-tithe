@@ -1,7 +1,7 @@
 import { abilityTargets, createBattle, endTurn, moveTargets, performAbility, performMove, type Scenario } from '../src/core/battle';
 import { living, unitAt } from '../src/core/board';
 import { RULES } from '../src/core/data';
-import { strikeTargetsFrom } from '../src/core/enemyAI';
+import { planEnemies, strikeTargetsFrom } from '../src/core/enemyAI';
 import { DEFAULT_SEED, RIB_HOLLOW } from '../src/core/scenarios';
 import type { BattleState, EnemyKind, SquadKind, Unit } from '../src/core/types';
 
@@ -12,6 +12,9 @@ const ENEMY_CH: Record<string, EnemyKind> = { H: 'husk', S: 'spitter', P: 'penit
 function scenario(rows: string[], spawnRounds: number[] = []): Scenario {
   const sc: Scenario = { name: 'test', map: [], squad: [], enemies: [], spawnRounds };
   rows.forEach((row, y) => {
+    [...row].forEach((ch, x) => {
+      if (ch === 'N') (sc.neutrals ??= []).push({ kind: 'tapper', x, y });
+    });
     sc.map.push([...row].map((ch) => (ch === '#' || ch === 'O' ? ch : '.')).join(''));
     [...row].forEach((ch, x) => {
       if (SQUAD_CH[ch]) sc.squad.push({ kind: SQUAD_CH[ch], x, y });
@@ -269,5 +272,46 @@ describe('objectives', () => {
     const s = battle(['W.......', '........', '.......P'], [], { spasmInterval: 2 });
     endTurn(s);
     expect(s.tiles.flat()).toContain('crack');
+  });
+});
+
+describe('smarter enemies', () => {
+  const plan = (s: BattleState) => planEnemies({ s, events: [] });
+  const isTarget = (s: BattleState, x: number, y: number) => s.strikes.some((st) => st.target.x === x && st.target.y === y);
+
+  it('a second enemy covers the tile a targeted unit would dodge to', () => {
+    const s = battle(['........', '........', '...W....', '.H...H..', '........']);
+    plan(s);
+    const w = first(s, 'warden');
+    expect(isTarget(s, w.x, w.y)).toBe(true);
+    const others = s.strikes.filter((st) => !(st.target.x === w.x && st.target.y === w.y));
+    expect(others.length).toBeGreaterThan(0);
+    expect(others.every((st) => Math.abs(st.target.x - w.x) + Math.abs(st.target.y - w.y) === 1)).toBe(true);
+  });
+
+  it('two enemies that can finish a unit together both strike it', () => {
+    const s = battle(['........', '...W....', '.H...H..', '........', '........']);
+    first(s, 'warden').hp = 4;
+    plan(s);
+    const w = first(s, 'warden');
+    expect(s.strikes.filter((st) => st.target.x === w.x && st.target.y === w.y)).toHaveLength(2);
+  });
+
+  it('enemies strike tappers, who cannot dodge', () => {
+    const s = battle(['W.......', '........', '........', '....N...', '.....H..']);
+    plan(s);
+    const t = s.units.find((u) => u.kind === 'tapper')!;
+    expect(isTarget(s, t.x, t.y)).toBe(true);
+  });
+
+  it('a tapper struck down raises the squad\'s Dread by 1 and does not end the battle', () => {
+    const s = battle(['W.......', '........', '....N...', '....H...']);
+    const t = s.units.find((u) => u.kind === 'tapper')!;
+    t.hp = 1;
+    s.strikes = [{ by: first(s, 'husk').id, from: { x: 4, y: 3 }, target: { x: 4, y: 2 }, damage: 2, quieting: 0 }];
+    endTurn(s);
+    expect(t.dead).toBe(true);
+    expect(first(s, 'warden').dread).toBe(RULES.dreadOnProtectedLost);
+    expect(s.phase).toBe('player');
   });
 });

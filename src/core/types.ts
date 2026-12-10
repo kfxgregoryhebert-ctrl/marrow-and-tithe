@@ -1,7 +1,8 @@
 // Core battle types. Nothing in src/core may import Phaser or touch the DOM:
 // the rules run the same in the game, in tests and in AI simulations.
 
-export type Side = 'squad' | 'enemy';
+/** neutral: people on the battlefield the squad must protect (Coyle's tappers). They never move or act. */
+export type Side = 'squad' | 'enemy' | 'neutral';
 export type Tile = 'floor' | 'wall' | 'pit' | 'crack';
 export type Phase = 'player' | 'won' | 'lost';
 
@@ -12,7 +13,8 @@ export interface Pos {
 
 export type SquadKind = 'warden' | 'leech' | 'tithe';
 export type EnemyKind = 'husk' | 'spitter' | 'penitent' | 'inquisitor' | 'pikeman' | 'chanter' | 'chalkMother';
-export type UnitKind = SquadKind | EnemyKind;
+export type NeutralKind = 'tapper';
+export type UnitKind = SquadKind | EnemyKind | NeutralKind;
 
 export type DeathCause = 'slain' | 'fell' | 'quiet';
 

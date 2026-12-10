@@ -2,10 +2,10 @@
 // Every function that changes the state returns the events it caused, in order.
 import { ABILITY_IMPL } from './abilities';
 import { hasPos, isOpen, living, random, reachable, samePos, unitAt, unitById } from './board';
-import { ABILITIES, ENEMIES, RULES, SQUAD } from './data';
+import { ABILITIES, ENEMIES, RULES, SQUAD, sideOf, unitHp } from './data';
 import { addQuieting, damage, kill, type Ctx } from './effects';
 import { planEnemies } from './enemyAI';
-import type { AbilityId, BattleState, EnemyKind, GameEvent, Objective, Pos, SquadKind, Tile, Unit, UnitKind } from './types';
+import type { AbilityId, BattleState, EnemyKind, GameEvent, NeutralKind, Objective, Pos, SquadKind, Tile, Unit, UnitKind } from './types';
 
 export interface Scenario {
   name: string;
@@ -13,6 +13,8 @@ export interface Scenario {
   map: string[];
   squad: { kind: SquadKind; x: number; y: number }[];
   enemies: { kind: EnemyKind; x: number; y: number }[];
+  /** People to protect, who never move or act. */
+  neutrals?: { kind: NeutralKind; x: number; y: number }[];
   /** Rounds at whose start a reinforcement is marked; it arrives in the following enemy phase. */
   spawnRounds: number[];
   /** What a reinforcement can be. Default: Husk or Inquisitor. */
@@ -24,12 +26,13 @@ export interface Scenario {
 }
 
 function makeUnit(s: BattleState, kind: UnitKind, x: number, y: number): Unit {
-  const isSquad = kind in SQUAD;
-  const hp = isSquad ? SQUAD[kind as SquadKind].hp : ENEMIES[kind as EnemyKind].hp;
+  const side = sideOf(kind);
+  const hp = unitHp(kind);
+  const isSquad = side === 'squad';
   return {
     id: s.nextId++,
     kind,
-    side: isSquad ? 'squad' : 'enemy',
+    side,
     x,
     y,
     hp,
@@ -80,6 +83,7 @@ export function createBattle(sc: Scenario, seed: number, opts: BattleOptions = {
     });
   } else for (const u of sc.squad) s.units.push(makeUnit(s, u.kind, u.x, u.y));
   for (const e of sc.enemies) s.units.push(makeUnit(s, e.kind, e.x, e.y));
+  for (const n of sc.neutrals ?? []) s.units.push(makeUnit(s, n.kind, n.x, n.y));
   const c: Ctx = { s, events: [] };
   planEnemies(c);
   return { state: s, events: c.events };

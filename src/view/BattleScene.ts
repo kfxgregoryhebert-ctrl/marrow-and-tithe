@@ -225,7 +225,7 @@ export class BattleScene extends Phaser.Scene {
     const seg = w / u.maxHp;
     const y = TILE / 2 - 9;
     for (let i = 0; i < u.maxHp; i++) {
-      const color = i < u.hp ? (u.side === 'squad' ? C.bone : C.threat) : C.hpBack;
+      const color = i < u.hp ? (u.side === 'enemy' ? C.threat : u.side === 'neutral' ? C.ichor : C.bone) : C.hpBack;
       g.fillStyle(color).fillRect(-w / 2 + i * seg, y, Math.max(1, seg - 1), 5);
     }
   }

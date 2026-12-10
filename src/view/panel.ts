@@ -1,9 +1,9 @@
 // The side panel, status bar and end screen, rendered as plain DOM from the controller.
 import { unitById } from '../core/board';
-import { ABILITIES, ENEMIES, RULES, SQUAD } from '../core/data';
+import { ABILITIES, ENEMIES, NEUTRALS, RULES, SQUAD } from '../core/data';
 import { bossOf, enemiesRemaining } from '../core/battle';
 import { abilityTargets } from '../core/battle';
-import type { EnemyKind, SquadKind } from '../core/types';
+import type { EnemyKind, NeutralKind, SquadKind } from '../core/types';
 import type { Controller, Mode } from './controller';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -97,7 +97,11 @@ function render(ctl: Controller): void {
   $('log').innerHTML = ctl.log.map((l) => `<li>${esc(l)}</li>`).join('');
 
   const foe = ctl.inspected !== null ? unitById(s, ctl.inspected) : undefined;
-  if (foe && !foe.dead) {
+  if (foe && !foe.dead && foe.side === 'neutral') {
+    const def = NEUTRALS[foe.kind as NeutralKind];
+    const threat = s.strikes.filter((st) => st.target.x === foe.x && st.target.y === foe.y).reduce((n, st) => n + st.damage, 0);
+    $('foe').innerHTML = `<div class="foe"><b>${def.name}</b> · ${foe.hp}/${foe.maxHp} HP<br>${def.blurb}<br>${threat ? `Will take ${threat} next turn unless you stop it.` : 'Not threatened this turn.'}</div>`;
+  } else if (foe && !foe.dead) {
     const def = ENEMIES[foe.kind as EnemyKind];
     const strike = s.strikes.find((st) => st.by === foe.id);
     $('foe').innerHTML = `<div class="foe"><b>${def.name}</b> · ${foe.hp}/${foe.maxHp} HP<br>${def.blurb}<br>${strike ? `Will strike for ${strike.damage} next turn.` : 'No strike planned.'}</div>`;

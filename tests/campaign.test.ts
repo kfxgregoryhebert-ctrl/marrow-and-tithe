@@ -75,6 +75,19 @@ describe('the Act 1 script', () => {
     expect(c.trust).toEqual({ church: 0, barons: 0, pilgrims: 0, gutter: 0 });
   });
 
+  it("the first contract puts two of Coyle's tappers on the field; each one lost costs 1 Ichor of the pay", () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'story', 'ledges');
+    const b = startBattle(c);
+    const tappers = b.units.filter((u) => u.kind === 'tapper');
+    expect(tappers).toHaveLength(2);
+    tappers[0].dead = true;
+    const ichor = c.ichor;
+    finishBattle(c, win(b));
+    expect(c.ichor).toBe(ichor + STORY.ledges.reward - CAMPAIGN.neutralLossPay);
+    expect(c.ledger.some((e) => e.struck && e.text.includes(STORY.ledges.neutrals![0].name))).toBe(true);
+  });
+
   it('beating the Lanterns to the shrine within par pays the bonus; losing the race does not', () => {
     const fast = newCampaign(7);
     advanceTo(fast, 'story', 'race');

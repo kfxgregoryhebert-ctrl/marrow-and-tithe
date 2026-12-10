@@ -1,6 +1,6 @@
 // Every tunable number lives here and mirrors the Combat Rules Sheet (v1).
 // Change a number in the sheet first, then here, and log it in the sheet's change log.
-import type { AbilityId, EnemyKind, SquadKind, UnitKind } from './types';
+import type { AbilityId, EnemyKind, NeutralKind, SquadKind, UnitKind } from './types';
 
 export const RULES = {
   actionsPerRound: 2,
@@ -9,6 +9,7 @@ export const RULES = {
   maxDread: 5,
   dreadOnHalfHp: 1,
   dreadOnAllyLost: 2,
+  dreadOnProtectedLost: 1,
   dreadOnEnemyKilled: -1,
   ichorPool: 5,
   maxQuieting: 4,
@@ -56,7 +57,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   inquisitor: { name: 'Inquisitor', hp: 6, move: 3, damage: 3, reach: 'melee', blurb: 'Church enforcer. Moves 3, hits for 3.' },
   pikeman: { name: 'Baron Pikeman', hp: 5, move: 2, damage: 2, reach: 'pike', blurb: 'Coyle\'s soldier. Strikes 1–2 tiles away in a straight line for 2.' },
   chanter: { name: 'Pilgrim Chanter', hp: 3, move: 2, damage: 0, quieting: 1, reach: 'chant', blurb: 'Sings the Quiet. Marks a squad unit within 3 tiles: it gains 1 Quieting unless the Chanter is moved or killed first.' },
-  chalkMother: { name: 'The Chalk Mother', hp: 14, move: 1, damage: 2, quieting: 1, reach: 'benediction', heavy: true, blurb: 'The Pilgrims\' leader. Her Benediction hits a squad unit within 3 tiles and the four tiles around it: 2 damage and 1 Quieting each. Too heavy to shove or drag.' },
+  chalkMother: { name: 'The Chalk Mother', hp: 16, move: 1, damage: 2, quieting: 1, reach: 'benediction', heavy: true, blurb: 'The Pilgrims\' leader. Her Benediction hits a squad unit within 3 tiles and the four tiles around it: 2 damage and 1 Quieting each. Too heavy to shove or drag.' },
 };
 
 export interface AbilityDef {
@@ -77,10 +78,18 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   toll: { name: 'Blood Toll', ichor: 1, description: 'Enemy up to 4 tiles away in a line takes 4.' },
 };
 
-export function unitName(kind: UnitKind): string {
-  return kind in SQUAD ? SQUAD[kind as SquadKind].name : ENEMIES[kind as EnemyKind].name;
+/** People to protect. Enemies can strike them; they never move or act. */
+export const NEUTRALS: Record<NeutralKind, UnitDef & { blurb: string }> = {
+  tapper: { name: 'Coyle\'s tapper', hp: 6, move: 0, blurb: 'One of Baron Coyle\'s ichor tappers, too frightened to run. Enemies will strike him. Each tapper lost costs 1 Ichor of the pay.' },
+};
+
+function def(kind: UnitKind): UnitDef {
+  if (kind in SQUAD) return SQUAD[kind as SquadKind];
+  if (kind in NEUTRALS) return NEUTRALS[kind as NeutralKind];
+  return ENEMIES[kind as EnemyKind];
 }
 
-export function moveRange(kind: UnitKind): number {
-  return kind in SQUAD ? SQUAD[kind as SquadKind].move : ENEMIES[kind as EnemyKind].move;
-}
+export const unitName = (kind: UnitKind): string => def(kind).name;
+export const moveRange = (kind: UnitKind): number => def(kind).move;
+export const unitHp = (kind: UnitKind): number => def(kind).hp;
+export const sideOf = (kind: UnitKind) => (kind in SQUAD ? 'squad' : kind in NEUTRALS ? 'neutral' : 'enemy') as 'squad' | 'neutral' | 'enemy';

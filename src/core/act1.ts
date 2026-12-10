@@ -1,6 +1,6 @@
 // Act 1, "The Debt": the order of beats, the story battles and the choices, from the Story Outline.
 // Words live here so writers can change them without touching the rules in campaign.ts.
-import type { EnemyKind, Objective } from './types';
+import type { EnemyKind, NeutralKind, Objective } from './types';
 
 export type Faction = 'church' | 'barons' | 'pilgrims' | 'gutter';
 
@@ -31,6 +31,8 @@ export interface StoryBattle {
   /** Shown on the contract card: what wins this battle. */
   goal: string;
   enemies: EnemyKind[];
+  /** People to protect, at fixed tiles. Each one lost costs 1 Ichor of the pay. */
+  neutrals?: { kind: NeutralKind; x: number; y: number; name: string }[];
   spawnRounds: number[];
   spawnKinds: EnemyKind[];
   objective: Objective;
@@ -47,12 +49,16 @@ export const STORY: Record<StoryId, StoryBattle> = {
     giver: 'church',
     mapId: 'tapping-ledges',
     intro: 'Pilgrims have taken Baron Coyle\'s tapping ledges and are singing the tappers Quiet. The Church wants them gone before the next harvest.',
-    goal: 'Kill every enemy.',
-    enemies: ['husk', 'husk', 'chanter', 'penitent'],
+    goal: 'Kill every enemy. Keep Coyle\'s two tappers alive: each one lost costs 1 Ichor of the pay.',
+    enemies: ['husk', 'husk', 'husk', 'chanter', 'penitent'],
+    neutrals: [
+      { kind: 'tapper', x: 1, y: 4, name: 'Old Abner' },
+      { kind: 'tapper', x: 6, y: 4, name: 'Tam Coyle, the Baron\'s nephew' },
+    ],
     spawnRounds: [2, 4],
     spawnKinds: ['husk', 'chanter'],
     objective: { type: 'rout' },
-    reward: 1,
+    reward: 2,
   },
   race: {
     title: 'The race for the shrine',
@@ -60,7 +66,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     mapId: 'rib-hollow',
     intro: 'Vell\'s Lanterns hold the same contract: whoever clears the Pilgrims from the Rib Hollow first is paid in full. Ser Odile Vell wishes you luck, and means it.',
     goal: 'Kill every enemy. Win within 6 rounds to beat the Lanterns for +1 Ichor.',
-    enemies: ['husk', 'chanter', 'chanter', 'spitter', 'penitent'],
+    enemies: ['husk', 'husk', 'chanter', 'chanter', 'spitter', 'penitent'],
     spawnRounds: [3],
     spawnKinds: ['husk', 'chanter'],
     objective: { type: 'rout' },
@@ -74,7 +80,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     mapId: 'pilgrim-shrine',
     intro: 'The Pilgrims\' leader in the Wound is spreading the Quieting through the tapping lines. The Church wants her stopped. She is waiting at her altar, and she is not afraid.',
     goal: 'Bring down the Chalk Mother. Her followers scatter when she falls.',
-    enemies: ['chalkMother', 'chanter', 'chanter', 'penitent'],
+    enemies: ['chalkMother', 'chanter', 'chanter', 'penitent', 'husk'],
     spawnRounds: [2, 4],
     spawnKinds: ['chanter', 'penitent'],
     objective: { type: 'boss' },

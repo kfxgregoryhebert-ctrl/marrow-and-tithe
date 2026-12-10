@@ -86,6 +86,16 @@ const DRAW: Record<UnitKind, Draw> = {
     g.fillCircle(s(20), s(13), s(7)).strokeCircle(s(20), s(13), s(7));
     g.fillStyle(BRUISE_DARK).fillEllipse(s(20), s(15), s(4), s(5)).fillCircle(s(17.5), s(11.5), s(1.2)).fillCircle(s(22.5), s(11.5), s(1.2));
   },
+  tapper: (g) => {
+    // A tapper crouched over his bucket of ichor: brown hood, bone face, a gold-filled pail.
+    g.fillStyle(0x5a4636).lineStyle(s(2), DARK);
+    const body = pts(9, 36, 12, 18, 28, 18, 31, 36);
+    g.fillPoints(body, true).strokePoints(body, true);
+    g.fillStyle(0x6b5442).fillCircle(s(20), s(14), s(8)).strokeCircle(s(20), s(14), s(8));
+    g.fillStyle(BONE).fillCircle(s(20), s(15), s(5));
+    g.fillStyle(0x8a7a63).fillRect(s(22), s(26), s(12), s(11)).strokeRect(s(22), s(26), s(12), s(11));
+    g.fillStyle(ICHOR).fillRect(s(23), s(27), s(10), s(3));
+  },
   chalkMother: (g) => {
     // The Pilgrims' leader: a broad chalk figure under a halo of ichor-gold.
     g.lineStyle(s(2), ICHOR).strokeEllipse(s(20), s(7), s(22), s(6));
