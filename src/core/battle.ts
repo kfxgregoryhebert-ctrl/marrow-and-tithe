@@ -252,7 +252,8 @@ export function endTurn(s: BattleState): GameEvent[] {
     c.events.push({ type: 'phase', phase: 'lost' });
     return c.events;
   }
-  if (s.spawnRounds.includes(s.round)) markSpawn(c);
+  // A round listed twice brings two reinforcements.
+  for (const r of s.spawnRounds) if (r === s.round) markSpawn(c);
   for (const u of living(s, 'squad')) u.ap = u.dread >= RULES.shakenAt ? RULES.shakenActions : RULES.actionsPerRound;
   checkEnd(c);
   return c.events;

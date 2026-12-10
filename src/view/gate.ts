@@ -150,7 +150,7 @@ function contractCard(c: CampaignState, o: Contract): string {
     ${story ? `<p class="intro">${esc(story.intro)}</p>` : ''}
     <div class="contract-map">${mapThumb(map, o)}<div><p><b>${esc(map.name)}${map.map[0].length !== 8 ? ` (${map.map[0].length}×${map.map.length})` : ''}.</b> ${esc(map.blurb)}</p>${enemyRow(o.enemies)}</div></div>
     ${story ? `<p class="goal"><b>Goal:</b> ${esc(story.goal)}</p>` : ''}
-    <div class="facts">${c.shadowed > 0 ? '<span><b>The inquisitor who follows you</b> joins the enemy</span>' : ''}<span>Reinforcement waves: <b>${o.spawnRounds.length}</b></span>${protectSummary(o)}<span>Pay: <span class="reward">+${o.reward} Ichor</span>, ${CAMPAIGN.debtPaidPerContract} marks off the debt, but ${battleInterest(c)}${story ? '' : ` + ${CAMPAIGN.optionalInterest}`} marks of interest for the time</span></div>
+    <div class="facts">${c.shadowed > 0 ? '<span><b>The inquisitor who follows you</b> joins the enemy</span>' : ''}<span>Reinforcements: <b>${o.spawnRounds.length}</b></span>${protectSummary(o)}<span>Pay: <span class="reward">+${o.reward} Ichor</span>, ${CAMPAIGN.debtPaidPerContract} marks off the debt, but ${battleInterest(c)}${story ? '' : ` + ${CAMPAIGN.optionalInterest}`} marks of interest for the time</span></div>
     ${goingLine(c)}
     <div class="go-row">
       <button class="btn primary" type="button" data-brief="${o.id}" ${can ? '' : 'disabled'}>${road ? 'Look down this road' : story ? 'Prepare' : 'Look at the work'}${shortBy(c) ? ` (${fielded(c).length} going)` : ''}</button>

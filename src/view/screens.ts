@@ -212,7 +212,7 @@ export function renderBriefing(el: HTMLElement, c: CampaignState, o: Contract, m
         ${!story && o.neutrals?.filter((n) => !n.noPay).length ? `<p><b>Protect:</b> ${esc(o.neutrals.filter((n) => !n.noPay).map((n) => n.name.split(',')[0]).join(', '))}. Each one lost costs 1 Ichor of the pay.</p>` : ''}
         <h3>Against you</h3>
         <ul class="brief-foes">${[...counts].map(([k, n]) => `<li><img src="${spriteUrl(k)}" alt="" width="36" height="36"><span><b>${esc(ENEMIES[k].name)}${n > 1 ? ` ×${n}` : ''}.</b> ${esc(ENEMIES[k].blurb)}</span></li>`).join('')}</ul>
-        <p class="small">Reinforcement waves: ${o.spawnRounds.length}. The battle starts with ${RULES.battleIchorStart} Ichor of its own, +1 for each kill.</p>
+        <p class="small">${o.spawnRounds.length ? `Reinforcements: ${o.spawnRounds.length}, arriving from round ${Math.min(...o.spawnRounds)}.` : 'No reinforcements.'} The battle starts with ${RULES.battleIchorStart} Ichor of its own, +1 for each kill.</p>
       </section>
       <section class="card-box">
         <h3>Going</h3>

@@ -203,11 +203,14 @@ export function dump(b: BattleState) {
 
 /** Each story battle on its own, fresh squad, many seeds. */
 function storyRates(games: number) {
-  const ids = Object.keys(STORY) as StoryId[];
+  const ids = (process.env.BOT_ONLY ? process.env.BOT_ONLY.split(',') : Object.keys(STORY)) as StoryId[];
   for (const id of ids) {
     let won = 0;
     let rounds = 0;
     let lost = 0;
+    let hpLost = 0;
+    let neutralsLost = 0;
+    const causes: Record<string, number> = {};
     for (let g = 0; g < games; g++) {
       const c = newCampaign(1000 + g);
       // Walk to the step with winning shortcuts, so the squad arrives fresh.
@@ -232,13 +235,18 @@ function storyRates(games: number) {
       const t = takeContract(c, (c.offers.find((o) => o.story === id) ?? c.offers[0]).id)!;
       const b = createBattle(t.scenario, t.seed, t.options).state;
       const before = living(b, 'squad').length;
+      const hpBefore = living(b, 'squad').reduce((n, u) => n + u.hp, 0);
+      const nBefore = living(b, 'neutral').filter((u) => u.kind !== 'statue').length;
       const r = playBattle(b);
+      hpLost += hpBefore - living(b, 'squad').reduce((n, u) => n + u.hp, 0);
+      for (const u of b.units) if (u.side === 'squad' && u.dead) causes[u.deathCause ?? '?'] = (causes[u.deathCause ?? '?'] ?? 0) + 1;
+      neutralsLost += nBefore - living(b, 'neutral').filter((u) => u.kind !== 'statue').length;
       if (r < 0) console.log(`  ${id}: seed ${t.seed} never ended`);
       if (b.phase === 'won') won++;
       rounds += r;
       lost += before - living(b, 'squad').length;
     }
-    console.log(`${id.padEnd(8)} win ${((100 * won) / games).toFixed(0)}%  avg rounds ${(rounds / games).toFixed(1)}  avg squad lost ${(lost / games).toFixed(2)}  (par ${STORY[id].par ?? '-'})`);
+    console.log(`${id.padEnd(8)} win ${((100 * won) / games).toFixed(0)}%  avg rounds ${(rounds / games).toFixed(1)}  avg squad lost ${(lost / games).toFixed(2)}  HP lost ${(hpLost / games).toFixed(1)}  protected lost ${(neutralsLost / games).toFixed(2)}  (par ${STORY[id].par ?? '-'}) ${JSON.stringify(causes)}`);
   }
 }
 
@@ -247,6 +255,7 @@ function main() {
 const games = Number(process.argv[2] ?? 40);
 console.log(`Story battles, fresh squad, ${games} seeds each:`);
 storyRates(games);
+if (process.env.BOT_STORY_ONLY) return;
 console.log(`\nFull Act 1 runs, ${games} seeds:`);
 const outcomes: Record<string, number> = {};
 let errors = 0;

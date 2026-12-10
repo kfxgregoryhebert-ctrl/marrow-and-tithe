@@ -117,6 +117,13 @@ describe('the forecast', () => {
 });
 
 describe('enemy phase', () => {
+  it('a round listed twice among the reinforcements brings two', () => {
+    const s = battle(['W.......', '........', '........', '........', '.......H'], [2, 2]);
+    endTurn(s);
+    expect(s.round).toBe(2);
+    expect(s.spawns).toHaveLength(2);
+  });
+
   it('a strike lands on whoever stands on the tile, even another enemy', () => {
     const s = battle(['W.....', '.HI...', '......', '......']);
     const inq = first(s, 'inquisitor');
