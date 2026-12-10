@@ -12,13 +12,15 @@ export interface Settings {
   guideDone: boolean;
   /** Pixel-art sample sprites and tiles, or the original drawn art. */
   art: 'pixel' | 'classic';
+  /** How fast battle animations play. */
+  speed: 'normal' | 'fast' | 'slow';
 }
 
 export function loadSettings(): Settings {
   try {
-    return { sound: true, guideDone: false, art: 'pixel', ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') };
+    return { sound: true, guideDone: false, art: 'pixel', speed: 'normal', ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') };
   } catch {
-    return { sound: true, guideDone: false, art: 'pixel' };
+    return { sound: true, guideDone: false, art: 'pixel', speed: 'normal' };
   }
 }
 

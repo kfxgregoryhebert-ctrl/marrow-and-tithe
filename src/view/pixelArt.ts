@@ -593,3 +593,29 @@ export function breathe(src: Grid): Grid {
     }
   return g;
 }
+
+/**
+ * The attack pose: the body leans into the blow. Rows above the hips shift forward (right)
+ * by up to two pixels, more toward the head, while the feet stay planted. Flipped at runtime
+ * when the target is to the left.
+ */
+export function lunge(src: Grid): Grid {
+  let top = src.h;
+  let bottom = 0;
+  for (let y = 0; y < src.h; y++)
+    for (let x = 0; x < src.w; x++)
+      if (src.get(x, y)) {
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+  const hips = Math.round(top + (bottom - top) * 0.65);
+  const g = new Grid(src.w, src.h);
+  for (let y = 0; y < src.h; y++) {
+    const shift = y >= hips ? 0 : y >= top + (hips - top) / 2 ? 1 : 2;
+    for (let x = 0; x < src.w; x++) {
+      const c = src.get(x - shift, y);
+      if (c) g.set(x, y, c, true);
+    }
+  }
+  return g;
+}

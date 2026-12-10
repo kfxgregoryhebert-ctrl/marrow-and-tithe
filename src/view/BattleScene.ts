@@ -1,8 +1,9 @@
 // Draws the board and plays GameEvents as animations. It owns no rules:
 // it reads state from the controller and reports clicked tiles back to it.
+import { ENEMIES } from '../core/data';
 import Phaser from 'phaser';
 import { unitById } from '../core/board';
-import type { BattleState, GameEvent, Pos, Unit } from '../core/types';
+import type { BattleState, EnemyKind, GameEvent, Pos, Unit } from '../core/types';
 import { makeUnitTextures, TEX } from './textures';
 import { PIXEL_SCALE, makePixelTextures, pixelTileKey } from './pixelTextures';
 
@@ -71,8 +72,9 @@ export class BattleScene extends Phaser.Scene {
       callback: () => {
         this.idleFrame ^= 1;
         for (const [id, t] of this.tokens) {
-          const base = t.sprite.texture.key.replace(/-b$/, '');
-          if (!base.startsWith('px-')) continue;
+          const key = t.sprite.texture.key;
+          if (!key.startsWith('px-') || key.endsWith('-atk')) continue;
+          const base = key.replace(/-b$/, '');
           t.sprite.setTexture((this.idleFrame + id) % 2 ? `${base}-b` : base);
         }
       },
@@ -321,12 +323,198 @@ export class BattleScene extends Phaser.Scene {
 
   // ---- Animation -----------------------------------------------------------
 
+  /** Animation speed: 1 is normal; the header's Speed switch sets it lower. */
+  speed = 1;
+
   private tween(cfg: Phaser.Types.Tweens.TweenBuilderConfig): Promise<void> {
-    return new Promise((resolve) => this.tweens.add({ ...cfg, onComplete: () => resolve() }));
+    const k = this.speed;
+    return new Promise((resolve) =>
+      this.tweens.add({ ...cfg, duration: ((cfg.duration as number) ?? 200) * k, hold: ((cfg.hold as number) ?? 0) * k, onComplete: () => resolve() }),
+    );
   }
 
   private wait(ms: number): Promise<void> {
-    return new Promise((r) => this.time.delayedCall(ms, r));
+    return new Promise((r) => this.time.delayedCall(ms * this.speed, r));
+  }
+
+  // ---- Effects: small drawn flourishes, each cleans itself up -------------------
+
+  /** Fire-and-forget tween on a throwaway object, destroyed at the end. */
+  private fx(obj: Phaser.GameObjects.GameObject & { setDepth(d: number): unknown }, cfg: Omit<Phaser.Types.Tweens.TweenBuilderConfig, 'targets'>): void {
+    obj.setDepth(15);
+    this.tweens.add({ ...cfg, targets: obj, duration: ((cfg.duration as number) ?? 300) * this.speed, onComplete: () => obj.destroy() });
+  }
+
+  /** Switch a unit to its attack pose, facing the target, for a moment. */
+  private async pose(id: number, target: Pos, lunge = 0.3): Promise<void> {
+    const t = this.tokens.get(id);
+    if (!t) return;
+    const key = t.sprite.texture.key.replace(/-b$/, '');
+    const dx = this.cx(target.x) - t.root.x;
+    const dy = this.cy(target.y) - t.root.y;
+    if (key.startsWith('px-') && this.textures.exists(`${key}-atk`)) t.sprite.setTexture(`${key}-atk`);
+    if (dx < 0) t.sprite.setFlipX(true);
+    const ox = t.root.x, oy = t.root.y;
+    await this.tween({ targets: t.root, x: ox + dx * lunge, y: oy + dy * lunge, duration: 90, yoyo: true, ease: 'Quad.easeOut' });
+    t.root.setPosition(ox, oy);
+    this.time.delayedCall(140 * this.speed, () => {
+      if (!t.sprite.active) return;
+      t.sprite.setFlipX(false);
+      if (t.sprite.texture.key.endsWith('-atk')) t.sprite.setTexture(key);
+    });
+  }
+
+  private slash(x: number, y: number, color: number): void {
+    for (let i = -1; i <= 1; i++) {
+      const g = this.add.graphics().lineStyle(4, color, 0.95);
+      g.lineBetween(-16, -18 + i * 10, 16, 14 + i * 10).setPosition(x, y);
+      g.setScale(0.4);
+      this.fx(g, { scale: 1.1, alpha: 0, duration: 260, delay: (i + 1) * 30 * this.speed, ease: 'Cubic.easeOut' });
+    }
+  }
+
+  private ring(x: number, y: number, color: number, from = 8, to = 42, width = 4): void {
+    const g = this.add.graphics().lineStyle(width, color, 0.9).strokeCircle(0, 0, from).setPosition(x, y);
+    this.fx(g, { scale: to / from, alpha: 0, duration: 420, ease: 'Cubic.easeOut' });
+  }
+
+  private burst(x: number, y: number, color: number, n = 8, size = 5): void {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
+      const r = this.add.rectangle(x, y, size, size, color);
+      this.fx(r, { x: x + Math.cos(a) * 34, y: y + Math.sin(a) * 34, alpha: 0, angle: 90, duration: 380, ease: 'Cubic.easeOut' });
+    }
+  }
+
+  /** Chalk dust falling off a unit. */
+  private dust(x: number, y: number): void {
+    for (let i = 0; i < 7; i++) {
+      const r = this.add.rectangle(x + (Math.random() - 0.5) * 36, y - 10 + (Math.random() - 0.5) * 20, 4, 4, 0xe6dfd2);
+      this.fx(r, { y: r.y + 22 + Math.random() * 10, alpha: 0, duration: 600, delay: i * 25 * this.speed });
+    }
+  }
+
+  private async beam(from: Pos, to: Pos, color: number, width = 5, hold = 120): Promise<void> {
+    const g = this.add.graphics().setDepth(15);
+    const x1 = this.cx(from.x), y1 = this.cy(from.y) - 6, x2 = this.cx(to.x), y2 = this.cy(to.y) - 6;
+    const k = { t: 0 };
+    await this.tween({
+      targets: k,
+      t: 1,
+      duration: 140,
+      onUpdate: () => g.clear().lineStyle(width, color, 0.95).lineBetween(x1, y1, x1 + (x2 - x1) * k.t, y1 + (y2 - y1) * k.t),
+    });
+    this.fx(g, { alpha: 0, duration: 200, delay: hold * this.speed });
+  }
+
+  /** A glob flying in an arc. */
+  private async glob(from: Pos, to: Pos, color: number): Promise<void> {
+    const x1 = this.cx(from.x), y1 = this.cy(from.y) - 10, x2 = this.cx(to.x), y2 = this.cy(to.y) - 6;
+    const b = this.add.circle(x1, y1, 7, color).setDepth(15);
+    const k = { t: 0 };
+    await this.tween({ targets: k, t: 1, duration: 260, onUpdate: () => b.setPosition(x1 + (x2 - x1) * k.t, y1 + (y2 - y1) * k.t - Math.sin(k.t * Math.PI) * 40) });
+    b.destroy();
+    this.burst(x2, y2, color, 6, 4);
+  }
+
+  /** Motes drifting from one tile to another (drain, mend). */
+  private motes(from: Pos, to: Pos, color: number): void {
+    for (let i = 0; i < 6; i++) {
+      const x1 = this.cx(from.x) + (Math.random() - 0.5) * 30, y1 = this.cy(from.y) + (Math.random() - 0.5) * 30;
+      const m = this.add.circle(x1, y1, 3, color);
+      this.fx(m, { x: this.cx(to.x), y: this.cy(to.y) - 8, alpha: 0.2, duration: 420, delay: i * 40 * this.speed, ease: 'Sine.easeIn' });
+    }
+  }
+
+  private flare(id: number): void {
+    const t = this.tokens.get(id);
+    if (!t) return;
+    this.ring(t.root.x, t.root.y - 6, C.ichor, 10, 46, 5);
+    t.sprite.setTint(0xffe2a0);
+    this.time.delayedCall(220 * this.speed, () => t.sprite.active && t.sprite.clearTint());
+  }
+
+  /** The squad's abilities. */
+  private async playAbility(e: Extract<GameEvent, { type: 'ability' }>): Promise<void> {
+    const t = this.tokens.get(e.unit);
+    if (!t) return;
+    const at = { x: Math.round((t.root.x - TILE / 2) / TILE), y: Math.round((t.root.y - TILE / 2) / TILE) };
+    const tx = this.cx(e.target.x), ty = this.cy(e.target.y) - 6;
+    const ichor = ['slam', 'mend', 'toll'].includes(e.ability);
+    if (ichor) this.flare(e.unit);
+    switch (e.ability) {
+      case 'strike':
+      case 'lash':
+        await this.pose(e.unit, e.target, 0.35);
+        this.slash(tx, ty, e.ability === 'lash' ? 0xd9b38c : 0xffffff);
+        break;
+      case 'shove':
+        await this.pose(e.unit, e.target, 0.45);
+        this.ring(tx, ty, C.bone, 6, 30, 5);
+        this.burst(tx, ty, C.bone, 6, 4);
+        break;
+      case 'slam':
+        await this.pose(e.unit, at, 0);
+        this.cameras.main.shake(160, 0.006);
+        this.ring(t.root.x, t.root.y, C.bone, 12, 90, 6);
+        break;
+      case 'drain':
+        await this.pose(e.unit, e.target, 0.3);
+        this.slash(tx, ty, 0xb23a2a);
+        this.motes(e.target, at, 0xd04a3a);
+        break;
+      case 'mend':
+        await this.pose(e.unit, e.target, 0);
+        this.motes(at, e.target, C.ichor);
+        this.time.delayedCall(260 * this.speed, () => this.ring(tx, ty, C.ichor, 8, 36, 4));
+        break;
+      case 'hook':
+        await this.pose(e.unit, e.target, 0.15);
+        await this.beam(at, e.target, 0x8a7a63, 3, 60);
+        break;
+      case 'toll':
+        await this.pose(e.unit, e.target, 0.15);
+        await this.beam(at, e.target, C.ichor, 6, 120);
+        this.burst(tx, ty, C.ichor, 10, 5);
+        break;
+    }
+    await this.wait(60);
+  }
+
+  /** An enemy's telegraphed strike landing, drawn by how it reaches. */
+  private async playStrike(e: Extract<GameEvent, { type: 'strikeLands' }>, after: BattleState): Promise<void> {
+    const by = this.tokens.get(e.by);
+    const u = unitById(after, e.by);
+    const reach = u && u.side === 'enemy' ? ENEMIES[u.kind as EnemyKind].reach : 'melee';
+    const tx = this.cx(e.target.x), ty = this.cy(e.target.y) - 6;
+    const from = by ? { x: Math.round((by.root.x - TILE / 2) / TILE), y: Math.round((by.root.y - TILE / 2) / TILE) } : e.target;
+    switch (reach) {
+      case 'line':
+        await this.pose(e.by, e.target, 0.1);
+        await this.glob(from, e.target, 0x8fa33a);
+        break;
+      case 'pike':
+        await this.pose(e.by, e.target, 0.45);
+        await this.beam(from, e.target, 0xb7b0a2, 4, 40);
+        break;
+      case 'chant':
+        await this.pose(e.by, e.target, 0);
+        for (let i = 0; i < 3; i++) this.time.delayedCall(i * 110 * this.speed, () => this.ring(tx, ty, C.quiet, 30, 6, 3));
+        await this.wait(260);
+        this.dust(tx, ty);
+        break;
+      case 'benediction':
+        await this.pose(e.by, e.target, 0.1);
+        for (const p of [e.target, ...(e.area ?? [])]) this.ring(this.cx(p.x), this.cy(p.y) - 6, C.quiet, 6, 34, 4);
+        this.dust(tx, ty);
+        await this.wait(200);
+        break;
+      default:
+        await this.pose(e.by, e.target, 0.4);
+        this.slash(tx, ty, C.threat);
+    }
+    if (e.hit === null) this.floatText(tx, ty, 'miss', '#a8978a');
+    await this.wait(90);
   }
 
   private floatText(x: number, y: number, text: string, color: string): void {
@@ -360,12 +548,12 @@ export class BattleScene extends Phaser.Scene {
           await this.tween({ targets: t.root, x: ox + (this.cx(e.into.x) - ox) * 0.25, y: oy + (this.cy(e.into.y) - oy) * 0.25, duration: 70, yoyo: true });
           break;
         }
-        case 'strikeLands': {
-          const by = this.tokens.get(e.by);
-          if (by) await this.tween({ targets: by.root, x: by.root.x + (this.cx(e.target.x) - by.root.x) * 0.35, y: by.root.y + (this.cy(e.target.y) - by.root.y) * 0.35, duration: 90, yoyo: true });
-          if (e.hit === null) this.floatText(this.cx(e.target.x), this.cy(e.target.y), 'miss', '#a8978a');
+        case 'ability':
+          await this.playAbility(e);
           break;
-        }
+        case 'strikeLands':
+          await this.playStrike(e, after);
+          break;
         case 'damage': {
           const t = this.tokens.get(e.unit);
           if (!t) break;
@@ -387,6 +575,7 @@ export class BattleScene extends Phaser.Scene {
         }
         case 'quieting': {
           const t = this.tokens.get(e.unit);
+          if (t) this.dust(t.root.x, t.root.y);
           if (t && e.byEnemy) {
             this.floatText(t.root.x, t.root.y - 18, `Q${e.level}`, '#c9b2ec');
             await this.wait(160);
@@ -402,12 +591,24 @@ export class BattleScene extends Phaser.Scene {
         case 'death': {
           const t = this.tokens.get(e.unit);
           if (!t) break;
-          if (e.cause === 'fell') await this.tween({ targets: t.root, scale: 0.1, alpha: 0, angle: 90, duration: 380, ease: 'Cubic.easeIn' });
-          else if (e.cause === 'quiet') {
+          if (e.cause === 'fell') {
+            this.ring(t.root.x, t.root.y, 0x000000, 30, 6, 6);
+            await this.tween({ targets: t.root, scale: 0.1, alpha: 0, angle: 90, duration: 380, ease: 'Cubic.easeIn' });
+          } else if (e.cause === 'quiet') {
+            // Turned to chalk: the colour drains, cracks show, dust falls.
             t.sprite.setTintFill(0xeeeae2);
-            await this.wait(450);
+            const cracks = this.add.graphics().lineStyle(2, 0x6b625a, 0.9).setDepth(11);
+            cracks.lineBetween(t.root.x - 8, t.root.y - 24, t.root.x + 2, t.root.y - 4).lineBetween(t.root.x + 2, t.root.y - 4, t.root.x - 4, t.root.y + 14).lineBetween(t.root.x + 10, t.root.y - 14, t.root.x + 4, t.root.y + 2);
+            this.dust(t.root.x, t.root.y);
+            await this.wait(520);
+            cracks.destroy();
           } else if (e.cause === 'fled' || e.cause === 'taken') await this.tween({ targets: t.root, alpha: 0, y: t.root.y - 18, duration: 520 });
-          else await this.tween({ targets: t.root, alpha: 0, duration: 280 });
+          else {
+            const u = unitById(after, e.unit);
+            this.burst(t.root.x, t.root.y, u?.side === 'enemy' ? 0x5a1a12 : 0x8a2a1e, 10, 5);
+            t.sprite.setTintFill(0x2a0d08);
+            await this.tween({ targets: t.root, alpha: 0, y: t.root.y + 6, duration: 320 });
+          }
           t.root.destroy();
           this.tokens.delete(e.unit);
           break;

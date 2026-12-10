@@ -75,6 +75,21 @@ artBtn.addEventListener('click', () => {
   scene.setArt(st.art);
   showArt();
 });
+// Battle animation speed.
+const speedBtn = document.getElementById('speed-btn')!;
+const SPEEDS = { normal: 1, fast: 0.45, slow: 2 } as const;
+const applySpeed = () => {
+  const s = loadSettings().speed ?? 'normal';
+  scene.speed = SPEEDS[s] ?? 1;
+  speedBtn.textContent = `Speed: ${s}`;
+};
+applySpeed();
+speedBtn.addEventListener('click', () => {
+  const st = loadSettings();
+  st.speed = st.speed === 'normal' ? 'fast' : st.speed === 'fast' ? 'slow' : 'normal';
+  saveSettings(st);
+  applySpeed();
+});
 // Browsers allow sound only after a click or tap.
 window.addEventListener('pointerdown', () => sound.unlock(), { capture: true });
 scene.onEvent = (e) => {
