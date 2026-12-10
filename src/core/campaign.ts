@@ -5,6 +5,7 @@ import { ACT_1, EVENTS, OPTIONAL_TITLES, STORY, type EventId, type Faction, type
 import type { BattleOptions, Scenario } from './battle';
 import { SQUAD } from './data';
 import { MAPS, type BattleMap } from './scenarios';
+import { TRAITS, WOUNDS, mergeMods, type TraitId, type WoundId } from './traits';
 import type { BattleState, EnemyKind, NeutralKind, Objective, SquadKind } from './types';
 
 export type { Faction } from './act1';
@@ -33,6 +34,14 @@ export const CAMPAIGN = {
   shadowBattles: 2,
   rosterSize: 3,
   maxTrust: 3,
+  /** Recruits waiting at the gate to choose from. */
+  candidates: 3,
+  /** A member ending a won battle at or below this fraction of max HP takes a lasting wound. */
+  woundAt: 0.25,
+  treatCost: 3,
+  /** Ichor tonic cost for a Gutter-Born member. */
+  gutterTonicCost: 2,
+  orphanBloodDread: 2,
   optionalEnemies: 6,
   /** Pay lost for each protected person who dies. */
   neutralLossPay: 1,
@@ -48,6 +57,8 @@ export interface Member {
   quieting: number;
   relic: string | null;
   battles: number;
+  trait: TraitId;
+  wounds: WoundId[];
 }
 
 export interface Contract {
@@ -95,6 +106,10 @@ export interface CampaignState {
   members: Member[];
   /** Relics waiting for a bearer: each is a fallen member's keepsake. */
   relics: string[];
+  /** Recruits waiting at the gate. */
+  candidates: Member[];
+  /** Dread added at the start of the current battle by traits and wounds, taken off again afterwards. */
+  battleDread?: Record<number, number>;
   offers: Contract[];
   active: Contract | null;
   ledger: LedgerEntry[];
@@ -165,14 +180,29 @@ export const FACTION_NAMES: Record<Faction, string> = { church: 'Church of the M
 
 function newMember(c: CampaignState, kind: SquadKind): Member {
   const hp = SQUAD[kind].hp;
-  const m: Member = { id: c.nextId++, name: `${pick(c, FIRST)} ${pick(c, LAST)}`, kind, hp, maxHp: hp, dread: 0, quieting: 0, relic: null, battles: 0 };
+  const trait = pick(c, Object.keys(TRAITS) as TraitId[]);
+  // First names stay unique among the company and the candidates, so buttons and the Ledger are unambiguous.
+  const taken = new Set([...c.members, ...(c.candidates ?? [])].map((m) => m.name.split(' ')[0]));
+  const free = FIRST.filter((f) => !taken.has(f));
+  const first = pick(c, free.length ? free : FIRST);
+  return { id: c.nextId++, name: `${first} ${pick(c, LAST)}`, kind, hp, maxHp: hp, dread: 0, quieting: trait === 'refinery' ? 1 : 0, relic: null, battles: 0, trait, wounds: [] };
+}
+
+/** A member joins the company, carrying the oldest waiting relic if there is one. */
+function join(c: CampaignState, m: Member) {
   const relic = c.relics.shift();
   if (relic) {
     m.relic = relic;
     m.maxHp += CAMPAIGN.relicHp;
     m.hp += CAMPAIGN.relicHp;
   }
-  return m;
+  c.members.push(m);
+}
+
+/** Fresh faces at the gate: one of each class, each with a trait. */
+export function refreshCandidates(c: CampaignState): void {
+  c.candidates = [];
+  for (const k of (['warden', 'leech', 'tithe'] as SquadKind[]).slice(0, CAMPAIGN.candidates)) c.candidates.push(newMember(c, k));
 }
 
 function log(c: CampaignState, text: string, struck = false) {
@@ -199,6 +229,7 @@ export function newCampaign(seed: number): CampaignState {
     flags: {},
     members: [],
     relics: [],
+    candidates: [],
     offers: [],
     active: null,
     ledger: [],
@@ -206,7 +237,8 @@ export function newCampaign(seed: number): CampaignState {
     rng: (Math.abs(Math.floor(seed)) % 2147483646) + 1,
     nextId: 1,
   };
-  for (const kind of ['warden', 'leech', 'tithe'] as SquadKind[]) c.members.push(newMember(c, kind));
+  for (const kind of ['warden', 'leech', 'tithe'] as SquadKind[]) join(c, newMember(c, kind));
+  refreshCandidates(c);
   log(c, `The founder signs the family debt of ${CAMPAIGN.startingDebt} marks over to the Tally. The Church accepts it in labour.`);
   enterStep(c);
   return c;
@@ -300,10 +332,14 @@ export function canTakeContract(c: CampaignState): boolean {
 }
 
 /** Drink an Ichor tonic: full heal, but +1 Quieting. At the maximum the member goes Quiet. */
+export function tonicCost(m: Member): number {
+  return m.trait === 'gutter' ? CAMPAIGN.gutterTonicCost : CAMPAIGN.tonicCost;
+}
+
 export function tonic(c: CampaignState, memberId: number): boolean {
   const m = c.members.find((x) => x.id === memberId);
-  if (!m || c.ichor < CAMPAIGN.tonicCost || m.hp >= m.maxHp) return false;
-  c.ichor -= CAMPAIGN.tonicCost;
+  if (!m || c.ichor < tonicCost(m) || m.hp >= m.maxHp) return false;
+  c.ichor -= tonicCost(m);
   m.hp = m.maxHp;
   m.quieting++;
   if (m.quieting >= 4) loseMember(c, m, `${m.name} drank one tonic too many and went Quiet at Lantern Gate.`);
@@ -312,13 +348,39 @@ export function tonic(c: CampaignState, memberId: number): boolean {
   return true;
 }
 
-export function recruit(c: CampaignState, kind: SquadKind): boolean {
-  if (c.members.length >= CAMPAIGN.rosterSize || c.ichor < CAMPAIGN.recruitCost) return false;
+/** Sign one of the candidates waiting at the gate. */
+export function recruit(c: CampaignState, candidateId: number): boolean {
+  const m = c.candidates.find((x) => x.id === candidateId);
+  if (!m || c.members.length >= CAMPAIGN.rosterSize || c.ichor < CAMPAIGN.recruitCost) return false;
   c.ichor -= CAMPAIGN.recruitCost;
-  const m = newMember(c, kind);
-  c.members.push(m);
-  log(c, `${m.name} signs the Ledger as a ${SQUAD[kind].name}${m.relic ? `, carrying the ${m.relic}` : ''}.`);
+  c.candidates = c.candidates.filter((x) => x.id !== candidateId);
+  join(c, m);
+  log(c, `${m.name} signs the Ledger as a ${SQUAD[m.kind].name}. ${TRAITS[m.trait].name}: ${TRAITS[m.trait].origin}${m.relic ? ` Carries the ${m.relic}.` : ''}`);
   return true;
+}
+
+/** A Church physician at the gate sets one wound, for Ichor. */
+export function treatWound(c: CampaignState, memberId: number, wound: WoundId): boolean {
+  const m = c.members.find((x) => x.id === memberId);
+  if (!m || !m.wounds.includes(wound) || c.ichor < CAMPAIGN.treatCost) return false;
+  c.ichor -= CAMPAIGN.treatCost;
+  m.wounds = m.wounds.filter((w) => w !== wound);
+  if (WOUNDS[wound].maxHp) m.maxHp -= WOUNDS[wound].maxHp!;
+  log(c, `A Church physician treats ${m.name}'s ${WOUNDS[wound].name.toLowerCase()}.`);
+  return true;
+}
+
+function addWound(c: CampaignState, m: Member) {
+  const options = (Object.keys(WOUNDS) as WoundId[]).filter((w) => !m.wounds.includes(w));
+  if (!options.length) return;
+  const w = pick(c, options);
+  m.wounds.push(w);
+  const hpChange = WOUNDS[w].maxHp ?? 0;
+  if (hpChange) {
+    m.maxHp += hpChange;
+    m.hp = Math.max(1, Math.min(m.hp, m.maxHp));
+  }
+  log(c, `${m.name} comes back with a ${WOUNDS[w].name.toLowerCase()}. ${WOUNDS[w].effect}`);
 }
 
 function loseMember(c: CampaignState, m: Member, text: string, keepsake = true) {
@@ -343,9 +405,13 @@ export function payTitheIchor(c: CampaignState): boolean {
 
 export function payTitheBlood(c: CampaignState, memberId: number): boolean {
   const m = c.members.find((x) => x.id === memberId);
-  if (!c.titheDue || !m) return false;
+  if (!c.titheDue || !m || m.trait === 'faithless') return false;
   c.members = c.members.filter((x) => x.id !== m.id);
   log(c, `${m.name} is taken into Church service in payment of the Tithe.`, true);
+  for (const o of c.members.filter((x) => x.trait === 'orphan')) {
+    o.dread = Math.min(5, o.dread + CAMPAIGN.orphanBloodDread);
+    log(c, `${o.name} watches them go, and says nothing for a long time.`);
+  }
   c.flags.paidInBlood = true;
   addTrust(c, 'church', 1);
   closeTithe(c, 'The Tithe is paid in blood.');
@@ -401,7 +467,24 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
     },
     options: {
       ichor: Math.min(c.ichor, CAMPAIGN.battleIchor),
-      members: members.map((m) => ({ memberId: m.id, kind: m.kind, hp: m.hp, maxHp: m.maxHp, dread: m.dread, quieting: m.quieting })),
+      members: members.map((m) => {
+        c.battleDread ??= {};
+        // Trait and wounds become modifiers; some change the squad's starting Dread or actions.
+        // Any Former Executioner in the squad unsettles the others by 1; more than one doesn't add up.
+        const executioners = members.some((o) => o.id !== m.id && o.trait === 'executioner') ? 1 : 0;
+        const woundDread = m.wounds.reduce((n, w) => n + (WOUNDS[w].dread ?? 0), 0);
+        c.battleDread[m.id] = executioners + woundDread;
+        return {
+          memberId: m.id,
+          kind: m.kind,
+          hp: m.hp,
+          maxHp: m.maxHp,
+          dread: m.dread + executioners + woundDread,
+          quieting: m.quieting,
+          mods: mergeMods(TRAITS[m.trait].mods, ...m.wounds.map((w) => WOUNDS[w].mods)),
+          apDelta: m.trait === 'drunkard' ? (rand(c) < 0.5 ? -1 : 1) : 0,
+        };
+      }),
     },
   };
 }
@@ -411,6 +494,7 @@ export function takeContract(c: CampaignState, contractId: number): { scenario: 
   if (!contract || !canTakeContract(c)) return null;
   c.active = contract;
   c.phase = 'battle';
+  c.battleDread = {};
   const { scenario, options } = battleFor(c, contract);
   return { scenario, options, seed: Math.floor(rand(c) * 2147483646) + 1 };
 }
@@ -434,8 +518,9 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
       continue;
     }
     m.hp = u.hp;
-    m.dread = u.dread;
+    m.dread = Math.max(0, u.dread - (c.battleDread?.[m.id] ?? 0));
     m.quieting = u.quieting;
+    if (b.phase === 'won' && u.hp <= Math.ceil(u.maxHp * CAMPAIGN.woundAt)) addWound(c, m);
   }
 
   c.active = null;
@@ -478,6 +563,7 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
   }
 
   c.phase = 'gate';
+  refreshCandidates(c);
   advance(c);
   checkStranded(c);
 }

@@ -1,11 +1,12 @@
 // The app: one company (campaign) moving between Lantern Gate and battles.
 // Saves to the browser after every change so a reload picks up where you left off.
-import { choose, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, recruit, skipOptional, takeContract, tonic, type CampaignState } from './core/campaign';
-import type { BattleState, SquadKind } from './core/types';
+import { choose, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, recruit, skipOptional, takeContract, tonic, type CampaignState } from './core/campaign';
+import type { BattleState } from './core/types';
+import { TRAITS, WOUNDS, type WoundId } from './core/traits';
 import type { Controller } from './view/controller';
 import { gateStatus, renderGate } from './view/gate';
 
-const SAVE_KEY = 'marrow-and-tithe/save-v3';
+const SAVE_KEY = 'marrow-and-tithe/save-v4';
 
 export interface SaveData {
   campaign: CampaignState;
@@ -70,7 +71,7 @@ export class App {
 
   private showGate() {
     document.body.dataset.screen = 'gate';
-    $('where').textContent = 'Lantern Gate · build 0.3';
+    $('where').textContent = 'Lantern Gate · build 0.4';
     $('status').innerHTML = gateStatus(this.campaign);
     renderGate($('gate'), this.campaign);
     this.save();
@@ -79,8 +80,11 @@ export class App {
 
   private showBattle(params: Parameters<Controller['start']>[0]) {
     document.body.dataset.screen = 'battle';
-    $('where').textContent = `${this.battleName} · build 0.3`;
+    $('where').textContent = `${this.battleName} · build 0.4`;
     this.ctl.names = Object.fromEntries(this.campaign.members.map((m) => [m.id, m.name]));
+    this.ctl.about = Object.fromEntries(
+      this.campaign.members.map((m) => [m.id, [`${TRAITS[m.trait].name}: ${TRAITS[m.trait].effect}`, ...m.wounds.map((w) => `${WOUNDS[w].name}: ${WOUNDS[w].effect}`)].join(' ')]),
+    );
     this.ctl.start(params);
     this.save();
     window.scrollTo({ top: 0 });
@@ -119,10 +123,11 @@ export class App {
       return;
     }
     if (d.tonic) tonic(c, Number(d.tonic));
-    else if (d.recruit) recruit(c, d.recruit as SquadKind);
+    else if (d.recruit) recruit(c, Number(d.recruit));
     else if (d.tithe === 'ichor') payTitheIchor(c);
     else if (d.tithe === 'defer') deferTithe(c);
     else if (d.blood) payTitheBlood(c, Number(d.blood));
+    else if (d.treat) treatWound(c, Number(d.treat), d.wound as WoundId);
     else if (d.choice !== undefined) choose(c, Number(d.choice));
     else if (d.skip !== undefined) skipOptional(c);
     else if (d.new !== undefined) this.campaign = newCampaign(Date.now() % 2147483646);

@@ -1,9 +1,10 @@
 // Lantern Gate: the company, the contracts on offer, the Tithe and the Ledger. Plain DOM.
 import { ACT_1, EVENTS, STORY } from '../core/act1';
-import { CAMPAIGN, FACTION_NAMES, canTakeContract, currentEvent, currentStep, tithe, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
+import { CAMPAIGN, FACTION_NAMES, canTakeContract, currentEvent, currentStep, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
+import { TRAITS, WOUNDS } from '../core/traits';
 import { ENEMIES, RULES, SQUAD } from '../core/data';
 import { MAPS } from '../core/scenarios';
-import type { EnemyKind, SquadKind } from '../core/types';
+import type { EnemyKind } from '../core/types';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -11,27 +12,38 @@ function meter(label: string, v: number, max: number, color: string, note: strin
   return `<div class="meter"><span>${label}</span><div class="bar"><i style="width:${(Math.max(0, v) / max) * 100}%;background:${color}"></i></div><span class="note">${note}</span></div>`;
 }
 
+function traitLine(m: Member): string {
+  const t = TRAITS[m.trait];
+  return `<p class="trait"><b>${t.name}.</b> ${esc(t.origin)} ${esc(t.effect)}</p>`;
+}
+
 function memberCard(c: CampaignState, m: Member): string {
-  const canTonic = c.ichor >= CAMPAIGN.tonicCost && m.hp < m.maxHp;
+  const cost = tonicCost(m);
+  const canTonic = c.ichor >= cost && m.hp < m.maxHp;
+  const wounds = m.wounds
+    .map((w) => `<div class="wound"><span><b>${WOUNDS[w].name}.</b> ${WOUNDS[w].effect}</span><button class="btn small" type="button" data-treat="${m.id}" data-wound="${w}" ${c.ichor >= CAMPAIGN.treatCost ? '' : 'disabled'}>Treat (${CAMPAIGN.treatCost} Ichor)</button></div>`)
+    .join('');
   return `<article class="member">
     <div><h3>${esc(m.name)}</h3><p class="note role">${SQUAD[m.kind].name} · ${m.battles} battle${m.battles === 1 ? '' : 's'}</p></div>
+    ${traitLine(m)}
     ${meter('Health', m.hp, m.maxHp, 'var(--bone)', `${m.hp}/${m.maxHp}`)}
     ${meter('Dread', m.dread, RULES.maxDread, '#9a6fa0', m.dread >= RULES.shakenAt ? 'shaken' : `${m.dread}/${RULES.maxDread}`)}
     ${meter('Quieting', m.quieting, RULES.maxQuieting, 'var(--ichor)', `${m.quieting}/4`)}
+    ${wounds}
     ${m.relic ? `<div class="relic">Carries the ${esc(m.relic)} (+${CAMPAIGN.relicHp} HP)</div>` : ''}
-    <button class="btn small" type="button" data-tonic="${m.id}" ${canTonic ? '' : 'disabled'}>Ichor tonic: full heal, +1 Quieting (${CAMPAIGN.tonicCost} Ichor)</button>
+    <button class="btn small" type="button" data-tonic="${m.id}" ${canTonic ? '' : 'disabled'}>Ichor tonic: full heal, +1 Quieting (${cost} Ichor)</button>
   </article>`;
 }
 
-function emptySlot(c: CampaignState): string {
+function emptySlot(c: CampaignState, open: number): string {
   const can = c.ichor >= CAMPAIGN.recruitCost;
   const relic = c.relics[0];
   return `<article class="slot">
-    <h3>An empty place</h3>
-    <p>Desperate souls wait at the gate. Signing one costs ${CAMPAIGN.recruitCost} Ichor.${relic ? ` They will carry the ${esc(relic)}.` : ''}</p>
-    <div class="recruits">${(Object.keys(SQUAD) as SquadKind[])
-      .map((k) => `<button class="btn small" type="button" data-recruit="${k}" ${can ? '' : 'disabled'}>Sign a ${SQUAD[k].name}</button>`)
-      .join('')}</div>
+    <h3>${open === 1 ? 'An empty place' : `${open} empty places`}</h3>
+    <p>Desperate souls wait at the gate. Signing one costs ${CAMPAIGN.recruitCost} Ichor.${relic ? ` The next to sign will carry the ${esc(relic)}.` : ''}</p>
+    <div class="recruits">${c.candidates
+      .map((m) => `<div class="candidate"><div><b>${esc(m.name)}</b>, ${SQUAD[m.kind].name}</div>${traitLine(m)}<button class="btn small" type="button" data-recruit="${m.id}" ${can ? '' : 'disabled'}>Sign ${esc(m.name)}</button></div>`)
+      .join('')}${c.candidates.length ? '' : '<p>No one else is waiting today.</p>'}</div>
   </article>`;
 }
 
@@ -118,7 +130,8 @@ export function renderGate(el: HTMLElement, c: CampaignState): void {
     </div>`;
     return;
   }
-  const slots = Array.from({ length: Math.max(0, CAMPAIGN.rosterSize - c.members.length) }, () => emptySlot(c)).join('');
+  const open = Math.max(0, CAMPAIGN.rosterSize - c.members.length);
+  const slots = open ? emptySlot(c, open) : '';
   const main = mainSection(c);
   el.innerHTML = `
     <section><h2>The company</h2><div class="company">${c.members.map((m) => memberCard(c, m)).join('')}${slots}</div></section>

@@ -18,6 +18,22 @@ export type UnitKind = SquadKind | EnemyKind | NeutralKind;
 
 export type DeathCause = 'slain' | 'fell' | 'quiet';
 
+/** Lasting changes to a squad unit from its trait and wounds. All optional; numbers add. */
+export interface UnitMods {
+  /** Added to every attack's damage. */
+  damage?: number;
+  /** Added to damage from Ichor abilities. */
+  ichorDamage?: number;
+  /** Added to damage against Inquisitors. */
+  vsInquisitor?: number;
+  /** Added to move range (never below 1). */
+  move?: number;
+  /** Taken off damage from Inquisitors. */
+  inquisitorWard?: number;
+  /** No Dread from allies or protected people falling. */
+  fearless?: boolean;
+}
+
 export interface Unit {
   id: number;
   kind: UnitKind;
@@ -36,6 +52,7 @@ export interface Unit {
   halfHpTriggered: boolean;
   /** The company member this unit represents, when the battle is part of a campaign. */
   memberId?: number;
+  mods?: UnitMods;
   dead: boolean;
   deathCause?: DeathCause;
 }

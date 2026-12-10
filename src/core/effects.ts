@@ -54,9 +54,9 @@ export function kill(c: Ctx, u: Unit, cause: DeathCause): void {
   c.s.strikes = c.s.strikes.filter((st) => st.by !== u.id);
   c.events.push({ type: 'death', unit: u.id, cause });
   if (u.side === 'squad') {
-    for (const a of living(c.s, 'squad')) addDread(a, RULES.dreadOnAllyLost);
+    for (const a of living(c.s, 'squad')) if (!a.mods?.fearless) addDread(a, RULES.dreadOnAllyLost);
   } else if (u.side === 'neutral') {
-    for (const a of living(c.s, 'squad')) addDread(a, RULES.dreadOnProtectedLost);
+    for (const a of living(c.s, 'squad')) if (!a.mods?.fearless) addDread(a, RULES.dreadOnProtectedLost);
   } else {
     for (const a of living(c.s, 'squad')) addDread(a, RULES.dreadOnEnemyKilled);
   }

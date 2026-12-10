@@ -45,7 +45,8 @@ export function reachable(s: BattleState, u: Unit): Pos[] {
   const seen = new Set([key(u)]);
   let frontier: Pos[] = [{ x: u.x, y: u.y }];
   const out: Pos[] = [];
-  for (let step = 0; step < moveRange(u.kind); step++) {
+  const range = Math.max(1, moveRange(u.kind) + (u.mods?.move ?? 0));
+  for (let step = 0; step < range; step++) {
     const next: Pos[] = [];
     for (const p of frontier) {
       for (const d of DIRS) {

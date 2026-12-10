@@ -5,7 +5,7 @@ import { hasPos, isOpen, living, random, reachable, samePos, unitAt, unitById } 
 import { ABILITIES, ENEMIES, RULES, SQUAD, sideOf, unitHp } from './data';
 import { addQuieting, damage, kill, type Ctx } from './effects';
 import { planEnemies } from './enemyAI';
-import type { AbilityId, BattleState, EnemyKind, GameEvent, NeutralKind, Objective, Pos, SquadKind, Tile, Unit, UnitKind } from './types';
+import type { AbilityId, BattleState, EnemyKind, GameEvent, NeutralKind, Objective, Pos, SquadKind, Tile, Unit, UnitKind, UnitMods } from './types';
 
 export interface Scenario {
   name: string;
@@ -49,7 +49,7 @@ function makeUnit(s: BattleState, kind: UnitKind, x: number, y: number): Unit {
 export interface BattleOptions {
   ichor?: number;
   /** One entry per scenario squad slot, in order. */
-  members?: { memberId: number; kind: SquadKind; hp: number; maxHp: number; dread: number; quieting: number }[];
+  members?: { memberId: number; kind: SquadKind; hp: number; maxHp: number; dread: number; quieting: number; mods?: UnitMods; apDelta?: number }[];
 }
 
 export function createBattle(sc: Scenario, seed: number, opts: BattleOptions = {}): { state: BattleState; events: GameEvent[] } {
@@ -77,8 +77,8 @@ export function createBattle(sc: Scenario, seed: number, opts: BattleOptions = {
       const slot = sc.squad[i];
       if (!slot) return;
       const u = makeUnit(s, m.kind, slot.x, slot.y);
-      Object.assign(u, { hp: m.hp, maxHp: m.maxHp, dread: m.dread, quieting: m.quieting, memberId: m.memberId, halfHpTriggered: m.hp <= m.maxHp / 2 });
-      u.ap = u.dread >= RULES.shakenAt ? RULES.shakenActions : RULES.actionsPerRound;
+      Object.assign(u, { hp: m.hp, maxHp: m.maxHp, dread: Math.min(RULES.maxDread, m.dread), quieting: m.quieting, memberId: m.memberId, halfHpTriggered: m.hp <= m.maxHp / 2, mods: m.mods });
+      u.ap = Math.max(1, (u.dread >= RULES.shakenAt ? RULES.shakenActions : RULES.actionsPerRound) + (m.apDelta ?? 0));
       s.units.push(u);
     });
   } else for (const u of sc.squad) s.units.push(makeUnit(s, u.kind, u.x, u.y));
@@ -156,7 +156,8 @@ export function endTurn(s: BattleState): GameEvent[] {
     for (const p of [st.target, ...(st.area ?? [])]) {
       const v = unitAt(s, p);
       if (!v) continue;
-      damage(c, v, st.damage);
+      const ward = by.kind === 'inquisitor' ? v.mods?.inquisitorWard ?? 0 : 0;
+      damage(c, v, Math.max(0, st.damage - ward));
       if (st.quieting && !v.dead) addQuieting(c, v, st.quieting, true);
     }
   }

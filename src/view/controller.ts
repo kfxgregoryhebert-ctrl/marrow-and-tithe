@@ -17,6 +17,8 @@ export class Controller {
   busy = false;
   /** Company member names by member id, for the panel. */
   names: Record<number, string> = {};
+  /** One line per member on trait and wounds, for the panel. */
+  about: Record<number, string> = {};
   private history: BattleState[] = [];
   private listeners: (() => void)[] = [];
 

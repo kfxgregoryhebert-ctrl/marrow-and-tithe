@@ -202,7 +202,7 @@ describe('battles carry over', () => {
     expect(c.members).toHaveLength(2);
     expect(c.ledger.some((e) => e.struck)).toBe(true);
     expect(c.relics).toHaveLength(1);
-    recruit(c, 'warden');
+    recruit(c, c.candidates.find((m) => m.kind === 'warden')!.id);
     expect(c.members[2].relic).not.toBeNull();
     expect(c.members[2].maxHp).toBe(12 + CAMPAIGN.relicHp);
   });
@@ -243,7 +243,7 @@ describe('the Tithe', () => {
 
   it('paying in blood gives up a member and raises Church trust', () => {
     const c = atTithe();
-    payTitheBlood(c, c.members[0].id);
+    payTitheBlood(c, c.members.find((m) => m.trait !== 'faithless')!.id);
     expect(c.members).toHaveLength(2);
     expect(c.trust.church).toBe(2); // +1 for reporting Coyle (first choice), +1 for blood
     expect(c.relics).toHaveLength(0);
@@ -288,6 +288,7 @@ describe('the Ichor economy', () => {
   });
 
   it('cannot recruit past a full roster', () => {
-    expect(recruit(newCampaign(7), 'warden')).toBe(false);
+    const full = newCampaign(7);
+    expect(recruit(full, full.candidates[0].id)).toBe(false);
   });
 });

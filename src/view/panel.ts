@@ -75,7 +75,7 @@ function render(ctl: Controller): void {
     const meter = (label: string, v: number, max: number, color: string, note: string) =>
       `<div class="meter"><span>${label}</span><div class="bar"><i style="width:${(Math.max(0, v) / max) * 100}%;background:${color}"></i></div><span class="note">${note}</span></div>`;
     $('card').innerHTML =
-      (u.memberId !== undefined && ctl.names[u.memberId] ? `<h3>${esc(ctl.names[u.memberId])}</h3><p class="note role">${def.name}</p>` : `<h3>${def.name}</h3>`) +
+      (u.memberId !== undefined && ctl.names[u.memberId] ? `<h3>${esc(ctl.names[u.memberId])}</h3><p class="note role">${def.name}</p>${ctl.about[u.memberId] ? `<p class="about">${esc(ctl.about[u.memberId])}</p>` : ''}` : `<h3>${def.name}</h3>`) +
       meter('Health', u.hp, u.maxHp, 'var(--bone)', `${u.hp}/${u.maxHp}`) +
       meter('Dread', u.dread, RULES.maxDread, '#9a6fa0', u.dread >= RULES.shakenAt ? 'shaken' : `${u.dread}/${RULES.maxDread}`) +
       meter('Quieting', u.quieting, RULES.maxQuieting, 'var(--ichor)', u.quieting >= RULES.quietingBonusAt ? `${u.quieting}/4, +1 dmg` : `${u.quieting}/4`);

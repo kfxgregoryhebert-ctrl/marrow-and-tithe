@@ -4,7 +4,16 @@ import { RULES } from './data';
 import { damage, drag, heal, push, type Ctx } from './effects';
 import type { AbilityId, BattleState, Pos, Unit } from './types';
 
-const bonus = (u: Unit) => (u.quieting >= RULES.quietingBonusAt ? RULES.quietingDamageBonus : 0);
+/** Damage an attack by `u` deals to whoever stands at `p`: base, plus Quieting, trait and wound modifiers. */
+function hit(c: Ctx, u: Unit, p: Pos, base: number, ichor = false): void {
+  const target = unitAt(c.s, p);
+  if (!target) return;
+  const m = u.mods ?? {};
+  let n = base + (u.quieting >= RULES.quietingBonusAt ? RULES.quietingDamageBonus : 0) + (m.damage ?? 0);
+  if (ichor) n += m.ichorDamage ?? 0;
+  if (target.kind === 'inquisitor') n += m.vsInquisitor ?? 0;
+  damage(c, target, Math.max(0, n));
+}
 
 function adjacentEnemies(s: BattleState, u: Unit): Pos[] {
   return neighbours(u).filter((p) => unitAt(s, p)?.side === 'enemy');
@@ -37,7 +46,7 @@ interface AbilityImpl {
 export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
   strike: {
     targets: adjacentEnemies,
-    apply: (c, u, p) => damage(c, unitAt(c.s, p), 3 + bonus(u)),
+    apply: (c, u, p) => hit(c, u, p, 3),
   },
   shove: {
     targets: adjacentEnemies,
@@ -52,7 +61,7 @@ export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
       for (const p of adjacentEnemies(c.s, u)) {
         const t = unitAt(c.s, p);
         if (!t) continue;
-        damage(c, t, 2 + bonus(u));
+        hit(c, u, p, 2, true);
         if (!t.dead) push(c, t, ...away(u, t));
       }
     },
@@ -60,7 +69,7 @@ export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
   drain: {
     targets: adjacentEnemies,
     apply: (c, u, p) => {
-      damage(c, unitAt(c.s, p), 2 + bonus(u));
+      hit(c, u, p, 2);
       heal(c, u, RULES.drainHeal);
     },
   },
@@ -78,16 +87,16 @@ export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
     apply: (c, u, p) => {
       const t = unitAt(c.s, p);
       if (!t) return;
-      damage(c, t, 1 + bonus(u));
+      hit(c, u, p, 1);
       if (!t.dead) drag(c, t, u);
     },
   },
   lash: {
     targets: adjacentEnemies,
-    apply: (c, u, p) => damage(c, unitAt(c.s, p), 2 + bonus(u)),
+    apply: (c, u, p) => hit(c, u, p, 2),
   },
   toll: {
     targets: (s, u) => lineTargets(s, u, 1, 4),
-    apply: (c, u, p) => damage(c, unitAt(c.s, p), 4 + bonus(u)),
+    apply: (c, u, p) => hit(c, u, p, 4, true),
   },
 };
