@@ -529,7 +529,10 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
   if (c.shadowed > 0) enemies.push('inquisitor');
   const neutrals = contract.neutrals ?? [];
   const slots: { x: number; y: number }[] = [];
-  for (const y of map.enemyRows) for (let x = 0; x < map.map[y].length; x++) if (map.map[y][x] === '.' && !neutrals.some((n) => n.x === x && n.y === y)) slots.push({ x, y });
+  // Enemies never start on a protected person or on an objective tile.
+  const valves = contract.objective?.type === 'valves' ? contract.objective.tiles : [];
+  const blocked = (x: number, y: number) => neutrals.some((n) => n.x === x && n.y === y) || valves.some((p) => p.x === x && p.y === y);
+  for (const y of map.enemyRows) for (let x = 0; x < map.map[y].length; x++) if (map.map[y][x] === '.' && !blocked(x, y)) slots.push({ x, y });
   const placed = enemies.slice(0, slots.length).map((kind) => ({ kind, ...slots.splice(Math.floor(rand(c) * slots.length), 1)[0] }));
   return {
     scenario: {
@@ -615,7 +618,8 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
   const protectedUnits = b.units.filter((u) => u.side === 'neutral');
   (contract.neutrals ?? []).forEach((n, i) => {
     if (!protectedUnits[i]?.dead) return;
-    reward = Math.max(0, reward - CAMPAIGN.neutralLossPay);
+    if (!n.noPay) reward = Math.max(0, reward - CAMPAIGN.neutralLossPay);
+    if (n.flag && !c.flags[n.flag]) for (const [f, v] of Object.entries(n.trust ?? {})) addTrust(c, f as Faction, v);
     if (n.flag) c.flags[n.flag] = true;
     log(c, n.lost ?? `${n.name} died. The pay is docked.`, true);
   });

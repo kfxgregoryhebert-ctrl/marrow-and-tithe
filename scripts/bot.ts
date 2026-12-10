@@ -50,7 +50,40 @@ function score(s: BattleState): number {
       if (!u.dead) for (const k of s.strikes) if (k.target.x === u.x && k.target.y === u.y) v -= 3 * k.damage;
     }
   }
+  // Objectives beyond killing: shut valves, reach the far row.
+  const o = s.objective;
+  const squad = living(s, 'squad');
+  if (o.type === 'valves') {
+    const open = o.tiles.filter((p) => !(s.shut ?? []).some((q) => q.x === p.x && q.y === p.y));
+    v += 80 * (o.tiles.length - open.length);
+    if (open.length && squad.length) v -= 3 * Math.min(...open.flatMap((p) => squad.map((u) => dist(u, p))));
+  }
+  if (o.type === 'reach') for (const u of squad) v += u.y === o.row ? 40 : -4 * stepsToRow(s, u, o.row);
   return v + 1.5 * s.ichor;
+}
+
+/** Steps on foot to the given row, around walls, pits and the Quieted (other units ignored). */
+function stepsToRow(s: BattleState, from: { x: number; y: number }, row: number): number {
+  const solid = new Set(s.units.filter((u) => !u.dead && u.kind === 'statue').map((u) => `${u.x},${u.y}`));
+  const seen = new Set([`${from.x},${from.y}`]);
+  let frontier = [from];
+  for (let d = 0; d < 64 && frontier.length; d++) {
+    const next: { x: number; y: number }[] = [];
+    for (const p of frontier) {
+      if (p.y === row) return d;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const q = { x: p.x + dx, y: p.y + dy };
+        const k = `${q.x},${q.y}`;
+        if (q.x < 0 || q.y < 0 || q.x >= s.width || q.y >= s.height || seen.has(k) || solid.has(k)) continue;
+        const t = s.tiles[q.y][q.x];
+        if (t === 'wall' || t === 'pit') continue;
+        seen.add(k);
+        next.push(q);
+      }
+    }
+    frontier = next;
+  }
+  return 20;
 }
 
 type Plan = (s: BattleState) => void;

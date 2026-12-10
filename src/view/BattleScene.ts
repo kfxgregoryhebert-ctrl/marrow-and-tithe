@@ -215,6 +215,19 @@ export class BattleScene extends Phaser.Scene {
             g.lineStyle(2, C.crack).strokeRoundedRect(px + 2, py + 2, w - 4, w - 4, 4);
           }
         }
+        // Objective tiles: valves to shut, the far edge to reach.
+        const o = s.objective;
+        if (o.type === 'valves' && o.tiles.some((p) => p.x === x && p.y === y)) {
+          const shut = (s.shut ?? []).some((p) => p.x === x && p.y === y);
+          const cx = px + w / 2, cy = py + w / 2, r = w * 0.3;
+          g.lineStyle(5, shut ? 0x5f5d57 : C.ichor, shut ? 0.7 : 0.95).strokeCircle(cx, cy, r);
+          for (let a = 0; a < 4; a++) {
+            const t = (a * Math.PI) / 4 + (shut ? Math.PI / 8 : 0);
+            g.lineBetween(cx - Math.cos(t) * r, cy - Math.sin(t) * r, cx + Math.cos(t) * r, cy + Math.sin(t) * r);
+          }
+          if (!shut) g.fillStyle(C.ichor, 0.12).fillCircle(cx, cy, r + 6);
+        }
+        if (o.type === 'reach' && y === o.row && tile !== 'wall' && tile !== 'pit') g.fillStyle(C.ichor, 0.14).fillRect(px, py, w, w).lineStyle(2, C.ichor, 0.5).strokeRect(px + 3, py + 3, w - 6, w - 6);
         const d = danger.get(`${x},${y}`);
         if (d) {
           g.fillStyle(d.dmg ? C.threat : C.quiet, d.dmg ? 0.38 : 0.32).fillRoundedRect(px, py, w, w, 4);

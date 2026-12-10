@@ -48,6 +48,8 @@ function sfxFor(e: GameEvent): Sfx | null {
       return ABILITIES[e.ability].ichor ? 'ichor' : null;
     case 'collapse':
       return 'spasm';
+    case 'valve':
+      return 'ichor';
     case 'crack':
       return 'crack';
     case 'spawn':

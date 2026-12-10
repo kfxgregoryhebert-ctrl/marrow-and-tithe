@@ -84,6 +84,8 @@ export function createBattle(sc: Scenario, seed: number, opts: BattleOptions = {
   } else for (const u of sc.squad) s.units.push(makeUnit(s, u.kind, u.x, u.y));
   for (const e of sc.enemies) s.units.push(makeUnit(s, e.kind, e.x, e.y));
   for (const n of sc.neutrals ?? []) s.units.push(makeUnit(s, n.kind, n.x, n.y));
+  s.startEnemies = sc.enemies.length;
+  if (s.objective.type === 'valves') s.shut = [];
   const c: Ctx = { s, events: [] };
   planEnemies(c);
   return { state: s, events: c.events };
@@ -127,13 +129,20 @@ export function performMove(s: BattleState, unitId: number, to: Pos): GameEvent[
   u.x = to.x;
   u.y = to.y;
   u.ap--;
-  const events: GameEvent[] = [{ type: 'move', unit: u.id, from, to, forced: false }];
+  const c: Ctx = { s, events: [{ type: 'move', unit: u.id, from, to, forced: false }] };
   if (other && other.side === 'neutral') {
     other.x = from.x;
     other.y = from.y;
-    events.push({ type: 'move', unit: other.id, from: to, to: from, forced: true });
+    c.events.push({ type: 'move', unit: other.id, from: to, to: from, forced: true });
   }
-  return events;
+  // Stepping onto an open valve shuts it.
+  const o = s.objective;
+  if (o.type === 'valves' && hasPos(o.tiles, to) && !hasPos(s.shut ?? [], to)) {
+    (s.shut ??= []).push({ ...to });
+    c.events.push({ type: 'valve', at: { ...to } });
+  }
+  checkEnd(c);
+  return c.events;
 }
 
 export function performAbility(s: BattleState, unitId: number, ability: AbilityId, target: Pos): GameEvent[] {
@@ -233,6 +242,21 @@ export function endTurn(s: BattleState): GameEvent[] {
   return c.events;
 }
 
+/** Once enough of them have fallen, the rest of the enemy gives up and leaves the field. */
+function breakEnemy(c: Ctx, share: number): void {
+  const s = c.s;
+  const fallen = s.units.filter((u) => u.side === 'enemy' && u.dead && u.deathCause !== 'fled').length;
+  if (fallen < Math.ceil((s.startEnemies ?? 0) * share)) return;
+  for (const e of living(s, 'enemy')) {
+    e.dead = true;
+    e.deathCause = 'fled';
+    c.events.push({ type: 'death', unit: e.id, cause: 'fled' });
+  }
+  s.strikes = [];
+  s.spawns = [];
+  s.spawnRounds = [];
+}
+
 /** Floor tiles (cracked ones too) reachable on foot from `from`, ignoring who stands where. */
 function walkRegion(s: BattleState, from: Pos): Set<string> {
   const seen = new Set<string>([key(from)]);
@@ -316,9 +340,14 @@ function checkEnd(c: Ctx): boolean {
   const s = c.s;
   if (s.phase !== 'player') return true;
   const boss = bossOf(s);
-  if (!living(s, 'squad').length) s.phase = 'lost';
+  const o = s.objective;
+  if (o.type === 'rout' && o.breakAt) breakEnemy(c, o.breakAt);
+  const squad = living(s, 'squad');
+  if (!squad.length) s.phase = 'lost';
   else if (boss && boss.dead) s.phase = 'won';
-  else if (!enemiesRemaining(s) && !s.spawnRounds.some((r) => r > s.round)) s.phase = 'won';
+  else if (o.type === 'valves' && o.tiles.every((p) => hasPos(s.shut ?? [], p))) s.phase = 'won';
+  else if (o.type === 'reach' && squad.every((u) => u.y === o.row)) s.phase = 'won';
+  else if (o.type !== 'valves' && o.type !== 'reach' && !enemiesRemaining(s) && !s.spawnRounds.some((r) => r > s.round)) s.phase = 'won';
   else return false;
   c.events.push({ type: 'phase', phase: s.phase });
   return true;

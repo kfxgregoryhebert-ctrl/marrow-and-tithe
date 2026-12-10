@@ -9,9 +9,9 @@
 // What it avoids: standing next to pits or cracks (an easy shove), ranged enemies standing next to the squad,
 // and piling more damage onto a unit that is already sure to die.
 import { DIRS, dist, inBounds, isOpen, living, neighbours, random, reachable, tileAt, unitAt } from './board';
-import { ENEMIES } from './data';
+import { ENEMIES, NEUTRALS } from './data';
 import type { Ctx } from './effects';
-import type { BattleState, EnemyKind, Pos, Unit } from './types';
+import type { BattleState, EnemyKind, NeutralKind, Pos, Unit } from './types';
 
 /** Weights for the choices above. Tune here; the rules sheet describes them in words. */
 export const AI = {
@@ -28,7 +28,9 @@ export const AI = {
   jitter: 4,
 };
 
-const canBeStruck = (u: Unit | undefined, quietOnly: boolean) => !!u && !u.dead && (u.side === 'squad' || (!quietOnly && u.side === 'neutral'));
+/** The Quieted (chalk statues) are neutral but never a target. */
+const isIgnored = (u: Unit) => u.side === 'neutral' && !!NEUTRALS[u.kind as NeutralKind].ignored;
+const canBeStruck = (u: Unit | undefined, quietOnly: boolean) => !!u && !u.dead && (u.side === 'squad' || (!quietOnly && u.side === 'neutral' && !isIgnored(u)));
 
 /** Tiles this enemy could strike from `from`, occupied or not. */
 function reachTiles(s: BattleState, e: Unit, from: Pos): Pos[] {
@@ -114,7 +116,7 @@ function scorePlace(c: Ctx, e: Unit, at: Pos): number {
 /** Every living enemy moves (one at a time, so they block each other) and declares its next strike. */
 export function planEnemies(c: Ctx): void {
   c.s.strikes = [];
-  const targets = c.s.units.filter((u) => !u.dead && (u.side === 'squad' || u.side === 'neutral'));
+  const targets = c.s.units.filter((u) => !u.dead && (u.side === 'squad' || (u.side === 'neutral' && !isIgnored(u))));
   if (!living(c.s, 'squad').length) return;
   for (const e of living(c.s, 'enemy')) {
     const def = ENEMIES[e.kind as EnemyKind];

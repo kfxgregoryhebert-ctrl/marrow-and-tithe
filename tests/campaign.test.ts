@@ -65,7 +65,7 @@ describe('a new company', () => {
 
 describe('the Act 1 script', () => {
   it('runs arrival, two story battles, the skim, optional work, the Chalk Mother, her fate, the Tithe, the Spasm and the end', () => {
-    expect(ACT_1.map((s) => ('id' in s ? s.id : s.kind))).toEqual(['arrival', 'ledges', 'tamAsk', 'morning', 'skim', 'deserter', 'optional', 'mother', 'motherFate', 'tithe', 'spasm', 'actEnd']);
+    expect(ACT_1.map((s) => ('id' in s ? s.id : s.kind))).toEqual(['arrival', 'ledges', 'tamAsk', 'morning', 'skim', 'deserter', 'lanternRoad', 'optional', 'fouled', 'lanternsFirst', 'shrineWay', 'mother', 'motherFate', 'tithe', 'spasm', 'actEnd']);
   });
 
   it('story battles pay but do not move trust', () => {
@@ -130,12 +130,12 @@ describe('the Act 1 script', () => {
     finishBattle(c, win(createBattle(t.scenario, t.seed, t.options).state));
     expect(c.trust.barons).toBe(barons + 1);
     expect(c.debt).toBe(debt + CAMPAIGN.optionalInterest - CAMPAIGN.debtPaidPerContract);
-    expect(currentStep(c)).toEqual({ kind: 'story', id: 'mother' });
+    expect(currentStep(c)).toEqual({ kind: 'story', id: 'fouled' });
 
     const d = newCampaign(7);
     advanceTo(d, 'optional');
     skipOptional(d);
-    expect(currentStep(d)).toEqual({ kind: 'story', id: 'mother' });
+    expect(currentStep(d)).toEqual({ kind: 'story', id: 'fouled' });
   });
 
   it('the Chalk Mother battle is a boss fight; sparing her wins the Pilgrims', () => {
@@ -380,5 +380,52 @@ describe('choosing the squad', () => {
     expect(fielded(c).map((m) => m.id)).toContain(tam.id);
     expect(fielded(c).map((m) => m.id)).not.toContain(last.id);
     expect(fielded(c)).toHaveLength(3);
+  });
+});
+
+describe('Act 1, stage 2', () => {
+  it('the Lantern road is fought only if Brannoc joined', () => {
+    const a = newCampaign(7);
+    advanceTo(a, 'event', 'deserter');
+    choose(a, 1); // turn him away
+    expect(currentStep(a)?.kind).toBe('optional');
+
+    const b = newCampaign(7);
+    advanceTo(b, 'event', 'deserter');
+    choose(b, 0);
+    expect(currentStep(b)).toMatchObject({ kind: 'story', id: 'lanternRoad' });
+  });
+
+  it('the second branch offers three roads to the Mother', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'branch', 'shrineWay');
+    expect(c.offers.map((o) => o.story)).toEqual(['lines', 'joint', 'deep']);
+  });
+
+  it('breaking a Quieted pilgrim costs Pilgrim trust once, and no pay', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'branch', 'shrineWay');
+    const t = takeContract(c, c.offers[2].id)!;
+    const b = createBattle(t.scenario, t.seed, t.options).state;
+    const statues = b.units.filter((u) => u.kind === 'statue');
+    expect(statues).toHaveLength(6);
+    statues[0].dead = true;
+    statues[1].dead = true;
+    const pilgrims = c.trust.pilgrims;
+    const ichor = c.ichor;
+    finishBattle(c, win(b));
+    expect(c.trust.pilgrims).toBe(pilgrims - 1);
+    expect(c.ichor).toBe(ichor + STORY.deep.reward);
+    expect(c.flags.brokeStatue).toBe(true);
+  });
+
+  it('valve tiles are never an enemy start tile', () => {
+    for (let seed = 1; seed < 20; seed++) {
+      const c = newCampaign(seed);
+      advanceTo(c, 'story', 'fouled');
+      const t = takeContract(c, c.offers[0].id)!;
+      const tiles = (t.scenario.objective as { tiles: { x: number; y: number }[] }).tiles;
+      for (const e of t.scenario.enemies) expect(tiles.some((p) => p.x === e.x && p.y === e.y)).toBe(false);
+    }
   });
 });

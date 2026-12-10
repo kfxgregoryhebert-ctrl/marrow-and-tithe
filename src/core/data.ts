@@ -59,6 +59,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   inquisitor: { name: 'Inquisitor', hp: 6, move: 3, damage: 3, reach: 'melee', blurb: 'Church enforcer. Moves 3, hits for 3.' },
   pikeman: { name: 'Baron Pikeman', hp: 5, move: 2, damage: 2, reach: 'pike', blurb: 'Coyle\'s soldier. Strikes 1–2 tiles away in a straight line for 2.' },
   chanter: { name: 'Pilgrim Chanter', hp: 3, move: 2, damage: 0, quieting: 1, reach: 'chant', blurb: 'Sings the Quiet. Marks a squad unit within 3 tiles: it gains 1 Quieting unless the Chanter is moved or killed first.' },
+  hireling: { name: 'Lantern Hireling', hp: 5, move: 2, damage: 2, reach: 'pike', blurb: 'A pike hired by Vell\'s Lanterns. Strikes 1–2 tiles away in a straight line for 2. Paid to fight, not to die.' },
   chalkMother: { name: 'The Chalk Mother', hp: 16, move: 1, damage: 2, quieting: 1, reach: 'benediction', heavy: true, blurb: 'The Pilgrims\' leader. Her Benediction hits a squad unit within 3 tiles and the four tiles around it: 2 damage and 1 Quieting each. Too heavy to shove or drag.' },
 };
 
@@ -81,7 +82,8 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
 };
 
 /** People to protect. Enemies can strike them; they never move or act. */
-export const NEUTRALS: Record<NeutralKind, UnitDef & { blurb: string; carried?: boolean }> = {
+export const NEUTRALS: Record<NeutralKind, UnitDef & { blurb: string; carried?: boolean; solid?: boolean; ignored?: boolean }> = {
+  statue: { name: 'Quieted pilgrim', hp: 3, move: 0, solid: true, ignored: true, blurb: 'A pilgrim gone fully to chalk, still aware, they say. Blocks movement and lines like a wall. Enemies leave the Quieted alone; a blow or a shove into one can break it.' },
   wren: { name: 'Wren Coyle', hp: 5, move: 0, carried: true, blurb: 'The Baron\'s daughter, fourteen, grey to the second knuckle. The Pilgrims want her alive: if she falls, they carry her off.' },
   tapper: { name: 'Coyle\'s tapper', hp: 6, move: 0, blurb: 'One of Baron Coyle\'s ichor tappers, too frightened to run. Enemies will strike him. Each tapper lost costs 1 Ichor of the pay.' },
 };

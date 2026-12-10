@@ -12,8 +12,8 @@ export interface Pos {
 }
 
 export type SquadKind = 'warden' | 'leech' | 'tithe';
-export type EnemyKind = 'husk' | 'spitter' | 'penitent' | 'inquisitor' | 'pikeman' | 'chanter' | 'chalkMother';
-export type NeutralKind = 'tapper' | 'wren';
+export type EnemyKind = 'husk' | 'spitter' | 'penitent' | 'inquisitor' | 'pikeman' | 'chanter' | 'chalkMother' | 'hireling';
+export type NeutralKind = 'tapper' | 'wren' | 'statue';
 export type UnitKind = SquadKind | EnemyKind | NeutralKind;
 
 /** 'fled': an enemy cut off by the Wound gives up the fight (no Dread either way). */
@@ -73,7 +73,12 @@ export interface Strike {
 
 /** What wins a battle. Every battle is also lost if the whole squad falls. */
 export type Objective =
-  | { type: 'rout' }
+  /** Kill every enemy. With breakAt, the rest flee once that share of the enemies has fallen. */
+  | { type: 'rout'; breakAt?: number }
+  /** Shut every valve tile by moving a squad member onto it. */
+  | { type: 'valves'; tiles: Pos[] }
+  /** Bring every living squad member to this row. */
+  | { type: 'reach'; row: number }
   | { type: 'boss' }
   | { type: 'survive'; rounds: number };
 
@@ -97,6 +102,10 @@ export interface BattleState {
   /** Rounds (1-based) at whose start a reinforcement is marked. */
   spawnRounds: number[];
   /** Kinds a reinforcement can be. */
+  /** Valve tiles already shut (the valves objective). */
+  shut?: Pos[];
+  /** Enemies on the field at the start, for objectives that break the enemy. */
+  startEnemies?: number;
   spawnKinds: EnemyKind[];
   /** Enemy phases between Spasms in this battle. */
   spasmInterval: number;
@@ -132,6 +141,7 @@ export type GameEvent =
   | { type: 'spawnBlocked'; at: Pos; by: number }
   | { type: 'quieting'; unit: number; level: number; byEnemy?: boolean }
   | { type: 'unmoved'; unit: number }
+  | { type: 'valve'; at: Pos }
   | { type: 'enemyMove'; unit: number; from: Pos; to: Pos }
   | { type: 'round'; round: number }
   | { type: 'phase'; phase: Phase };

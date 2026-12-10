@@ -35,6 +35,6 @@ export function renderTitle(el: HTMLElement, saved: CampaignState | null, soundO
     </div>
     <section class="title-about">
       <p><b>How it plays.</b> Lead three debtors through turn-based battles on an 8×8 grid. Every enemy shows its next strike a turn ahead: step aside, shove it into a pit, or take the hit. Between battles, rest at Lantern Gate, sign new recruits, and pay the Church's Tithe: in Ichor, or in blood.</p>
-      <p><b>This build</b> is Act 1, The Debt, part way through its expansion: the road now splits, and two people may ask to join you. Build 0.6. The pixel art and generated sound are works in progress.</p>
+      <p><b>This build</b> is Act 1, The Debt, part way through its expansion: the road splits twice, two people may ask to join you, and someone is talking to the Lanterns. Build 0.6. The pixel art and generated sound are works in progress.</p>
     </section>`;
 }

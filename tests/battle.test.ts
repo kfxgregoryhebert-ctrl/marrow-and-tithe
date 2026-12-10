@@ -399,3 +399,68 @@ describe('protected people', () => {
     expect(reachable(s, e)).toEqual([]);
   });
 });
+
+describe('new objectives', () => {
+  it('valves: moving onto every valve wins', () => {
+    const { state: s } = createBattle(
+      { name: 't', map: ['.....', '.....', '.....'], squad: [{ kind: 'tithe', x: 0, y: 2 }], enemies: [{ kind: 'penitent', x: 4, y: 0 }], spawnRounds: [], objective: { type: 'valves', tiles: [{ x: 2, y: 2 }, { x: 3, y: 1 }] } },
+      1,
+    );
+    const u = s.units.find((x) => x.kind === 'tithe')!;
+    s.units.find((x) => x.kind === 'penitent')!.x = 4;
+    performMove(s, u.id, { x: 2, y: 2 });
+    expect(s.shut).toEqual([{ x: 2, y: 2 }]);
+    expect(s.phase).toBe('player');
+    const events = performMove(s, u.id, { x: 3, y: 1 });
+    expect(events.some((e) => e.type === 'valve')).toBe(true);
+    expect(s.phase).toBe('won');
+  });
+
+  it('valves: killing every enemy does not win on its own', () => {
+    const { state: s } = createBattle(
+      { name: 't', map: ['.....', '.....', '.....'], squad: [{ kind: 'warden', x: 0, y: 2 }], enemies: [{ kind: 'husk', x: 4, y: 0 }], spawnRounds: [], objective: { type: 'valves', tiles: [{ x: 4, y: 2 }] } },
+      1,
+    );
+    s.units.find((x) => x.kind === 'husk')!.dead = true;
+    endTurn(s);
+    expect(s.phase).toBe('player');
+  });
+
+  it('reach: the whole squad on the far row wins', () => {
+    const { state: s } = createBattle(
+      { name: 't', map: ['.....', '.....', '.....'], squad: [{ kind: 'warden', x: 0, y: 1 }, { kind: 'tithe', x: 1, y: 2 }], enemies: [{ kind: 'penitent', x: 4, y: 2 }], spawnRounds: [], objective: { type: 'reach', row: 0 } },
+      1,
+    );
+    const [a, b] = s.units.filter((u) => u.side === 'squad');
+    performMove(s, a.id, { x: 0, y: 0 });
+    expect(s.phase).toBe('player');
+    performMove(s, b.id, { x: 1, y: 0 });
+    expect(s.phase).toBe('won');
+  });
+
+  it('rout with breakAt: the rest flee once half the enemy has fallen', () => {
+    const { state: s } = createBattle(
+      { name: 't', map: ['......', '......', '......'], squad: [{ kind: 'warden', x: 0, y: 2 }], enemies: [{ kind: 'hireling', x: 5, y: 0 }, { kind: 'hireling', x: 4, y: 0 }, { kind: 'hireling', x: 3, y: 0 }, { kind: 'hireling', x: 5, y: 1 }], spawnRounds: [], objective: { type: 'rout', breakAt: 0.5 } },
+      1,
+    );
+    const foes = s.units.filter((u) => u.kind === 'hireling');
+    foes[0].dead = true;
+    endTurn(s);
+    expect(s.phase).toBe('player');
+    foes[1].dead = true;
+    endTurn(s);
+    expect(s.phase).toBe('won');
+    expect(foes[2].deathCause).toBe('fled');
+  });
+
+  it('the Quieted are solid and never targeted', () => {
+    const { state: s } = createBattle(
+      { name: 't', map: ['#####', '.....', '#####'], squad: [{ kind: 'warden', x: 0, y: 1 }], enemies: [{ kind: 'husk', x: 4, y: 1 }], neutrals: [{ kind: 'statue', x: 1, y: 1 }], spawnRounds: [] },
+      1,
+    );
+    const w = s.units.find((u) => u.kind === 'warden')!;
+    expect(moveTargets(s, w.id)).toEqual([]);
+    const statue = s.units.find((u) => u.kind === 'statue')!;
+    expect(s.strikes.some((k) => k.target.x === statue.x && k.target.y === statue.y)).toBe(false);
+  });
+});

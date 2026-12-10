@@ -48,6 +48,8 @@ export function describe(e: GameEvent, s: BattleState): string | null {
       return `${name(e.unit)} does not budge.`;
     case 'round':
       return `Round ${e.round}.`;
+    case 'valve':
+      return 'A valve is shut. The chalk stops rising there.';
     case 'phase':
       return e.phase === 'won' ? 'The field is quiet.' : e.phase === 'lost' ? 'The company is gone.' : null;
     default:

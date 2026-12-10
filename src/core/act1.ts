@@ -5,9 +5,9 @@ import type { EnemyKind, NeutralKind, Objective, SquadKind } from './types';
 
 export type Faction = 'church' | 'barons' | 'pilgrims' | 'gutter';
 
-export type StoryId = 'ledges' | 'race' | 'holdfast' | 'mother' | 'spasm';
-export type EventId = 'arrival' | 'tamAsk' | 'skim' | 'deserter' | 'motherFate' | 'actEnd';
-export type BranchId = 'morning';
+export type StoryId = 'ledges' | 'race' | 'holdfast' | 'lanternRoad' | 'fouled' | 'lines' | 'joint' | 'deep' | 'mother' | 'spasm';
+export type EventId = 'arrival' | 'tamAsk' | 'skim' | 'deserter' | 'lanternsFirst' | 'motherFate' | 'actEnd';
+export type BranchId = 'morning' | 'shrineWay';
 /** Named people who can join the company in the story. */
 export type StoryMemberId = 'tam' | 'brannoc';
 
@@ -26,7 +26,11 @@ export const ACT_1: Step[] = [
   { kind: 'branch', id: 'morning' },
   { kind: 'event', id: 'skim' },
   { kind: 'event', id: 'deserter' },
+  { kind: 'story', id: 'lanternRoad', when: (f) => !!f.brannocJoined },
   { kind: 'optional' },
+  { kind: 'story', id: 'fouled' },
+  { kind: 'event', id: 'lanternsFirst' },
+  { kind: 'branch', id: 'shrineWay' },
   { kind: 'story', id: 'mother' },
   { kind: 'event', id: 'motherFate' },
   { kind: 'tithe' },
@@ -55,7 +59,22 @@ export interface Protected {
   flag?: string;
   /** The Ledger line if they are lost. */
   lost?: string;
+  /** Losing them costs no pay (the Quieted are no one's contract). */
+  noPay?: boolean;
+  /** Trust moved the first time one of these is lost (its flag must be set). */
+  trust?: Partial<Record<Faction, number>>;
 }
+
+const statue = (x: number, y: number): Protected => ({
+  kind: 'statue',
+  x,
+  y,
+  name: 'A Quieted pilgrim',
+  flag: 'brokeStatue',
+  noPay: true,
+  trust: { pilgrims: -1 },
+  lost: 'A Quieted pilgrim breaks in the gallery. Whoever they were is gone now.',
+});
 
 export interface StoryBattle {
   title: string;
@@ -123,6 +142,78 @@ export const STORY: Record<StoryId, StoryBattle> = {
     spawnRounds: [2, 4],
     spawnKinds: ['husk', 'chanter'],
     objective: { type: 'rout' },
+    reward: 2,
+  },
+  lanternRoad: {
+    title: 'The Lantern road',
+    giver: 'church',
+    mapId: 'lantern-road',
+    intro: 'Two days out from the gate, pikes in Lantern coats step out of the scrub and block the road. "We\'re here for Reede," their sergeant calls. "Nobody else needs to bleed for him."',
+    goal: 'Kill every enemy. Hirelings fight for pay, not for Odile: once half of them fall, the rest run.',
+    enemies: ['hireling', 'hireling', 'hireling', 'hireling', 'hireling'],
+    spawnRounds: [],
+    spawnKinds: ['hireling'],
+    objective: { type: 'rout', breakAt: 0.5 },
+    reward: 1,
+  },
+  fouled: {
+    title: 'The fouled line',
+    giver: 'church',
+    mapId: 'tapping-lines',
+    intro: 'Chalk is coming up through Coyle\'s tapping lines. Tappers are going Quiet at their posts with their hands still on the valves. The Church wants the lines shut before the chalk reaches the gate.',
+    goal: 'Shut all three valves: move a squad member onto each gold wheel. If an enemy stands on one, shove or hook it off. Chanters raise Quieting across the field while you work.',
+    enemies: ['chanter', 'chanter', 'husk', 'husk', 'penitent'],
+    spawnRounds: [2, 3, 4],
+    spawnKinds: ['husk', 'chanter'],
+    objective: {
+      type: 'valves',
+      tiles: [
+        { x: 1, y: 2 },
+        { x: 6, y: 4 },
+        { x: 4, y: 0 },
+      ],
+    },
+    reward: 2,
+  },
+  lines: {
+    title: 'Down the tapping lines',
+    giver: 'barons',
+    mapId: 'tapping-lines-lower',
+    intro: 'Coyle\'s men know the tapping lines like their own veins. Two of them lead the Tally down toward the shrine, and the Pilgrims are waiting on the lower terraces.',
+    goal: 'Kill every enemy. Keep Coyle\'s two guides alive: each one lost costs 1 Ichor of the pay.',
+    enemies: ['husk', 'husk', 'chanter', 'spitter', 'penitent'],
+    neutrals: [
+      { kind: 'tapper', x: 1, y: 6, name: 'Ferrin, Coyle\'s guide', lost: 'Ferrin, one of Coyle\'s guides, died on the lower lines. Coyle docks the pay.' },
+      { kind: 'tapper', x: 6, y: 6, name: 'Ada, Coyle\'s guide', lost: 'Ada, one of Coyle\'s guides, died on the lower lines. Coyle docks the pay.' },
+    ],
+    spawnRounds: [2, 4],
+    spawnKinds: ['husk', 'chanter'],
+    objective: { type: 'rout' },
+    reward: 2,
+  },
+  joint: {
+    title: 'The joint assault',
+    giver: 'church',
+    mapId: 'pilgrim-shrine',
+    intro: 'Ser Odile\'s Lanterns take the west flank of the shrine, the Tally the east. You can hear them fighting through the rock. It is easier than it should be, and Odile will be paid half of it.',
+    goal: 'Kill every enemy on the east flank. The Lanterns hold the rest. Half pay.',
+    enemies: ['husk', 'chanter', 'chanter', 'penitent'],
+    spawnRounds: [3],
+    spawnKinds: ['husk', 'chanter'],
+    objective: { type: 'rout' },
+    reward: 1,
+  },
+  deep: {
+    title: 'The deep path',
+    giver: 'pilgrims',
+    mapId: 'quieted-gallery',
+    intro: 'The deep path runs through a gallery where the Pilgrims bring their Quieted to stand. Dozens of them, chalk-white, faces lifted. They say the Quieted are still aware. Pilgrims guard the far side.',
+    goal: 'Bring the whole squad to the far edge (the gold row). The Quieted block your way like walls. Breaking one costs the Pilgrims\' trust.',
+    enemies: ['husk', 'husk', 'spitter', 'spitter', 'chanter'],
+    neutrals: [statue(1, 3), statue(5, 3), statue(3, 5), statue(6, 5), statue(2, 1), statue(4, 2)],
+    spawnRounds: [2, 3, 4, 5],
+    spawnKinds: ['husk'],
+    objective: { type: 'reach', row: 0 },
     reward: 2,
   },
   mother: {
@@ -224,6 +315,19 @@ export const EVENTS: Record<EventId, StoryEvent> = {
       { label: 'Take his share and say nothing (+2 Ichor)', effect: { trust: { barons: 1, church: -1 }, ichor: 2, flag: 'tookBribe', ledger: 'The Tally takes Coyle\'s share and keeps his secret.' } },
     ],
   },
+  lanternsFirst: {
+    title: 'The Lanterns were there first',
+    text: (f) => [
+      'Ser Odile\'s people were at the fouled line an hour before you, though the Church posted the contract to the Tally alone. They took nothing and fought no one. They were watching.',
+      'On every valve wheel someone has scratched the same seven words: rest now, the heart is tired too. It is the Chalk Mother\'s hymn.',
+      f.brannocJoined ? 'Brannoc says Odile always did like to know where her rivals sleep. He says it lightly, and doesn\'t look at you.' : '',
+      f.tamJoined ? 'Tam was gone half the night before you marched. He came back with his hands smelling of ichor and nothing to say about it.' : '',
+    ].filter(Boolean),
+    choices: [
+      { label: 'Count the company\'s stores', when: (f) => !!f.tamJoined, effect: { flag: 'ichorMissing', ichor: -1, ledger: 'The Tally\'s stores are short by a measure of Ichor. No one says where it went.' } },
+      { label: 'Note it in the Ledger and march', effect: { flag: 'lanternsFirst', ledger: 'Vell\'s Lanterns reached the fouled line before the Tally. Someone told them where to go.' } },
+    ],
+  },
   motherFate: {
     title: 'The Chalk Mother kneels',
     text: () => [
@@ -291,6 +395,36 @@ export const BRANCHES: Record<BranchId, Branch> = {
         taken: 'The Tally answers Baron Coyle\'s call: the Pilgrims are over his wall.',
         notTaken: 'Coyle\'s holdfast holds against the Pilgrims, barely. Vell\'s Lanterns were on the road below and lent a hand. Coyle owes Ser Odile now.',
         notTakenFlag: 'odileHelpedCoyle',
+      },
+    ],
+  },
+  shrineWay: {
+    title: 'The way to the Mother',
+    lead: 'The Chalk Mother\'s shrine lies below the tapping lines, past the gallery of the Quieted. There are three ways down, and three people who want to choose for you.',
+    roads: [
+      {
+        label: 'Down the tapping lines, with Coyle\'s guides',
+        story: 'lines',
+        trust: { barons: 1 },
+        flag: 'roadLines',
+        taken: 'Coyle sends two of his men to guide the Tally down the tapping lines.',
+        notTaken: 'Coyle\'s guides wait at the top of the lines until dark, then go home.',
+      },
+      {
+        label: 'Ser Odile\'s truce: a joint assault',
+        story: 'joint',
+        trust: { church: 1 },
+        flag: 'roadJoint',
+        taken: 'The Tally takes Ser Odile\'s truce: the Lanterns take the west flank, the Tally the east, and the pay is split.',
+        notTaken: 'Ser Odile goes down to the shrine with her own people, and does not wait for an answer.',
+      },
+      {
+        label: 'The deep path, through the Quieted',
+        story: 'deep',
+        trust: { pilgrims: 1 },
+        flag: 'roadDeep',
+        taken: 'The Tally takes the deep path, through the gallery where the Pilgrims keep their Quieted.',
+        notTaken: 'No one takes the deep path. The Quieted keep their gallery.',
       },
     ],
   },

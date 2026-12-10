@@ -50,6 +50,11 @@ function goal(s: Controller['state']): string {
     const b = bossOf(s);
     return b ? `Boss: ${ENEMIES[b.kind as EnemyKind].name} ${Math.max(0, b.hp)}/${b.maxHp}` : 'Bring down the boss';
   }
+  if (o.type === 'valves') return `Valves shut: ${s.shut?.length ?? 0} of ${o.tiles.length}`;
+  if (o.type === 'reach') {
+    const squad = s.units.filter((u) => u.side === 'squad' && !u.dead);
+    return `At the far edge: ${squad.filter((u) => u.y === o.row).length} of ${squad.length}`;
+  }
   return 'Kill every enemy';
 }
 

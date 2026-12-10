@@ -1,5 +1,5 @@
-import { moveRange } from './data';
-import type { BattleState, Pos, Side, Unit } from './types';
+import { NEUTRALS, moveRange } from './data';
+import type { BattleState, NeutralKind, Pos, Side, Unit } from './types';
 
 export const DIRS: readonly Pos[] = [
   { x: 1, y: 0 },
@@ -45,7 +45,9 @@ function passable(s: BattleState, u: Unit, p: Pos): boolean {
   if (isOpen(s, p)) return true;
   if (u.side !== 'squad' || !inBounds(s, p)) return false;
   const t = tileAt(s, p);
-  return t !== 'wall' && t !== 'pit' && unitAt(s, p)?.side === 'neutral';
+  const other = unitAt(s, p);
+  // The Quieted are solid: no one walks through chalk.
+  return t !== 'wall' && t !== 'pit' && other?.side === 'neutral' && !NEUTRALS[other.kind as NeutralKind].solid;
 }
 
 /**
@@ -82,7 +84,7 @@ export function pathTo(s: BattleState, u: Unit, to: Pos): Pos[] {
     if (p.x === to.x && p.y === to.y) break;
     for (const d of DIRS) {
       const q = { x: p.x + d.x, y: p.y + d.y };
-      if (prev.has(key(q)) || !(passable(s, u, q) || (q.x === to.x && q.y === to.y && unitAt(s, q)?.side === 'neutral'))) continue;
+      if (prev.has(key(q)) || !passable(s, u, q)) continue;
       prev.set(key(q), p);
       queue.push(q);
     }

@@ -344,6 +344,41 @@ function pikeman(): Grid {
   return g.outline();
 }
 
+function hireling(): Grid {
+  const g = new Grid(24, 24);
+  // A Lantern hireling: a long dark coat, an open-faced iron cap, a pike.
+  g.rect(9, 18, 2, 4, 'm').rect(13, 18, 2, 4, 'm');
+  for (let y = 10; y <= 19; y++) g.rect(8, y, 8, 1, 'x');
+  g.ellipse(12, 7, 2.6, 2.4, 'S');
+  g.ellipse(12, 4.4, 3.2, 1.8, 'i');
+  g.shade();
+  g.line(5, 21, 18, 3, 'b', true).line(6, 21, 19, 3, 'd', true);
+  g.line(18, 1, 20, 3, 'W', true).set(20, 1, 'I', true).set(19, 2, 'I', true);
+  g.set(11, 7, 'k', true).set(13, 7, 'k', true);
+  // The Lanterns' badge: a small gold lamp on the breast.
+  g.rect(10, 11, 2, 3, 'G', true).set(10, 10, 'Y', true).set(11, 14, 'g', true);
+  g.line(8, 15, 15, 15, 'L', true);
+  return g.outline();
+}
+
+function statue(): Grid {
+  const g = new Grid(24, 24);
+  // A pilgrim gone fully to chalk, kneeling, hands together, face lifted.
+  g.rect(6, 19, 12, 3, 'c');
+  for (let y = 10; y <= 19; y++) {
+    const half = 3 + (y - 10) * 0.32;
+    g.rect(Math.round(12 - half), y, Math.round(half * 2), 1, 'C');
+  }
+  g.ellipse(12, 6.5, 3, 3.3, 'C');
+  g.rect(11, 11, 2, 4, 'c');
+  g.shade();
+  // Hairline cracks and the closed eyes.
+  g.line(9, 13, 10, 17, 'e', true).line(15, 12, 14, 15, 'e', true).set(13, 4, 'e', true).set(12, 5, 'e', true);
+  g.set(11, 7, 'E', true).set(13, 7, 'E', true);
+  g.line(6, 21, 17, 21, 'E', true);
+  return g.outline();
+}
+
 function chanter(): Grid {
   const g = new Grid(24, 24);
   // A thin pale pilgrim in a narrow robe.
@@ -407,7 +442,7 @@ function wren(): Grid {
   return g.outline();
 }
 
-export const UNIT_SPRITES: Record<string, () => Grid> = { warden, leech, tithe, husk, spitter, penitent, inquisitor, pikeman, chanter, chalkMother, tapper, wren };
+export const UNIT_SPRITES: Record<string, () => Grid> = { warden, leech, tithe, husk, spitter, penitent, inquisitor, pikeman, chanter, chalkMother, tapper, wren, hireling, statue };
 
 // ---- Tiles (16×16) ---------------------------------------------------------
 
