@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import { unitById } from '../core/board';
 import type { BattleState, GameEvent, Pos, Unit } from '../core/types';
 import { makeUnitTextures, TEX } from './textures';
+import { PIXEL_SCALE, makePixelTextures, pixelTileKey } from './pixelTextures';
 
 export const TILE = 80;
 const GAP = 2;
@@ -44,6 +45,9 @@ export class BattleScene extends Phaser.Scene {
   private overlayG!: Phaser.GameObjects.Graphics;
   private dmgTexts: Phaser.GameObjects.Text[] = [];
   private tokens = new Map<number, Token>();
+  /** 'pixel' uses the pixel-art sprites and tiles where they exist; 'classic' the original drawn art. */
+  art: 'pixel' | 'classic' = 'pixel';
+  private tileImgs: Phaser.GameObjects.Image[] = [];
   private ready!: Promise<void>;
   private markReady!: () => void;
 
@@ -58,6 +62,7 @@ export class BattleScene extends Phaser.Scene {
 
   create(): void {
     makeUnitTextures(this);
+    makePixelTextures(this);
     this.cameras.main.setBackgroundColor(C.bg);
     this.tilesG = this.add.graphics().setDepth(0);
     this.overlayG = this.add.graphics().setDepth(5);
@@ -126,9 +131,36 @@ export class BattleScene extends Phaser.Scene {
     if (this.last) this.drawTiles(this.last, { tiles: [], kind: null, selected: null });
   }
 
+  /** Switch art style and redraw everything. */
+  setArt(art: 'pixel' | 'classic'): void {
+    this.art = art;
+    if (!this.last) return;
+    const s = this.last;
+    this.reset();
+    this.sync(s, { tiles: [], kind: null, selected: null });
+  }
+
+  /** Pixel-art tiles: one image per tile, under everything else. */
+  private drawPixelTiles(s: BattleState): void {
+    const on = this.art === 'pixel';
+    for (let y = 0; y < s.height; y++)
+      for (let x = 0; x < s.width; x++) {
+        const i = y * s.width + x;
+        let img = this.tileImgs[i];
+        if (!img) {
+          img = this.add.image(x * TILE, y * TILE, pixelTileKey('floor', x, y)).setOrigin(0).setScale(PIXEL_SCALE.tile).setDepth(-1);
+          this.tileImgs[i] = img;
+        }
+        img.setVisible(on);
+        if (on) img.setTexture(pixelTileKey(s.tiles[y][x], x, y));
+      }
+  }
+
   private drawTiles(s: BattleState, h: Highlights): void {
     this.last = structuredClone(s);
     const g = this.tilesG.clear();
+    this.drawPixelTiles(s);
+    const pixel = this.art === 'pixel';
     // What will land on each tile next enemy phase: damage and Quieting, added up across strikes.
     const danger = new Map<string, { dmg: number; q: number }>();
     for (const st of s.strikes)
@@ -149,7 +181,13 @@ export class BattleScene extends Phaser.Scene {
         const py = y * TILE + GAP / 2;
         const w = TILE - GAP;
         const tile = s.tiles[y][x];
-        if (tile === 'wall') {
+        if (pixel) {
+          if (tile === 'crack') {
+            g.fillStyle(C.crackFill, 0.55).fillRect(px, py, w, w);
+            g.lineStyle(3, C.crack).lineBetween(px + 10, py + 8, px + w / 2, py + w / 2).lineBetween(px + w / 2, py + w / 2, px + w - 14, py + w - 6).lineBetween(px + w / 2, py + w / 2, px + 12, py + w - 16);
+            g.lineStyle(2, C.crack).strokeRect(px + 2, py + 2, w - 4, w - 4);
+          }
+        } else if (tile === 'wall') {
           g.fillStyle(C.wallShade).fillRoundedRect(px, py, w, w, 4);
           g.fillStyle(C.wall).fillRoundedRect(px, py, w, w - 7, 4);
         } else if (tile === 'pit') {
@@ -204,13 +242,18 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** Bosses stand a little larger than everyone else. */
+  private textureFor(u: Unit): string {
+    return this.art === 'pixel' && this.textures.exists(`px-${u.kind}`) ? `px-${u.kind}` : `unit-${u.kind}`;
+  }
+
+  /** Bosses stand a little larger than everyone else. Pixel sprites scale by whole pixels. */
   private tokenScale(u: Unit): number {
+    if (this.textureFor(u).startsWith('px-')) return PIXEL_SCALE.unit;
     return ((TILE * (u.kind === 'chalkMother' ? 0.94 : 0.78)) / TEX);
   }
 
   private makeToken(u: Unit): Token {
-    const sprite = this.add.image(0, -4, `unit-${u.kind}`).setScale(this.tokenScale(u));
+    const sprite = this.add.image(0, -4, this.textureFor(u)).setScale(this.tokenScale(u));
     const hp = this.add.graphics();
     const badge = this.add.text(-TILE / 2 + 4, -TILE / 2 + 3, '', { fontFamily: 'Alegreya Sans, sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#f0b72f', backgroundColor: '#000000', padding: { x: 3, y: 1 } });
     const root = this.add.container(this.cx(u.x), this.cy(u.y), [sprite, hp, badge]).setDepth(10);

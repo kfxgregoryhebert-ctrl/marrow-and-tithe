@@ -10,13 +10,15 @@ export interface Settings {
   sound: boolean;
   /** The battle guide has been finished or skipped. */
   guideDone: boolean;
+  /** Pixel-art sample sprites and tiles, or the original drawn art. */
+  art: 'pixel' | 'classic';
 }
 
 export function loadSettings(): Settings {
   try {
-    return { sound: true, guideDone: false, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') };
+    return { sound: true, guideDone: false, art: 'pixel', ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') };
   } catch {
-    return { sound: true, guideDone: false };
+    return { sound: true, guideDone: false, art: 'pixel' };
   }
 }
 

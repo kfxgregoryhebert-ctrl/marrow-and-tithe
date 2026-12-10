@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import './style.css';
 import { App } from './app';
-import { loadSettings, sound, type Sfx } from './audio';
+import { loadSettings, saveSettings, sound, type Sfx } from './audio';
 import { ABILITIES } from './core/data';
 import type { GameEvent } from './core/types';
 import { BattleScene, TILE } from './view/BattleScene';
@@ -60,6 +60,19 @@ function sfxFor(e: GameEvent): Sfx | null {
 }
 
 sound.enabled = loadSettings().sound;
+scene.art = loadSettings().art;
+
+// The pixel-art sample can be switched off to compare with the original drawn art.
+const artBtn = document.getElementById('art-btn')!;
+const showArt = () => (artBtn.textContent = `Art: ${scene.art === 'pixel' ? 'pixel' : 'original'}`);
+showArt();
+artBtn.addEventListener('click', () => {
+  const st = loadSettings();
+  st.art = st.art === 'pixel' ? 'classic' : 'pixel';
+  saveSettings(st);
+  scene.setArt(st.art);
+  showArt();
+});
 // Browsers allow sound only after a click or tap.
 window.addEventListener('pointerdown', () => sound.unlock(), { capture: true });
 scene.onEvent = (e) => {
