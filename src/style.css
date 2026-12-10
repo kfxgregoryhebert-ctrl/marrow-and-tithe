@@ -340,3 +340,80 @@ details.member > summary { grid-template-columns: 36px minmax(0, 1fr) 64px auto 
 .stat.ready { color: var(--ichor); }
 .stat.ready .pip.on { box-shadow: 0 0 6px var(--ichor); }
 .fore.pinned { position: fixed; top: auto; z-index: 21; box-shadow: 0 -6px 14px rgba(0, 0, 0, 0.5); }
+
+/* ---- The road through the act ---- */
+.route { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.route .leg { display: grid; gap: 4px; }
+.route .leg > b { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.route .leg.now > b { color: var(--ichor); }
+.route .leg > ol { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 0; }
+.route .node { display: flex; align-items: center; gap: 6px; position: relative; }
+.route .node + .node::before { content: ''; width: 8px; height: 2px; background: #4a3732; margin-right: 0; }
+.route .node.done + .node::before { background: #8a6a3a; }
+.route .node i { font-style: normal; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid #4a3732; background: #1a1311; color: #6f5d54; font-size: 13px; line-height: 1; }
+.route .node.n-scene i { width: 9px; height: 9px; margin: 0 2px; }
+.route .node.done i { border-color: #8a6a3a; color: #c9a05a; background: #2a1e14; }
+.route .node.now i { border-color: var(--ichor); color: #1a1205; background: var(--ichor); box-shadow: 0 0 10px rgba(240, 183, 47, 0.6); }
+.route .node.now span { font-size: 13px; color: var(--ink); white-space: nowrap; margin-right: 4px; }
+.route .node.n-tithe i { border-style: double; border-width: 3px; }
+.route-key { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.route-key span { display: inline-flex; align-items: center; gap: 4px; }
+.route-key .k { font-style: normal; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; border: 1px solid #6f5d54; font-size: 10px; }
+.route-key .k.k-scene { width: 7px; height: 7px; }
+.chapter .route-key { display: none; }
+
+/* ---- Pages between battles ---- */
+.screen { display: grid; gap: 18px; }
+.screen-head { display: grid; gap: 6px; }
+.screen-head .kicker { margin: 0; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ichor); }
+.screen-head h2 { margin: 0; font-size: clamp(30px, 5vw, 40px); }
+.screen-head .intro { margin: 0; color: var(--muted); max-width: 62ch; line-height: 1.55; }
+.result { margin: 0; font-size: 18px; }
+.result.won { color: #cfe6b8; }
+.result.lost { color: #ffb3a6; }
+.report-grid, .brief-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; align-items: start; }
+.report-squad { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.report-squad li { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1.2fr); gap: 10px; align-items: center; }
+.report-squad img { image-rendering: pixelated; background: #2a1b17; border: 1px solid var(--line); border-radius: 6px; }
+.report-squad .who { display: grid; line-height: 1.2; }
+.report-squad .cond { display: grid; gap: 3px; font-size: 14px; }
+.report-squad .cond .hp { display: block; height: 6px; border-radius: 3px; background: #4a3732; overflow: hidden; }
+.report-squad .cond .hp i { display: block; height: 100%; background: var(--bone); }
+.report-squad .wound-line { color: #ffcfc4; font-size: 13px; line-height: 1.3; }
+.report-squad .fallen { opacity: 0.75; }
+.report-squad .fallen img { filter: grayscale(1) brightness(0.6); }
+.report-squad .fallen .cond { color: #ff9b8a; }
+.statement { width: 100%; border-collapse: collapse; font-size: 15px; }
+.statement td { padding: 5px 0; border-bottom: 1px solid #2e221e; }
+.statement td:last-child { text-align: right; white-space: nowrap; padding-left: 10px; }
+.statement .good { color: #a7d68c; }
+.statement .bad { color: #ff9b8a; }
+.statement tr.sum td { border-bottom: 0; border-top: 1px solid var(--line); padding-top: 8px; color: var(--ink); }
+.debt-chart { margin: 0; display: grid; gap: 2px; }
+.debt-chart svg { width: 100%; height: auto; display: block; }
+.debt-chart polyline { fill: none; stroke: var(--threat); stroke-width: 2.5; stroke-linejoin: round; }
+.debt-chart circle { fill: var(--threat); }
+.debt-chart circle.tithe { fill: #ffd9d2; stroke: var(--threat); stroke-width: 2; }
+.debt-chart .base { stroke: #4a3732; stroke-dasharray: 3 4; }
+.debt-chart figcaption { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.ledger-lines ol { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 15px; color: var(--ink); }
+.onward { gap: 12px; }
+.onward .next { font-size: 17px; color: var(--ink); }
+.btn.big { min-height: 52px; font-size: 18px; padding-inline: 26px; justify-self: start; }
+.brief-map img.mapthumb { width: 100%; max-width: 320px; height: auto; }
+.brief-foes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.brief-foes li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 14px; color: var(--muted); line-height: 1.4; }
+.brief-foes b { color: var(--ink); }
+.brief-foes img { image-rendering: pixelated; }
+.briefing .goal { color: var(--ink); font-size: 16px; }
+.brief-go { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.center { text-align: center; }
+.scene-page { max-width: 760px; margin: 18px auto 0; }
+.scene-page .event { padding: 20px 22px; }
+.scene-page .event p { font-size: 17px; line-height: 1.7; }
+.scene-page .event .choices .btn { min-height: 48px; font-size: 16px; }
+.debt .hint-line { color: #ffcfc4; }
+.screen p.small { font-size: 13px; color: var(--muted); margin: 0; }
+.brief-map { justify-items: center; }
+.brief-map p { justify-self: stretch; }
+.brief-map img.mapthumb { max-width: 260px; }

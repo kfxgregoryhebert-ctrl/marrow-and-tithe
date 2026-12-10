@@ -24,6 +24,7 @@ import {
   nessLine,
   chooseRoad,
   storyDef,
+  eventVars,
   type CampaignState,
 } from '../src/core/campaign';
 import type { BattleState } from '../src/core/types';
@@ -57,6 +58,50 @@ function advanceTo(c: CampaignState, kind: string, id?: string): void {
   }
   throw new Error(`never reached ${kind}`);
 }
+
+describe('the after-action report', () => {
+  it('sets out the pay, the debt statement and the Ledger lines of the battle just fought', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'story', 'ledges');
+    const b = startBattle(c);
+    b.units.filter((u) => u.kind === 'tapper')[0].dead = true;
+    const debt = c.debt;
+    const ichor = c.ichor;
+    finishBattle(c, win(b));
+    const r = c.report!;
+    expect(r.won).toBe(true);
+    expect(r.pay).toEqual({ base: STORY.ledges.reward, bonus: 0, docked: CAMPAIGN.neutralLossPay, total: STORY.ledges.reward - CAMPAIGN.neutralLossPay });
+    expect(r.debt.before).toBe(debt);
+    expect(r.debt.paid).toBe(CAMPAIGN.debtPaidPerContract);
+    expect(r.debt.interest).toBe(Math.round(debt * CAMPAIGN.battleInterest));
+    expect(r.debt.after).toBe(debt - r.debt.paid + r.debt.interest);
+    expect(r.debt.after).toBe(c.debt);
+    expect([r.ichor.before, r.ichor.after]).toEqual([ichor, c.ichor]);
+    expect(r.lost).toHaveLength(1);
+    expect(r.lines.length).toBeGreaterThan(0);
+    expect(r.back).toHaveLength(3);
+  });
+
+  it('the debt history starts at signing and follows every battle and Tithe', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'tithe');
+    const h = c.debtHistory!;
+    expect(h[0].why).toBe('Signed');
+    expect(h[h.length - 1].debt).toBe(c.debt);
+    const n = h.length;
+    c.ichor += 20;
+    payTitheIchor(c);
+    expect(c.debtHistory!).toHaveLength(n + 1);
+    expect(c.debtHistory![n].why).toBe('The Tithe');
+  });
+
+  it('the story can quote the interest rates the debt runs at', () => {
+    const v = eventVars(newCampaign(7));
+    expect(v.jobRate).toBe(Math.round(CAMPAIGN.battleInterest * 100));
+    expect(v.titheRate).toBe(Math.round(CAMPAIGN.debtInterest * 100));
+    expect(v.paid).toBe(CAMPAIGN.debtPaidPerContract);
+  });
+});
 
 describe('a new company', () => {
   it('starts with three members, the starting Ichor and debt, at the arrival event', () => {

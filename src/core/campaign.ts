@@ -96,6 +96,33 @@ export interface LedgerEntry {
   struck?: boolean;
 }
 
+/** What one battle did to the company, shown on the after-action page until the player moves on. */
+export interface Report {
+  title: string;
+  won: boolean;
+  rounds: number;
+  /** Members lost, and how. */
+  fallen: { name: string; kind: SquadKind; how: string }[];
+  /** Lasting wounds taken. */
+  wounded: { name: string; wound: string; effect: string }[];
+  /** The squad that came back, after the rest. */
+  back: { name: string; kind: SquadKind; hp: number; maxHp: number; dread: number }[];
+  /** Protected people lost. */
+  lost: string[];
+  pay: { base: number; bonus: number; docked: number; total: number };
+  debt: { before: number; paid: number; interest: number; extra: number; after: number };
+  ichor: { before: number; after: number };
+  /** Everything the Ledger gained from the battle, oldest first. */
+  lines: string[];
+}
+
+/** One point on the debt's history, for the chart. */
+export interface DebtPoint {
+  day: number;
+  debt: number;
+  why: string;
+}
+
 export type CampaignPhase = 'gate' | 'battle' | 'over' | 'complete';
 
 export interface CampaignState {
@@ -126,6 +153,10 @@ export interface CampaignState {
   offers: Contract[];
   active: Contract | null;
   ledger: LedgerEntry[];
+  /** The last battle's after-action report, until the player has read it. */
+  report?: Report | null;
+  /** The debt after each thing that moved it. */
+  debtHistory?: DebtPoint[];
   phase: CampaignPhase;
   rng: number;
   nextId: number;
@@ -223,7 +254,23 @@ export function charterLines(c: CampaignState): string[] {
 
 /** The numbers the story text can mention. */
 export function eventVars(c: CampaignState) {
-  return { debt: c.debt, trueDebt: c.trueDebt ?? 40 };
+  return {
+    debt: c.debt,
+    trueDebt: c.trueDebt ?? 40,
+    paid: CAMPAIGN.debtPaidPerContract,
+    jobRate: Math.round(CAMPAIGN.battleInterest * 100),
+    titheRate: Math.round(CAMPAIGN.debtInterest * 100),
+  };
+}
+
+/** Note the debt as it stands, for the chart. */
+function noteDebt(c: CampaignState, why: string) {
+  (c.debtHistory ??= []).push({ day: c.day, debt: c.debt, why });
+}
+
+/** Mark the after-action report read. */
+export function dismissReport(c: CampaignState): void {
+  c.report = null;
 }
 
 /** The roads the company took through the act, for the closing page. */
@@ -379,6 +426,8 @@ export function choose(c: CampaignState, index: number): boolean {
   if (e.origin) {
     c.debt = e.origin.debt + Math.round(rand(c) * 40) - 20;
     c.trueDebt = e.origin.trueDebt;
+    c.debtHistory = [];
+    noteDebt(c, 'Signed');
     log(c, `The Church's books say the founder's mother died owing ${c.debt} marks.`);
   }
   if (e.leave) {
@@ -636,6 +685,7 @@ function closeTithe(c: CampaignState, text: string) {
   c.debt += interest;
   c.titheAmount += CAMPAIGN.titheIncrease;
   log(c, `${text} The Church adds ${interest} marks of interest. The debt stands at ${c.debt}.`);
+  noteDebt(c, 'The Tithe');
   advance(c);
   checkStranded(c);
 }
@@ -709,6 +759,28 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
   const contract = c.active;
   if (!contract) return;
   c.day += 2;
+  const ledgerBefore = c.ledger.length;
+  const debtBefore = c.debt;
+  const ichorBefore = c.ichor;
+  const report: Report = {
+    title: contract.title,
+    won: b.phase === 'won',
+    rounds: b.round,
+    fallen: [],
+    wounded: [],
+    back: [],
+    lost: [],
+    pay: { base: contract.reward, bonus: 0, docked: 0, total: 0 },
+    debt: { before: debtBefore, paid: 0, interest: 0, extra: 0, after: debtBefore },
+    ichor: { before: ichorBefore, after: ichorBefore },
+    lines: [],
+  };
+  const finish = () => {
+    report.lines = c.ledger.slice(0, c.ledger.length - ledgerBefore).reverse().map((e) => e.text);
+    report.ichor.after = c.ichor;
+    report.debt.after = c.debt;
+    c.report = report;
+  };
 
   for (const u of b.units) {
     if (u.side !== 'squad' || u.memberId === undefined) continue;
@@ -717,13 +789,21 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
     m.battles++;
     if (u.dead) {
       const how = u.deathCause === 'fell' ? 'fell into the Wound' : u.deathCause === 'quiet' ? 'went Quiet' : 'was slain';
+      report.fallen.push({ name: m.name, kind: m.kind, how });
       loseMember(c, m, `${m.name} ${how}: ${contract.title.toLowerCase()}.`);
       continue;
     }
     m.hp = u.hp;
     m.dread = Math.max(0, u.dread - (c.battleDread?.[m.id] ?? 0));
     m.quieting = u.quieting;
-    if (b.phase === 'won' && u.hp <= Math.ceil(u.maxHp * CAMPAIGN.woundAt)) addWound(c, m);
+    if (b.phase === 'won' && u.hp <= Math.ceil(u.maxHp * CAMPAIGN.woundAt)) {
+      const had = m.wounds.length;
+      addWound(c, m);
+      if (m.wounds.length > had) {
+        const w = WOUNDS[m.wounds[m.wounds.length - 1]];
+        report.wounded.push({ name: m.name, wound: w.name, effect: w.effect });
+      }
+    }
   }
 
   c.active = null;
@@ -731,6 +811,7 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
     c.phase = 'over';
     log(c, 'The Tally is gone. The debt passes to the next of kin.', true);
     log(c, 'Ness, the founder\'s daughter, is entered into Church service, as the contract allowed.', true);
+    finish();
     return;
   }
 
@@ -740,7 +821,11 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
   const protectedUnits = b.units.filter((u) => u.side === 'neutral');
   (contract.neutrals ?? []).forEach((n, i) => {
     if (!protectedUnits[i]?.dead) return;
-    if (!n.noPay) reward = Math.max(0, reward - CAMPAIGN.neutralLossPay);
+    if (!n.noPay && reward > 0) {
+      reward = Math.max(0, reward - CAMPAIGN.neutralLossPay);
+      report.pay.docked += CAMPAIGN.neutralLossPay;
+    }
+    report.lost.push(n.name);
     if (n.flag && !c.flags[n.flag]) for (const [f, v] of Object.entries(n.trust ?? {})) addTrust(c, f as Faction, v);
     if (n.flag) c.flags[n.flag] = true;
     log(c, n.lost ?? `${n.name} died. The pay is docked.`, true);
@@ -750,6 +835,7 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
     if (story.par) {
       if (b.round <= story.par) {
         reward += story.parBonus ?? 0;
+        report.pay.bonus += story.parBonus ?? 0;
         log(c, 'The Tally reaches the shrine before Vell\'s Lanterns. Ser Odile Vell salutes, and pays for the drinks.');
       } else log(c, 'Vell\'s Lanterns reach the shrine first. The Church pays them in full and the Tally the usual rate.');
     }
@@ -757,10 +843,16 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
   } else {
     addTrust(c, contract.giver, 1);
     c.debt += CAMPAIGN.optionalInterest;
+    report.debt.extra = CAMPAIGN.optionalInterest;
     log(c, `Work done: ${contract.title.toLowerCase()} for the ${FACTION_NAMES[contract.giver]}. +${reward} Ichor; the time cost ${CAMPAIGN.optionalInterest} marks in interest.`);
   }
   c.ichor += reward;
-  c.debt = Math.max(0, c.debt - CAMPAIGN.debtPaidPerContract + battleInterest(c));
+  report.pay.total = reward;
+  report.debt.paid = CAMPAIGN.debtPaidPerContract;
+  report.debt.interest = battleInterest(c);
+  if (!c.debtHistory?.length) c.debtHistory = [{ day: c.day - 2, debt: debtBefore, why: 'Before' }];
+  c.debt = Math.max(0, c.debt - CAMPAIGN.debtPaidPerContract + report.debt.interest);
+  noteDebt(c, contract.title);
   if (c.shadowed > 0) c.shadowed--;
 
   for (const m of c.members) {
@@ -768,10 +860,12 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
     m.dread = Math.max(0, m.dread - CAMPAIGN.restDreadRecovery);
   }
 
+  report.back = c.members.filter((m) => b.units.some((u) => u.memberId === m.id)).map((m) => ({ name: m.name, kind: m.kind, hp: m.hp, maxHp: m.maxHp, dread: m.dread }));
   c.phase = 'gate';
   refreshCandidates(c);
   advance(c);
   checkStranded(c);
+  finish();
 }
 
 /** With no one left and nothing to hire with, the company is finished. */

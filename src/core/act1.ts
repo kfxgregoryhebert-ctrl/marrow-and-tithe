@@ -316,6 +316,11 @@ export interface EventVars {
   debt: number;
   /** What the debt really was, in Penn's own copy. */
   trueDebt: number;
+  /** Marks each job takes off the debt. */
+  paid: number;
+  /** Interest per job and at each Tithe, in the hundred. */
+  jobRate: number;
+  titheRate: number;
 }
 
 export interface StoryEvent {
@@ -343,7 +348,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
     text: (_f, v) => [
       `At the mouth of the Long Wound the Church keeps its Tithe-house, lit day and night with ichor lamps. The Church's books say your mother died owing ${v.debt} marks, and the debt is yours now. The clerk does not look up.`,
       'There is a way to keep your daughter out of Church service: sign the debt over to a company, and pay it in labour. Dangerous work, in the wounds no one else will take. The Church asks one thing more, a surety. Ness will live in the foundling house here at the gate for as long as the contract runs. If the company fails, she is the Church\'s.',
-      `Brother Mattias Penn copies the debt into a fresh Ledger. He writes a figure, scrapes it out with his thumbnail, and writes ${v.debt} over it. "The interest," he says, before you can ask.`,
+      `Brother Mattias Penn copies the debt into a fresh Ledger. He writes a figure, scrapes it out with his thumbnail, and writes ${v.debt} over it. "The interest," he says, before you can ask. "${v.jobRate} in the hundred for every job the company works, ${v.titheRate} at every Tithe. The Church takes ${v.paid} marks off for each job done." He does not say what that comes to. You work it out on the walk to the foundling house: the interest eats nearly all of it.`,
       'Ness is nine. She holds your hand all the way to the foundling-house door, and lets go of it herself.',
     ],
     choices: [{ label: 'Sign the Ledger and found the Tally', effect: { flag: 'sawCorrection', ledger: 'The Tally takes its first contract from the Church: clear the Pilgrims from Coyle\'s ledges.' } }],

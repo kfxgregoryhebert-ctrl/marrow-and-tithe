@@ -219,7 +219,7 @@ function render(ctl: Controller): void {
     end.hidden = false;
     end.innerHTML =
       s.phase === 'won'
-        ? `<div><h2>The field is quiet</h2><p>Won in ${s.round} rounds with ${alive} standing. The battle's Ichor stays on the field; the company's stock was never touched.</p><button class="btn primary" type="button" data-return>Return to Lantern Gate</button></div>`
+        ? `<div><h2>The field is quiet</h2><p>Won in ${s.round} rounds with ${alive} standing. The battle's Ichor stays on the field; the company's stock was never touched.</p><button class="btn primary" type="button" data-return>See what it cost</button></div>`
         : alive
           ? `<div><h2>The Wound takes the field</h2><p>After ${RULES.lastRound} rounds the ground gives way beneath the fight. The company is lost with it.</p><button class="btn primary" type="button" data-return>Read the Ledger</button></div>`
           : `<div><h2>The company is gone</h2><p>Fell on round ${s.round}.</p><button class="btn primary" type="button" data-return>Read the Ledger</button></div>`;

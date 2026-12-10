@@ -1,10 +1,12 @@
 // The app: one company (campaign) moving between Lantern Gate and battles.
 // Saves to the browser after every change so a reload picks up where you left off.
-import { choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, recruit, skipOptional, takeContract, tonic, type CampaignState } from './core/campaign';
+import { dismissReport, choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, recruit, skipOptional, takeContract, tonic, type CampaignState } from './core/campaign';
 import type { BattleState } from './core/types';
 import { TRAITS, WOUNDS, type WoundId } from './core/traits';
 import type { Controller } from './view/controller';
-import { gateStatus, renderGate } from './view/gate';
+import { gateStatus, mapThumb, renderGate } from './view/gate';
+import { renderBriefing, renderReport } from './view/screens';
+import { MAPS } from './core/scenarios';
 import { renderTitle } from './view/title';
 import { Guide } from './view/guide';
 import { loadSettings, saveSettings, sound } from './audio';
@@ -25,6 +27,8 @@ export class App {
   private gateNotice = '';
   campaign!: CampaignState;
   private battleName = '';
+  /** The contract being looked at before a battle, if any. */
+  private briefing: number | null = null;
   private guide = new Guide();
 
   constructor(private ctl: Controller) {
@@ -137,7 +141,12 @@ export class App {
     document.body.dataset.screen = 'gate';
     $('where').textContent = 'Lantern Gate · build 0.7';
     $('status').innerHTML = gateStatus(this.campaign);
-    renderGate($('gate'), this.campaign, this.gateNotice);
+    const c = this.campaign;
+    const brief = this.briefing !== null ? c.offers.find((o) => o.id === this.briefing) : undefined;
+    if (!brief) this.briefing = null;
+    if (c.report) renderReport($('gate'), c);
+    else if (brief) renderBriefing($('gate'), c, brief, mapThumb(MAPS.find((m) => m.id === brief.mapId) ?? MAPS[0], brief));
+    else renderGate($('gate'), c, this.gateNotice);
     this.gateNotice = '';
     this.save();
     window.scrollTo({ top: 0 });
@@ -185,7 +194,23 @@ export class App {
       $('gate').querySelector<HTMLElement>('[data-abandon]')!.hidden = false;
       return;
     }
+    if (d.onward !== undefined) {
+      dismissReport(c);
+      this.showGate();
+      return;
+    }
+    if (d.brief) {
+      this.briefing = Number(d.brief);
+      this.showGate();
+      return;
+    }
+    if (d.back !== undefined) {
+      this.briefing = null;
+      this.showGate();
+      return;
+    }
     if (d.contract) {
+      this.briefing = null;
       const offer = c.offers.find((o) => o.id === Number(d.contract));
       const battle = takeContract(c, Number(d.contract));
       if (!battle || !offer) return;

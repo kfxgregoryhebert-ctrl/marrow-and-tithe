@@ -6,6 +6,7 @@ import { Grid, gridUrl, spriteUrl } from './pixelArt';
 import { ICONS } from './icons';
 import { SCENES } from './pixelScenes';
 import { EVENT_PORTRAIT, PORTRAITS, PORTRAIT_NAMES } from './portraits';
+import { debtCard, routeMap } from './screens';
 import { ENEMIES, RULES, SQUAD } from '../core/data';
 import { MAPS, type BattleMap } from '../core/scenarios';
 import type { EnemyKind, SquadKind } from '../core/types';
@@ -97,7 +98,7 @@ function squadBar(c: CampaignState, notice: string): string {
 }
 
 /** A small picture of a battle map: floor, walls, pits, and where the people to protect stand. */
-function mapThumb(map: BattleMap, o: Contract): string {
+export function mapThumb(map: BattleMap, o: Contract): string {
   const make = () => {
     const g = new Grid(map.map[0].length, map.map.length);
     map.map.forEach((row, y) => [...row].forEach((ch, x) => g.set(x, y, ch === '#' ? 'B' : ch === 'O' ? 'o' : (x + y) % 2 ? 'F' : 'h', true)));
@@ -152,7 +153,7 @@ function contractCard(c: CampaignState, o: Contract): string {
     <div class="facts">${c.shadowed > 0 ? '<span><b>The inquisitor who follows you</b> joins the enemy</span>' : ''}<span>Reinforcement waves: <b>${o.spawnRounds.length}</b></span>${protectSummary(o)}<span>Pay: <span class="reward">+${o.reward} Ichor</span>, ${CAMPAIGN.debtPaidPerContract} marks off the debt, but ${battleInterest(c)}${story ? '' : ` + ${CAMPAIGN.optionalInterest}`} marks of interest for the time</span></div>
     ${goingLine(c)}
     <div class="go-row">
-      <button class="btn primary" type="button" data-contract="${o.id}" ${can ? '' : 'disabled'}>${road ? 'Take this road' : story ? 'Go' : 'Take the work'}${shortBy(c) ? ` with ${fielded(c).length}` : ''}</button>
+      <button class="btn primary" type="button" data-brief="${o.id}" ${can ? '' : 'disabled'}>${road ? 'Look down this road' : story ? 'Prepare' : 'Look at the work'}${shortBy(c) ? ` (${fielded(c).length} going)` : ''}</button>
       ${shortBy(c) ? '<button class="btn" type="button" data-fill>Fill the squad first</button>' : ''}
     </div>
   </article>`;
@@ -228,7 +229,7 @@ function banner(c: CampaignState): string {
     <div class="chapter-text">
       <p class="kicker">Act 1, The Debt · Chapter ${ch.index} of ${ch.total}</p>
       <h2>${esc(ch.title)}</h2>
-      <div class="progress" aria-label="Chapter ${ch.index} of ${ch.total}">${Array.from({ length: ch.total }, (_, i) => `<i class="${i < ch.index - 1 ? 'done' : i === ch.index - 1 ? 'now' : ''}"></i>`).join('')}</div>
+      ${routeMap(c)}
       <div class="purse">
         <span class="chip ichor"><img src="${ICONS.ichor()}" alt="" width="18" height="18"><b>${c.ichor}</b> Ichor</span>
         <span class="chip"><b>${c.debt}</b> marks owed</span>
@@ -301,6 +302,11 @@ export function renderGate(el: HTMLElement, c: CampaignState, notice = ''): void
     </div>`;
     return;
   }
+  // A story scene gets the page to itself, so the story never hides among the gate's business.
+  if (currentEvent(c) && !c.titheDue) {
+    el.innerHTML = `${banner(c)}<section class="scene-page">${eventCard(c)}</section>`;
+    return;
+  }
   const open = Math.max(0, CAMPAIGN.rosterSize - c.members.length);
   const main = mainSection(c);
   const squad = new Set(fielded(c).map((m) => m.id));
@@ -310,7 +316,7 @@ export function renderGate(el: HTMLElement, c: CampaignState, notice = ''): void
     <section class="company-wrap"><h2>The company <span class="note">tap a name for more</span></h2>${squadBar(c, notice)}<div class="company">${c.members.map((m) => memberCard(c, m, squad.has(m.id))).join('')}${open ? recruitCard(c, open) : ''}</div></section>
     <div class="gate-cols">
       <section class="now"><h2>${esc(main.title)}</h2><div class="offers">${main.body}</div></section>
-      <div class="side">${workingToward(c)}${standing(c)}</div>
+      <div class="side">${workingToward(c)}${debtCard(c)}${standing(c)}</div>
     </div>
     ${ledger(c)}
     <section class="abandon">
