@@ -41,7 +41,7 @@ function sfxFor(e: GameEvent): Sfx | null {
     case 'heal':
       return 'heal';
     case 'death':
-      return e.cause === 'fell' ? 'fall' : e.cause === 'quiet' ? 'quiet' : e.cause === 'fled' ? null : 'death';
+      return e.cause === 'fell' ? 'fall' : e.cause === 'quiet' ? 'quiet' : e.cause === 'fled' || e.cause === 'taken' ? null : 'death';
     case 'quieting':
       return e.byEnemy ? 'quiet' : null;
     case 'ability':

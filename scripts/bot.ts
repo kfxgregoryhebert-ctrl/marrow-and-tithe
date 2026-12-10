@@ -2,7 +2,7 @@
 // single action (and every move followed by an action) for every unit, scores the
 // resulting board, and takes the best, until nothing improves. Then it ends the turn.
 // Run with: npx vite-node scripts/bot.ts [games]
-import { ACT_1, STORY, type StoryId } from '../src/core/act1';
+import { EVENTS, STORY, type StoryId } from '../src/core/act1';
 import { abilityTargets, cloneState, createBattle, endTurn, moveTargets, performAbility, performMove } from '../src/core/battle';
 import { dist, living } from '../src/core/board';
 import {
@@ -16,6 +16,7 @@ import {
   tonic,
   tonicCost,
   CAMPAIGN,
+  rand,
   payTitheIchor,
   skipOptional,
   takeContract,
@@ -105,8 +106,11 @@ export function playCampaign(seed: number) {
     const st = currentStep(c);
     if (!st) break;
     shop(c);
-    if (st.kind === 'event') choose(c, 0);
-    else if (st.kind === 'optional') {
+    if (st.kind === 'event') choose(c, Math.floor(rand(c) * 2) % Math.max(1, EVENTS[st.id].choices.length));
+    else if (st.kind === 'branch') {
+      const o = c.offers[Math.floor(rand(c) * c.offers.length)];
+      run(c, o.story!, o.id, battles);
+    } else if (st.kind === 'optional') {
       if (c.members.length < 3) skipOptional(c);
       else run(c, 'optional', c.offers[0].id, battles);
     } else if (st.kind === 'tithe') {
@@ -155,7 +159,7 @@ export function dump(b: BattleState) {
 
 /** Each story battle on its own, fresh squad, many seeds. */
 function storyRates(games: number) {
-  const ids = ACT_1.filter((s) => s.kind === 'story').map((s) => (s as { id: StoryId }).id);
+  const ids = Object.keys(STORY) as StoryId[];
   for (const id of ids) {
     let won = 0;
     let rounds = 0;
@@ -166,6 +170,7 @@ function storyRates(games: number) {
       for (let guard = 0; guard < 30; guard++) {
         const st = currentStep(c)!;
         if (st.kind === 'story' && st.id === id) break;
+        if (st.kind === 'branch' && c.offers.some((o) => o.story === id)) break;
         if (st.kind === 'event') choose(c, 0);
         else if (st.kind === 'optional') skipOptional(c);
         else if (st.kind === 'tithe') {
@@ -180,7 +185,7 @@ function storyRates(games: number) {
           finishBattle(c, b);
         }
       }
-      const t = takeContract(c, c.offers[0].id)!;
+      const t = takeContract(c, (c.offers.find((o) => o.story === id) ?? c.offers[0]).id)!;
       const b = createBattle(t.scenario, t.seed, t.options).state;
       const before = living(b, 'squad').length;
       const r = playBattle(b);

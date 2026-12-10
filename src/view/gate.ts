@@ -1,6 +1,6 @@
 // Lantern Gate: the company, the contracts on offer, the Tithe and the Ledger. Plain DOM.
-import { ACT_1, EVENTS, STORY } from '../core/act1';
-import { CAMPAIGN, FACTION_NAMES, canTakeContract, currentEvent, currentStep, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
+import { ACT_1, BRANCHES, EVENTS, STORY } from '../core/act1';
+import { CAMPAIGN, FACTION_NAMES, canTakeContract, currentBranch, currentEvent, currentStep, fielded, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
 import { TRAITS, WOUNDS } from '../core/traits';
 import { gridUrl, spriteUrl } from './pixelArt';
 import { SCENES } from './pixelScenes';
@@ -34,7 +34,18 @@ function memberCard(c: CampaignState, m: Member): string {
     ${wounds}
     ${m.relic ? `<div class="relic">Carries the ${esc(m.relic)} (+${CAMPAIGN.relicHp} HP)</div>` : ''}
     <button class="btn small" type="button" data-tonic="${m.id}" ${canTonic ? '' : 'disabled'}>Ichor tonic: full heal, +1 Quieting (${cost} Ichor)</button>
+    ${restControl(c, m)}
   </article>`;
+}
+
+/** With more members than a squad holds, choose who goes into the next battle. */
+function restControl(c: CampaignState, m: Member): string {
+  if (c.members.length <= 3) return '';
+  const squad = fielded(c);
+  const going = squad.some((x) => x.id === m.id);
+  const swap = squad[squad.length - 1];
+  return `<p class="note going">${going ? 'Goes into the next battle.' : 'Stays at the gate next battle.'}</p>
+    <button class="btn small" type="button" data-rest="${m.id}">${going ? 'Hold back from the next battle' : `Send into the next battle, in place of ${esc(swap.name.split(' ')[0])}`}</button>`;
 }
 
 function emptySlot(c: CampaignState, open: number): string {
@@ -60,14 +71,15 @@ function contractCard(c: CampaignState, o: Contract): string {
   const map = MAPS.find((m) => m.id === o.mapId) ?? MAPS[0];
   const can = canTakeContract(c);
   const story = o.story ? STORY[o.story] : null;
+  const road = o.road ? BRANCHES[o.road.branch].roads[o.road.index] : null;
   return `<article class="contract ${story ? 'story' : ''}">
-    <span class="giver">${story ? 'Story' : `Optional work for the ${FACTION_NAMES[o.giver]}`}</span>
+    <span class="giver">${road ? `A road: ${esc(road.label)}` : story ? 'Story' : `Optional work for the ${FACTION_NAMES[o.giver]}`}</span>
     <h3>${esc(o.title)}</h3>
     ${story ? `<p class="intro">${esc(story.intro)}</p>` : ''}
     <p>${esc(map.name)}: ${esc(map.blurb)}</p>
     ${story ? `<p class="goal"><b>Goal:</b> ${esc(story.goal)}</p>` : ''}
-    <div class="facts"><span>Enemies: <b>${enemySummary(o.enemies)}</b>${c.shadowed > 0 ? ', and the inquisitor who follows you' : ''}</span><span>Reinforcement waves: <b>${o.spawnRounds.length}</b></span>${o.neutrals?.length ? `<span>Protect: <b>${o.neutrals.length} tappers</b></span>` : ''}<span>Pay: <span class="reward">+${o.reward} Ichor</span>, ${CAMPAIGN.debtPaidPerContract} marks off the debt${story ? '' : `, but ${CAMPAIGN.optionalInterest} marks of interest for the time`}</span></div>
-    <button class="btn primary" type="button" data-contract="${o.id}" ${can ? '' : 'disabled'}>${story ? 'Go' : 'Take the work'}</button>
+    <div class="facts"><span>Enemies: <b>${enemySummary(o.enemies)}</b>${c.shadowed > 0 ? ', and the inquisitor who follows you' : ''}</span><span>Reinforcement waves: <b>${o.spawnRounds.length}</b></span>${o.neutrals?.length ? `<span>Protect: <b>${o.neutrals.map((n) => esc(n.name.split(',')[0])).join(', ')}</b></span>` : ''}<span>Pay: <span class="reward">+${o.reward} Ichor</span>, ${CAMPAIGN.debtPaidPerContract} marks off the debt${story ? '' : `, but ${CAMPAIGN.optionalInterest} marks of interest for the time`}</span></div>
+    <button class="btn primary" type="button" data-contract="${o.id}" ${can ? '' : 'disabled'}>${road ? 'Take this road' : story ? 'Go' : 'Take the work'}</button>
   </article>`;
 }
 
@@ -94,7 +106,7 @@ function eventCard(c: CampaignState): string {
     ${scene ? `<img class="scene" src="${gridUrl(`scene-${id}`, scene)}" alt="" width="448" height="224">` : ''}
     <h3>${esc(ev.title)}</h3>
     ${ev.text(c.flags).map((p) => `<p>${esc(p)}</p>`).join('')}
-    <div class="choices">${ev.choices.map((ch, i) => `<button class="btn ${ev.choices.length === 1 ? 'primary' : ''}" type="button" data-choice="${i}">${esc(ch.label)}</button>`).join('')}</div>
+    <div class="choices">${ev.choices.map((ch, i) => (ch.when && !ch.when(c.flags) ? '' : `<button class="btn ${ev.choices.length === 1 ? 'primary' : ''}" type="button" data-choice="${i}">${esc(ch.label)}</button>`)).join('')}</div>
   </article>`;
 }
 
@@ -104,10 +116,19 @@ function optionalSection(c: CampaignState): string {
     <button class="btn" type="button" data-skip>Press on without taking work</button>`;
 }
 
+function branchSection(c: CampaignState): string {
+  const b = BRANCHES[currentBranch(c)!];
+  const quiet = b.roads.map((r, i) => (r.story ? '' : `<button class="btn" type="button" data-road="${i}">${esc(r.label)}</button>`)).join('');
+  return `<p class="lead">${esc(b.lead)} The road you take can't be undone.</p>
+    ${c.offers.map((o) => contractCard(c, o)).join('')}
+    ${quiet ? `<div class="choices">${quiet}</div>` : ''}`;
+}
+
 function mainSection(c: CampaignState): { title: string; body: string } {
   const st = currentStep(c);
   if (c.titheDue) return { title: 'The collector', body: titheCard(c) };
   if (st?.kind === 'event') return { title: 'At the gate', body: eventCard(c) };
+  if (st?.kind === 'branch') return { title: BRANCHES[st.id].title, body: branchSection(c) };
   if (st?.kind === 'optional') return { title: 'Work posted at the gate', body: optionalSection(c) };
   return { title: 'The next contract', body: c.offers.map((o) => contractCard(c, o)).join('') };
 }

@@ -81,7 +81,8 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
 };
 
 /** People to protect. Enemies can strike them; they never move or act. */
-export const NEUTRALS: Record<NeutralKind, UnitDef & { blurb: string }> = {
+export const NEUTRALS: Record<NeutralKind, UnitDef & { blurb: string; carried?: boolean }> = {
+  wren: { name: 'Wren Coyle', hp: 5, move: 0, carried: true, blurb: 'The Baron\'s daughter, fourteen, grey to the second knuckle. The Pilgrims want her alive: if she falls, they carry her off.' },
   tapper: { name: 'Coyle\'s tapper', hp: 6, move: 0, blurb: 'One of Baron Coyle\'s ichor tappers, too frightened to run. Enemies will strike him. Each tapper lost costs 1 Ichor of the pay.' },
 };
 

@@ -383,7 +383,31 @@ function tapper(): Grid {
   return g.outline();
 }
 
-export const UNIT_SPRITES: Record<string, () => Grid> = { warden, leech, tithe, husk, spitter, penitent, inquisitor, pikeman, chanter, chalkMother, tapper };
+function wren(): Grid {
+  const g = new Grid(24, 24);
+  // A thin girl in a plain rust dress, a grey shawl over her shoulders.
+  for (let y = 11; y <= 21; y++) {
+    const half = 2.6 + (y - 11) * 0.28;
+    g.rect(Math.round(12 - half), y, Math.round(half * 2), 1, 'R');
+  }
+  g.rect(10, 21, 1, 2, 'l').rect(13, 21, 1, 2, 'l');
+  g.ellipse(12, 11.5, 4.2, 2, 'e');
+  // Dark hair, a pale face.
+  g.ellipse(12, 6.5, 3.3, 3.6, 'm');
+  g.ellipse(12, 7.3, 2.2, 2.5, 'S');
+  // Arms at her sides: the hands already chalk.
+  g.rect(7, 12, 2, 6, 'e').rect(15, 12, 2, 6, 'e');
+  g.shade();
+  g.rect(7, 17, 2, 2, 'C', true).rect(15, 17, 2, 2, 'C', true);
+  g.set(7, 16, 'c', true).set(16, 16, 'c', true);
+  g.set(11, 7, 'k', true).set(13, 7, 'k', true);
+  g.set(12, 9, 't', true);
+  // A thread of chalk at the throat.
+  g.set(12, 10, 'c', true);
+  return g.outline();
+}
+
+export const UNIT_SPRITES: Record<string, () => Grid> = { warden, leech, tithe, husk, spitter, penitent, inquisitor, pikeman, chanter, chalkMother, tapper, wren };
 
 // ---- Tiles (16×16) ---------------------------------------------------------
 

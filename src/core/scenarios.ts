@@ -100,6 +100,28 @@ export const MAPS: BattleMap[] = [
     enemyRows: [0, 1, 3],
   },
   {
+    id: 'coyles-holdfast',
+    name: 'Coyle\'s Holdfast',
+    blurb: 'A stone house on a shelf of the Limb, with a cellar full of things the Church has not seen.',
+    map: [
+      '........',
+      '..O..O..',
+      '........',
+      '.##.###.',
+      '.#....#.',
+      '.#....#.',
+      '.##..##.',
+      '........',
+    ],
+    squad: [
+      { x: 2, y: 7 },
+      { x: 4, y: 7 },
+      { x: 5, y: 7 },
+    ],
+    enemyRows: [0, 1],
+    storyOnly: true,
+  },
+  {
     id: 'pilgrim-shrine',
     name: 'The Pilgrim Shrine',
     blurb: 'A chalk altar on a ledge of white, still flesh, where the Pilgrims sing the Quiet.',

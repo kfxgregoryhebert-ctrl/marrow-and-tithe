@@ -374,7 +374,7 @@ export class BattleScene extends Phaser.Scene {
           else if (e.cause === 'quiet') {
             t.sprite.setTintFill(0xeeeae2);
             await this.wait(450);
-          } else if (e.cause === 'fled') await this.tween({ targets: t.root, alpha: 0, y: t.root.y - 18, duration: 520 });
+          } else if (e.cause === 'fled' || e.cause === 'taken') await this.tween({ targets: t.root, alpha: 0, y: t.root.y - 18, duration: 520 });
           else await this.tween({ targets: t.root, alpha: 0, duration: 280 });
           t.root.destroy();
           this.tokens.delete(e.unit);

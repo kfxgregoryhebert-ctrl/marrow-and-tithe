@@ -96,6 +96,15 @@ const DRAW: Record<UnitKind, Draw> = {
     g.fillStyle(0x8a7a63).fillRect(s(22), s(26), s(12), s(11)).strokeRect(s(22), s(26), s(12), s(11));
     g.fillStyle(ICHOR).fillRect(s(23), s(27), s(10), s(3));
   },
+  wren: (g) => {
+    // The Baron's daughter: a small rust dress, a pale face, chalk-white hands.
+    g.fillStyle(0x7a2f26).lineStyle(s(2), DARK);
+    const dress = pts(13, 36, 16, 18, 24, 18, 27, 36);
+    g.fillPoints(dress, true).strokePoints(dress, true);
+    g.fillStyle(0x2e1f17).fillCircle(s(20), s(12), s(6)).strokeCircle(s(20), s(12), s(6));
+    g.fillStyle(0xc99f7f).fillCircle(s(20), s(13), s(4));
+    g.fillStyle(CHALK).fillCircle(s(13), s(28), s(2.5)).fillCircle(s(27), s(28), s(2.5));
+  },
   chalkMother: (g) => {
     // The Pilgrims' leader: a broad chalk figure under a halo of ichor-gold.
     g.lineStyle(s(2), ICHOR).strokeEllipse(s(20), s(7), s(22), s(6));

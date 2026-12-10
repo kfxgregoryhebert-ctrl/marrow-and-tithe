@@ -20,7 +20,7 @@ When a rule changes, change `src/core/data.ts` (or the core logic), add or updat
   - `traits.ts` traits (from the World Bible) and lasting wounds, as unit modifiers.
   - `campaign.ts` the company between battles: roster, Ichor stock, debt, the Tithe, contracts, relics, recruits, Ledger. Its numbers are in `CAMPAIGN` at the top.
 - `src/audio.ts` — all sound, generated with the Web Audio API (no sound files), plus per-player settings (sound on/off, guide done) in `localStorage`.
-- `src/app.ts` — switches between the title screen, Lantern Gate and battles, and saves the game in the browser (`localStorage`, key `marrow-and-tithe/save-v4`; bump the version when the save shape changes).
+- `src/app.ts` — switches between the title screen, Lantern Gate and battles, and saves the game in the browser (`localStorage`, key `marrow-and-tithe/save-v5`; bump the version when the save shape changes).
 - `src/view/` — presentation. `title.ts` the title screen and its drawn scene; `guide.ts` the first-battle guide; `gate.ts` renders Lantern Gate. `BattleScene.ts` (Phaser) draws the board and animates events; `controller.ts` holds state, undo and selection; `panel.ts` renders the DOM side panel. Art: `pixelArt.ts` paints every unit (24×24) and tile (16×16) as pixel art from shapes, with shared shading, outline and palette; `pixelTextures.ts` turns them into Phaser textures; `textures.ts` is the older drawn art, kept behind the header's Art switch.
 - `tests/` — Vitest tests for the rules.
 - `scripts/bot.ts` — a greedy bot that plays every Act 1 battle and whole Act 1 runs across many seeds, for balance and to catch stalls: `npx vite-node scripts/bot.ts 200`.

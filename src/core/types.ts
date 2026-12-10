@@ -13,11 +13,12 @@ export interface Pos {
 
 export type SquadKind = 'warden' | 'leech' | 'tithe';
 export type EnemyKind = 'husk' | 'spitter' | 'penitent' | 'inquisitor' | 'pikeman' | 'chanter' | 'chalkMother';
-export type NeutralKind = 'tapper';
+export type NeutralKind = 'tapper' | 'wren';
 export type UnitKind = SquadKind | EnemyKind | NeutralKind;
 
 /** 'fled': an enemy cut off by the Wound gives up the fight (no Dread either way). */
-export type DeathCause = 'slain' | 'fell' | 'quiet' | 'fled';
+/** 'taken': a protected person carried off alive (Wren). */
+export type DeathCause = 'slain' | 'fell' | 'quiet' | 'fled' | 'taken';
 
 /** Lasting changes to a squad unit from its trait and wounds. All optional; numbers add. */
 export interface UnitMods {

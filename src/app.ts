@@ -1,6 +1,6 @@
 // The app: one company (campaign) moving between Lantern Gate and battles.
 // Saves to the browser after every change so a reload picks up where you left off.
-import { choose, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, recruit, skipOptional, takeContract, tonic, type CampaignState } from './core/campaign';
+import { choose, chooseRoad, toggleRest, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, recruit, skipOptional, takeContract, tonic, type CampaignState } from './core/campaign';
 import type { BattleState } from './core/types';
 import { TRAITS, WOUNDS, type WoundId } from './core/traits';
 import type { Controller } from './view/controller';
@@ -9,7 +9,7 @@ import { renderTitle } from './view/title';
 import { Guide } from './view/guide';
 import { loadSettings, saveSettings, sound } from './audio';
 
-const SAVE_KEY = 'marrow-and-tithe/save-v4';
+const SAVE_KEY = 'marrow-and-tithe/save-v5';
 
 export interface SaveData {
   campaign: CampaignState;
@@ -133,7 +133,7 @@ export class App {
 
   private showGate() {
     document.body.dataset.screen = 'gate';
-    $('where').textContent = 'Lantern Gate · build 0.5';
+    $('where').textContent = 'Lantern Gate · build 0.6';
     $('status').innerHTML = gateStatus(this.campaign);
     renderGate($('gate'), this.campaign);
     this.save();
@@ -142,7 +142,7 @@ export class App {
 
   private showBattle(params: Parameters<Controller['start']>[0]) {
     document.body.dataset.screen = 'battle';
-    $('where').textContent = `${this.battleName} · build 0.5`;
+    $('where').textContent = `${this.battleName} · build 0.6`;
     this.ctl.names = Object.fromEntries(this.campaign.members.map((m) => [m.id, m.name]));
     this.ctl.about = Object.fromEntries(
       this.campaign.members.map((m) => [m.id, [`${TRAITS[m.trait].name}: ${TRAITS[m.trait].effect}`, ...m.wounds.map((w) => `${WOUNDS[w].name}: ${WOUNDS[w].effect}`)].join(' ')]),
@@ -198,6 +198,8 @@ export class App {
     else if (d.treat) treatWound(c, Number(d.treat), d.wound as WoundId);
     else if (d.choice !== undefined) choose(c, Number(d.choice));
     else if (d.skip !== undefined) skipOptional(c);
+    else if (d.road !== undefined) chooseRoad(c, Number(d.road));
+    else if (d.rest) toggleRest(c, Number(d.rest));
     else if (d.new !== undefined) this.campaign = newCampaign(Date.now() % 2147483646);
     this.showGate();
   }

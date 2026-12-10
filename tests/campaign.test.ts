@@ -16,6 +16,8 @@ import {
   takeContract,
   tithe,
   tonic,
+  fielded,
+  toggleRest,
   type CampaignState,
 } from '../src/core/campaign';
 import type { BattleState } from '../src/core/types';
@@ -63,7 +65,7 @@ describe('a new company', () => {
 
 describe('the Act 1 script', () => {
   it('runs arrival, two story battles, the skim, optional work, the Chalk Mother, her fate, the Tithe, the Spasm and the end', () => {
-    expect(ACT_1.map((s) => ('id' in s ? s.id : s.kind))).toEqual(['arrival', 'ledges', 'race', 'skim', 'optional', 'mother', 'motherFate', 'tithe', 'spasm', 'actEnd']);
+    expect(ACT_1.map((s) => ('id' in s ? s.id : s.kind))).toEqual(['arrival', 'ledges', 'tamAsk', 'morning', 'skim', 'deserter', 'optional', 'mother', 'motherFate', 'tithe', 'spasm', 'actEnd']);
   });
 
   it('story battles pay but do not move trust', () => {
@@ -90,29 +92,30 @@ describe('the Act 1 script', () => {
 
   it('beating the Lanterns to the shrine within par pays the bonus; losing the race does not', () => {
     const fast = newCampaign(7);
-    advanceTo(fast, 'story', 'race');
+    advanceTo(fast, 'branch');
     const a = fast.ichor;
     finishBattle(fast, win(startBattle(fast), STORY.race.par));
     expect(fast.ichor).toBe(a + STORY.race.reward + STORY.race.parBonus!);
 
     const slow = newCampaign(7);
-    advanceTo(slow, 'story', 'race');
+    advanceTo(slow, 'branch');
     const b = slow.ichor;
     finishBattle(slow, win(startBattle(slow), STORY.race.par! + 1));
     expect(slow.ichor).toBe(b + STORY.race.reward);
   });
 
   it("Coyle's skim: reporting him helps the Church; his share helps the Barons and pays 2 Ichor", () => {
+    // The race road, taken on the way, gives the Church +1 first.
     const a = newCampaign(7);
     advanceTo(a, 'event', 'skim');
     choose(a, 0);
-    expect([a.trust.church, a.trust.barons]).toEqual([1, -1]);
+    expect([a.trust.church, a.trust.barons]).toEqual([2, -1]);
 
     const b = newCampaign(7);
     advanceTo(b, 'event', 'skim');
     const ichor = b.ichor;
     choose(b, 1);
-    expect([b.trust.church, b.trust.barons]).toEqual([-1, 1]);
+    expect([b.trust.church, b.trust.barons]).toEqual([0, 1]);
     expect(b.ichor).toBe(ichor + 2);
     expect(b.flags.tookBribe).toBe(true);
   });
@@ -243,9 +246,11 @@ describe('the Tithe', () => {
 
   it('paying in blood gives up a member and raises Church trust', () => {
     const c = atTithe();
+    const before = c.members.length;
+    const church = c.trust.church;
     payTitheBlood(c, c.members.find((m) => m.trait !== 'faithless')!.id);
-    expect(c.members).toHaveLength(2);
-    expect(c.trust.church).toBe(2); // +1 for reporting Coyle (first choice), +1 for blood
+    expect(c.members).toHaveLength(before - 1);
+    expect(c.trust.church).toBe(church + 1);
     expect(c.relics).toHaveLength(0);
   });
 
@@ -290,5 +295,90 @@ describe('the Ichor economy', () => {
   it('cannot recruit past a full roster', () => {
     const full = newCampaign(7);
     expect(recruit(full, full.candidates[0].id)).toBe(false);
+  });
+});
+
+describe('the expanded Act 1', () => {
+  it('Tam asks to join only if he lived through the first contract', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'story', 'ledges');
+    const b = startBattle(c);
+    b.units.filter((u) => u.kind === 'tapper')[1].dead = true; // Tam is the second tapper listed
+    finishBattle(c, win(b));
+    expect(c.flags.tamDied).toBe(true);
+    expect(currentStep(c)?.kind).toBe('branch');
+
+    const d = newCampaign(7);
+    advanceTo(d, 'event', 'tamAsk');
+    choose(d, 0);
+    const tam = d.members.find((m) => m.story === 'tam')!;
+    expect(tam.name).toBe('Tam Coyle');
+    expect(tam.kind).toBe('leech');
+    expect(d.members).toHaveLength(4);
+  });
+
+  it('a branch offers one battle per road; taking one sets its flag, moves trust and logs the road not taken', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'branch');
+    expect(c.offers.map((o) => o.story)).toEqual(['race', 'holdfast']);
+    const barons = c.trust.barons;
+    takeContract(c, c.offers[1].id);
+    expect(c.flags.roadHoldfast).toBe(true);
+    expect(c.flags.odileHelpedCoyle).toBeUndefined();
+    expect(c.trust.barons).toBe(barons + 1);
+    expect(c.flags.roadRace).toBeUndefined();
+    expect(c.ledger.some((e) => e.text.includes('Lanterns clear the Rib Hollow'))).toBe(true);
+  });
+
+  it('the holdfast puts Wren on the field; struck down, she is carried off, not killed', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'branch');
+    const t = takeContract(c, c.offers[1].id)!;
+    const { state: b } = createBattle(t.scenario, t.seed, t.options);
+    const wren = b.units.find((u) => u.kind === 'wren')!;
+    expect(wren).toBeDefined();
+    wren.hp = 1;
+    const foe = b.units.find((u) => u.side === 'enemy' && !u.dead)!;
+    b.strikes = [{ by: foe.id, from: { x: foe.x, y: foe.y }, target: { x: wren.x, y: wren.y }, damage: 2, quieting: 0 }];
+    endTurn(b);
+    expect(wren.dead).toBe(true);
+    expect(wren.deathCause).toBe('taken');
+    finishBattle(c, win(b));
+    expect(c.flags.wrenTaken).toBe(true);
+  });
+
+  it('only three members go into battle; a member can be held back', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'event', 'tamAsk');
+    choose(c, 0);
+    expect(fielded(c)).toHaveLength(3);
+    const first = c.members[0];
+    toggleRest(c, first.id);
+    expect(fielded(c).map((m) => m.id)).not.toContain(first.id);
+    const t = takeContract(c, c.offers[0].id)!;
+    expect(t.options.members!.map((m) => m.memberId)).not.toContain(first.id);
+  });
+
+  it('Brannoc can join as a named Bone-Warden', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'event', 'deserter');
+    choose(c, 0);
+    const b = c.members.find((m) => m.story === 'brannoc')!;
+    expect([b.name, b.kind, b.trait]).toEqual(['Brannoc Reede', 'warden', 'faithless']);
+  });
+});
+
+describe('choosing the squad', () => {
+  it('sending in someone who is staying back holds back the last of the squad', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'event', 'tamAsk');
+    choose(c, 0);
+    const tam = c.members.find((m) => m.story === 'tam')!;
+    expect(fielded(c).map((m) => m.id)).not.toContain(tam.id);
+    const last = fielded(c)[2];
+    toggleRest(c, tam.id);
+    expect(fielded(c).map((m) => m.id)).toContain(tam.id);
+    expect(fielded(c).map((m) => m.id)).not.toContain(last.id);
+    expect(fielded(c)).toHaveLength(3);
   });
 });

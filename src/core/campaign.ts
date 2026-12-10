@@ -1,12 +1,12 @@
 // The campaign layer: the company between battles, following the Act 1 script in act1.ts.
 // Pure TypeScript, like the rest of src/core. Numbers live in CAMPAIGN below and are
 // recorded in the Combat Rules Sheet's campaign section.
-import { ACT_1, EVENTS, OPTIONAL_TITLES, STORY, type EventId, type Faction, type Step, type StoryId } from './act1';
+import { ACT_1, BRANCHES, EVENTS, OPTIONAL_TITLES, STORY, STORY_MEMBERS, type BranchId, type EventId, type Faction, type Protected, type Step, type StoryId, type StoryMemberId } from './act1';
 import type { BattleOptions, Scenario } from './battle';
 import { SQUAD } from './data';
 import { MAPS, type BattleMap } from './scenarios';
 import { TRAITS, WOUNDS, mergeMods, type TraitId, type WoundId } from './traits';
-import type { BattleState, EnemyKind, NeutralKind, Objective, SquadKind } from './types';
+import type { BattleState, EnemyKind, Objective, SquadKind } from './types';
 
 export type { Faction } from './act1';
 
@@ -59,6 +59,10 @@ export interface Member {
   battles: number;
   trait: TraitId;
   wounds: WoundId[];
+  /** Set for the named people who join in the story. */
+  story?: StoryMemberId;
+  /** Held back from the next battle (when the company has more members than a squad holds). */
+  resting?: boolean;
 }
 
 export interface Contract {
@@ -73,9 +77,11 @@ export interface Contract {
   objective?: Objective;
   spasmInterval?: number;
   /** People to protect in this battle. */
-  neutrals?: { kind: NeutralKind; x: number; y: number; name: string }[];
+  neutrals?: Protected[];
   /** Set for story battles; optional contracts have none. */
   story?: StoryId;
+  /** Set when this contract is one road of a branch. */
+  road?: { branch: BranchId; index: number };
 }
 
 export interface LedgerEntry {
@@ -129,7 +135,7 @@ const pick = <T>(c: CampaignState, list: readonly T[]): T => list[Math.floor(ran
 
 // ---- Names and words -------------------------------------------------------
 
-const FIRST = ['Aldo', 'Maren', 'Tobin', 'Wick', 'Hester', 'Corin', 'Edda', 'Garret', 'Ysolde', 'Brannoc', 'Sabe', 'Ottilie', 'Fen', 'Ruth', 'Ansel', 'Mab'];
+const FIRST = ['Aldo', 'Maren', 'Tobin', 'Wick', 'Hester', 'Corin', 'Edda', 'Garret', 'Ysolde', 'Osric', 'Sabe', 'Ottilie', 'Fen', 'Ruth', 'Ansel', 'Mab'];
 const LAST = ['Rusk', 'Coll', 'Hale', 'Marrowby', 'Thorne', 'Pell', 'Ashdown', 'Crane', 'Voss', 'Tallow', 'Grieve', 'Stroud', 'Lark', 'Duncombe'];
 const KEEPSAKES: Record<SquadKind, string[]> = {
   warden: ['cracked buckler', 'knucklebone charm', 'dented helm'],
@@ -255,14 +261,23 @@ export function currentEvent(c: CampaignState): EventId | null {
   return c.phase === 'gate' && st?.kind === 'event' ? st.id : null;
 }
 
-/** Set up whatever the current step needs: a story contract, an optional pair, or the Tithe. */
+function storyContract(c: CampaignState, id: StoryId): Contract {
+  const b = STORY[id];
+  return { id: c.nextId++, title: b.title, giver: b.giver, mapId: b.mapId, enemies: [...b.enemies], neutrals: b.neutrals, reward: b.reward, spawnRounds: b.spawnRounds, spawnKinds: b.spawnKinds, objective: b.objective, spasmInterval: b.spasmInterval, story: id };
+}
+
+/** Set up whatever the current step needs: a story contract, a branch's roads, an optional pair, or the Tithe. */
 function enterStep(c: CampaignState) {
+  // Steps whose condition fails are passed over.
+  while (currentStep(c)?.when && !currentStep(c)!.when!(c.flags)) c.step++;
   const st = currentStep(c);
   c.offers = [];
   if (!st) return;
-  if (st.kind === 'story') {
-    const b = STORY[st.id];
-    c.offers = [{ id: c.nextId++, title: b.title, giver: b.giver, mapId: b.mapId, enemies: [...b.enemies], neutrals: b.neutrals, reward: b.reward, spawnRounds: b.spawnRounds, spawnKinds: b.spawnKinds, objective: b.objective, spasmInterval: b.spasmInterval, story: st.id }];
+  if (st.kind === 'story') c.offers = [storyContract(c, st.id)];
+  else if (st.kind === 'branch') {
+    BRANCHES[st.id].roads.forEach((r, index) => {
+      if (r.story) c.offers.push({ ...storyContract(c, r.story), road: { branch: st.id, index } });
+    });
   } else if (st.kind === 'optional') makeOffers(c);
   else if (st.kind === 'tithe') {
     c.titheDue = true;
@@ -280,17 +295,80 @@ export function choose(c: CampaignState, index: number): boolean {
   const id = currentEvent(c);
   if (!id) return false;
   const choice = EVENTS[id].choices[index];
-  if (!choice) return false;
+  if (!choice || (choice.when && !choice.when(c.flags))) return false;
   const e = choice.effect;
   for (const [f, n] of Object.entries(e.trust ?? {})) addTrust(c, f as Faction, n);
   if (e.ichor) c.ichor += e.ichor;
   if (e.flag) c.flags[e.flag] = true;
   log(c, e.ledger);
+  if (e.join) joinStoryMember(c, e.join);
   if (e.endsAct) {
     c.phase = 'complete';
     return true;
   }
   advance(c);
+  return true;
+}
+
+/** A named person from the story joins: fixed name, class and trait. They can take the company past its usual size. */
+function joinStoryMember(c: CampaignState, id: StoryMemberId) {
+  const s = STORY_MEMBERS[id];
+  const hp = SQUAD[s.kind].hp;
+  // A hired recruit with the same first name steps aside, so names stay unambiguous.
+  const first = s.name.split(' ')[0];
+  c.candidates = c.candidates.filter((m) => m.name.split(' ')[0] !== first);
+  join(c, { id: c.nextId++, name: s.name, kind: s.kind, hp, maxHp: hp, dread: 0, quieting: s.trait === 'refinery' ? 1 : 0, relic: null, battles: 0, trait: s.trait, wounds: [], story: id });
+}
+
+/** The current branch, if the company stands at one. */
+export function currentBranch(c: CampaignState): BranchId | null {
+  const st = currentStep(c);
+  return c.phase === 'gate' && st?.kind === 'branch' ? st.id : null;
+}
+
+/** Take one road of a branch: trust, flags and the Ledger, for the road taken and the ones left. */
+function takeRoad(c: CampaignState, branch: BranchId, index: number) {
+  BRANCHES[branch].roads.forEach((r, i) => {
+    if (i === index) {
+      c.flags[r.flag] = true;
+      for (const [f, n] of Object.entries(r.trust ?? {})) addTrust(c, f as Faction, n);
+      log(c, r.taken);
+    } else {
+      if (r.notTakenFlag) c.flags[r.notTakenFlag] = true;
+      log(c, r.notTaken);
+    }
+  });
+}
+
+/** Take a road with no battle on it. */
+export function chooseRoad(c: CampaignState, index: number): boolean {
+  const id = currentBranch(c);
+  const road = id && BRANCHES[id].roads[index];
+  if (!id || !road || road.story) return false;
+  takeRoad(c, id, index);
+  advance(c);
+  return true;
+}
+
+/** The members who go into the next battle: those not held back first, in roster order. */
+export function fielded(c: CampaignState, size = 3): Member[] {
+  return [...c.members.filter((m) => !m.resting), ...c.members.filter((m) => m.resting)].slice(0, size);
+}
+
+/**
+ * Hold a member back from the next battle, or send them in. Sending someone in who isn't
+ * going holds back the last of those who are, so the squad stays full.
+ */
+export function toggleRest(c: CampaignState, memberId: number): boolean {
+  const m = c.members.find((x) => x.id === memberId);
+  if (!m || c.phase !== 'gate') return false;
+  const going = fielded(c);
+  if (going.some((x) => x.id === m.id)) m.resting = true;
+  else {
+    const out = going[going.length - 1];
+    if (out) out.resting = true;
+    m.resting = false;
+  }
   return true;
 }
 
@@ -328,7 +406,7 @@ export function tithe(c: CampaignState): number {
 
 export function canTakeContract(c: CampaignState): boolean {
   const kind = currentStep(c)?.kind;
-  return c.phase === 'gate' && !c.titheDue && c.members.length > 0 && (kind === 'story' || kind === 'optional');
+  return c.phase === 'gate' && !c.titheDue && c.members.length > 0 && (kind === 'story' || kind === 'optional' || kind === 'branch');
 }
 
 /** Drink an Ichor tonic: full heal, but +1 Quieting. At the maximum the member goes Quiet. */
@@ -446,7 +524,7 @@ function closeTithe(c: CampaignState, text: string) {
 /** Turn a contract into a battle: scenario, the squad's condition, and the Ichor it carries. */
 export function battleFor(c: CampaignState, contract: Contract): { scenario: Scenario; options: BattleOptions } {
   const map: BattleMap = MAPS.find((m) => m.id === contract.mapId) ?? MAPS[0];
-  const members = c.members.slice(0, map.squad.length);
+  const members = fielded(c, map.squad.length);
   const enemies = [...contract.enemies];
   if (c.shadowed > 0) enemies.push('inquisitor');
   const neutrals = contract.neutrals ?? [];
@@ -492,6 +570,7 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
 export function takeContract(c: CampaignState, contractId: number): { scenario: Scenario; options: BattleOptions; seed: number } | null {
   const contract = c.offers.find((o) => o.id === contractId);
   if (!contract || !canTakeContract(c)) return null;
+  if (contract.road) takeRoad(c, contract.road.branch, contract.road.index);
   c.active = contract;
   c.phase = 'battle';
   c.battleDread = {};
@@ -537,7 +616,8 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
   (contract.neutrals ?? []).forEach((n, i) => {
     if (!protectedUnits[i]?.dead) return;
     reward = Math.max(0, reward - CAMPAIGN.neutralLossPay);
-    log(c, `${n.name} died on the ledges. The Church docks the pay.`, true);
+    if (n.flag) c.flags[n.flag] = true;
+    log(c, n.lost ?? `${n.name} died. The pay is docked.`, true);
   });
   if (contract.story) {
     const story = STORY[contract.story];

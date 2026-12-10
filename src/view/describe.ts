@@ -20,7 +20,9 @@ export function describe(e: GameEvent, s: BattleState): string | null {
         ? `${name(e.unit)} falls into the dark.`
         : e.cause === 'quiet'
           ? `${name(e.unit)} goes Quiet and hardens into chalk.`
-          : e.cause === 'fled'
+          : e.cause === 'taken'
+            ? `${name(e.unit)} is carried off by the Pilgrims.`
+            : e.cause === 'fled'
             ? `${name(e.unit)} is cut off by the Wound and flees.`
             : `${name(e.unit)} is slain.`;
     case 'bump':

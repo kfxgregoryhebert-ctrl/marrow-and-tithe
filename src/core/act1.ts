@@ -1,20 +1,31 @@
 // Act 1, "The Debt": the order of beats, the story battles and the choices, from the Story Outline.
 // Words live here so writers can change them without touching the rules in campaign.ts.
-import type { EnemyKind, NeutralKind, Objective } from './types';
+import type { TraitId } from './traits';
+import type { EnemyKind, NeutralKind, Objective, SquadKind } from './types';
 
 export type Faction = 'church' | 'barons' | 'pilgrims' | 'gutter';
 
-export type StoryId = 'ledges' | 'race' | 'mother' | 'spasm';
-export type EventId = 'arrival' | 'skim' | 'motherFate' | 'actEnd';
+export type StoryId = 'ledges' | 'race' | 'holdfast' | 'mother' | 'spasm';
+export type EventId = 'arrival' | 'tamAsk' | 'skim' | 'deserter' | 'motherFate' | 'actEnd';
+export type BranchId = 'morning';
+/** Named people who can join the company in the story. */
+export type StoryMemberId = 'tam' | 'brannoc';
 
-export type Step = { kind: 'event'; id: EventId } | { kind: 'story'; id: StoryId } | { kind: 'optional' } | { kind: 'tithe' };
+export type Flags = Record<string, boolean>;
 
-/** Act 1 in order. The optional contract pair can be skipped. */
+/** A step can be skipped when its condition on the company's flags is false. */
+export type Step = ({ kind: 'event'; id: EventId } | { kind: 'story'; id: StoryId } | { kind: 'branch'; id: BranchId } | { kind: 'optional' } | { kind: 'tithe' }) & {
+  when?: (f: Flags) => boolean;
+};
+
+/** Act 1 in order. Optional contracts can be skipped; a branch takes exactly one road. */
 export const ACT_1: Step[] = [
   { kind: 'event', id: 'arrival' },
   { kind: 'story', id: 'ledges' },
-  { kind: 'story', id: 'race' },
+  { kind: 'event', id: 'tamAsk', when: (f) => !f.tamDied },
+  { kind: 'branch', id: 'morning' },
   { kind: 'event', id: 'skim' },
+  { kind: 'event', id: 'deserter' },
   { kind: 'optional' },
   { kind: 'story', id: 'mother' },
   { kind: 'event', id: 'motherFate' },
@@ -22,6 +33,29 @@ export const ACT_1: Step[] = [
   { kind: 'story', id: 'spasm' },
   { kind: 'event', id: 'actEnd' },
 ];
+
+export interface StoryMember {
+  name: string;
+  kind: SquadKind;
+  trait: TraitId;
+}
+
+export const STORY_MEMBERS: Record<StoryMemberId, StoryMember> = {
+  tam: { name: 'Tam Coyle', kind: 'leech', trait: 'refinery' },
+  brannoc: { name: 'Brannoc Reede', kind: 'warden', trait: 'faithless' },
+};
+
+/** A person to protect in a story battle. */
+export interface Protected {
+  kind: NeutralKind;
+  x: number;
+  y: number;
+  name: string;
+  /** Flag set if they are lost. */
+  flag?: string;
+  /** The Ledger line if they are lost. */
+  lost?: string;
+}
 
 export interface StoryBattle {
   title: string;
@@ -32,7 +66,7 @@ export interface StoryBattle {
   goal: string;
   enemies: EnemyKind[];
   /** People to protect, at fixed tiles. Each one lost costs 1 Ichor of the pay. */
-  neutrals?: { kind: NeutralKind; x: number; y: number; name: string }[];
+  neutrals?: Protected[];
   spawnRounds: number[];
   spawnKinds: EnemyKind[];
   objective: Objective;
@@ -52,8 +86,8 @@ export const STORY: Record<StoryId, StoryBattle> = {
     goal: 'Kill every enemy. Keep Coyle\'s two tappers alive: each one lost costs 1 Ichor of the pay. Your squad can walk past them, or trade places with one standing beside you.',
     enemies: ['husk', 'husk', 'husk', 'chanter', 'penitent'],
     neutrals: [
-      { kind: 'tapper', x: 1, y: 4, name: 'Old Abner' },
-      { kind: 'tapper', x: 6, y: 4, name: 'Tam Coyle, the Baron\'s nephew' },
+      { kind: 'tapper', x: 1, y: 4, name: 'Old Abner', lost: 'Old Abner died on the ledges. The Church docks the pay.' },
+      { kind: 'tapper', x: 6, y: 4, name: 'Tam Coyle, the Baron\'s nephew', flag: 'tamDied', lost: 'Tam Coyle, the Baron\'s nephew, died on the ledges. The Church docks the pay.' },
     ],
     spawnRounds: [2, 4],
     spawnKinds: ['husk', 'chanter'],
@@ -73,6 +107,23 @@ export const STORY: Record<StoryId, StoryBattle> = {
     reward: 2,
     par: 6,
     parBonus: 1,
+  },
+  holdfast: {
+    title: 'Coyle\'s holdfast',
+    giver: 'barons',
+    mapId: 'coyles-holdfast',
+    intro: 'Pilgrims came over the wall of Baron Coyle\'s holdfast in the night, singing. They are not after his barrels. They are after his daughter Wren, who is already halfway to the Quiet, and whom they mean to carry the rest of the way.',
+    goal: 'Kill every enemy. Keep Wren and the two servants alive. If Wren falls, the Pilgrims carry her off.',
+    enemies: ['husk', 'husk', 'chanter', 'penitent'],
+    neutrals: [
+      { kind: 'wren', x: 3, y: 5, name: 'Wren Coyle', flag: 'wrenTaken', lost: 'The Pilgrims carry Wren Coyle off over the wall. Her father pays them to give her back. He does not pay the Tally.' },
+      { kind: 'tapper', x: 2, y: 4, name: 'Mags, the cook', lost: 'Mags, Coyle\'s cook, died in the holdfast. The Baron docks the pay.' },
+      { kind: 'tapper', x: 5, y: 4, name: 'Hob, the stable lad', lost: 'Hob, Coyle\'s stable lad, died in the holdfast. The Baron docks the pay.' },
+    ],
+    spawnRounds: [2, 4],
+    spawnKinds: ['husk', 'chanter'],
+    objective: { type: 'rout' },
+    reward: 2,
   },
   mother: {
     title: 'The Chalk Mother',
@@ -110,13 +161,15 @@ export interface ChoiceEffect {
   ledger: string;
   /** Ends Act 1. */
   endsAct?: boolean;
+  /** A named person joins the company. */
+  join?: StoryMemberId;
 }
 
 export interface StoryEvent {
   title: string;
   /** Paragraphs. A function receives the company's flags so text can follow earlier choices. */
   text: (flags: Record<string, boolean>) => string[];
-  choices: { label: string; effect: ChoiceEffect }[];
+  choices: { label: string; effect: ChoiceEffect; when?: (f: Flags) => boolean }[];
 }
 
 export const EVENTS: Record<EventId, StoryEvent> = {
@@ -125,15 +178,47 @@ export const EVENTS: Record<EventId, StoryEvent> = {
     text: () => [
       'At the mouth of the Long Wound the Church keeps its Tithe-house, lit day and night with ichor lamps. Your family owes 300 marks. The clerk does not look up.',
       'There is a way to keep your children out of Church service: sign the debt over to a company, and pay it in labour. Dangerous work, in the wounds no one else will take.',
+      'Brother Mattias Penn copies the debt into a fresh Ledger. He writes a figure, scrapes it out with his thumbnail, and writes 300 over it. "The interest," he says, before you can ask.',
     ],
-    choices: [{ label: 'Sign the Ledger and found the Tally', effect: { ledger: 'The Tally takes its first contract from the Church: clear the Pilgrims from Coyle\'s ledges.' } }],
+    choices: [{ label: 'Sign the Ledger and found the Tally', effect: { flag: 'sawCorrection', ledger: 'The Tally takes its first contract from the Church: clear the Pilgrims from Coyle\'s ledges.' } }],
+  },
+  tamAsk: {
+    title: 'The Baron\'s nephew',
+    text: () => [
+      'Tam Coyle finds you at the gate with his tapping hook over his shoulder and his uncle\'s mark still on his coat. He might be nineteen.',
+      '"I\'ve bled the ledges since I was nine. I know where the veins run, and I can close a cut as well as any leech." He looks back up toward the Limb. "I\'d rather owe the Church than owe my uncle one more year."',
+    ],
+    choices: [
+      { label: 'Sign Tam on', effect: { join: 'tam', flag: 'tamJoined', ledger: 'Tam Coyle, the Baron\'s nephew, signs the Ledger as a Leechwright.' } },
+      { label: 'Send him home to his uncle', effect: { flag: 'tamSentHome', ledger: 'The Tally sends Tam Coyle home to the ledges.' } },
+    ],
+  },
+  deserter: {
+    title: 'A deserter at the gate',
+    text: (f) => [
+      'A big man in a Lantern coat, the lamp badge cut off it, is waiting at the gate when you come back. Brannoc Reede, he says. Late of Vell\'s Lanterns.',
+      f.roadRace ? 'You saw him at the shrine on Odile\'s flank. He fought well, and he stopped to close a dead Pilgrim\'s eyes.' : 'You have heard the name. Odile Vell\'s best pike, they said at the gate, and the only one who argues with her.',
+      '"Odile sent us to clear a Quieting ward. Folk half gone to chalk, still breathing. I wouldn\'t do it. So she sold my paper back to the Church." He holds out his hands, palms up. "I can hold a line. I come cheap. And they\'ll be coming for me."',
+    ],
+    choices: [
+      { label: 'Take him in', effect: { join: 'brannoc', flag: 'brannocJoined', ledger: 'Brannoc Reede, a deserter from Vell\'s Lanterns, signs the Ledger as a Bone-Warden.' } },
+      { label: 'Turn him away', effect: { flag: 'brannocTurnedAway', ledger: 'The Tally turns away Brannoc Reede, a Lantern deserter. He walks back up toward the Limb.' } },
+    ],
   },
   skim: {
     title: 'Coyle\'s barrels',
-    text: () => [
-      'Behind the tapping ledges you find barrels of ichor with no Church seal: untithed, hidden, worth a fortune. Baron Harrow Coyle finds you finding them.',
+    text: (f) => [
+      f.roadHoldfast
+        ? 'In the holdfast cellar, behind casks that are not wine, you saw them: barrels of ichor with no Church seal. Untithed, hidden, worth a fortune. Coyle saw you see them. When the Pilgrims are gone he comes to find you with a purse in his hand.'
+        : 'Behind the tapping ledges you find barrels of ichor with no Church seal: untithed, hidden, worth a fortune. Baron Harrow Coyle finds you finding them.',
       'He offers you a share to keep quiet. When you press him, he says it is not for him. His daughter Wren is Quieting, and the Church\'s physicians want ichor for every month they hold it back.',
-    ],
+      f.roadHoldfast
+        ? f.wrenTaken
+          ? 'He looks ten years older than he did yesterday. His men brought Wren back at dawn, and he paid the Pilgrims\' price to do it.'
+          : 'Wren watches from the stair, grey to the second knuckle. She has her father\'s jaw and none of his hope.'
+        : '',
+      f.tamJoined ? 'Tam does not look at his uncle once.' : '',
+    ].filter(Boolean),
     choices: [
       { label: 'Report him to the Church', effect: { trust: { church: 1, barons: -1 }, flag: 'reportedCoyle', ledger: 'The Tally reports Baron Coyle\'s untithed barrels to the Church.' } },
       { label: 'Take his share and say nothing (+2 Ichor)', effect: { trust: { barons: 1, church: -1 }, ichor: 2, flag: 'tookBribe', ledger: 'The Tally takes Coyle\'s share and keeps his secret.' } },
@@ -156,9 +241,58 @@ export const EVENTS: Record<EventId, StoryEvent> = {
       'When the Sleeper is still again, the Limb has split clean open. Below it, lamplight: the Church\'s refinery in the Gut, and the warrens of the people who live there.',
       f.tookBribe ? 'Coyle\'s men saw who stood with them on the ledges. Some of them will remember.' : f.reportedCoyle ? 'Coyle lost his barrels, and his daughter\'s cure with them. He knows whose name to curse.' : '',
       f.motherSpared ? 'Somewhere below, the Chalk Mother is still singing.' : 'The Pilgrims have a new leader now, and a reason to hate you.',
+      f.tamJoined ? 'Tam Coyle looks back at the Limb once, and doesn\'t again.' : '',
+      f.brannocJoined ? 'Brannoc Reede keeps to the back of the line, where he can see everyone.' : '',
       'The Church sends word: the Tally will go down into the Gut. The debt is not finished with you.',
     ].filter(Boolean),
     choices: [{ label: 'Close the Ledger on Act 1', effect: { ledger: 'End of Act 1. The Tally goes down into the Gut.', endsAct: true } }],
+  },
+};
+
+/** A point where the road splits. The company takes exactly one road; the others happen without it. */
+export interface Road {
+  label: string;
+  /** The battle on this road. A road without one is chosen with a button and costs no fight. */
+  story?: StoryId;
+  trust?: Partial<Record<Faction, number>>;
+  flag: string;
+  /** Ledger line when the company takes this road. */
+  taken: string;
+  /** Ledger line when the company takes another road. */
+  notTaken: string;
+  /** Flag set when the company takes another road. */
+  notTakenFlag?: string;
+}
+
+export interface Branch {
+  title: string;
+  lead: string;
+  roads: Road[];
+}
+
+export const BRANCHES: Record<BranchId, Branch> = {
+  morning: {
+    title: 'Two contracts, one morning',
+    lead: 'Two contracts are nailed to the gate on the same morning, and the Tally can only be in one place. Whatever you leave, someone else will take.',
+    roads: [
+      {
+        label: 'Race the Lanterns to the shrine',
+        story: 'race',
+        trust: { church: 1 },
+        flag: 'roadRace',
+        taken: 'The Tally takes the Church\'s shrine contract, and races Vell\'s Lanterns for it.',
+        notTaken: 'Vell\'s Lanterns clear the Rib Hollow for the Church, unopposed, and are paid in full.',
+      },
+      {
+        label: 'Defend Coyle\'s holdfast',
+        story: 'holdfast',
+        trust: { barons: 1 },
+        flag: 'roadHoldfast',
+        taken: 'The Tally answers Baron Coyle\'s call: the Pilgrims are over his wall.',
+        notTaken: 'Coyle\'s holdfast holds against the Pilgrims, barely. Vell\'s Lanterns were on the road below and lent a hand. Coyle owes Ser Odile now.',
+        notTakenFlag: 'odileHelpedCoyle',
+      },
+    ],
   },
 };
 

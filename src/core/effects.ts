@@ -1,8 +1,8 @@
 // The primitive things that happen to units: damage, healing, death, being pushed or dragged.
 // Each records GameEvents so the view can animate them in order.
 import { inBounds, living, tileAt, unitAt } from './board';
-import { ENEMIES, RULES } from './data';
-import type { BattleState, DeathCause, EnemyKind, GameEvent, Pos, Unit } from './types';
+import { ENEMIES, NEUTRALS, RULES } from './data';
+import type { BattleState, DeathCause, EnemyKind, GameEvent, NeutralKind, Pos, Unit } from './types';
 
 export interface Ctx {
   s: BattleState;
@@ -49,6 +49,8 @@ export function addDread(u: Unit, amount: number): void {
 
 export function kill(c: Ctx, u: Unit, cause: DeathCause): void {
   if (u.dead) return;
+  // Some protected people are wanted alive: struck down, they are carried off instead.
+  if (cause === 'slain' && u.side === 'neutral' && NEUTRALS[u.kind as NeutralKind].carried) cause = 'taken';
   u.dead = true;
   u.deathCause = cause;
   c.s.strikes = c.s.strikes.filter((st) => st.by !== u.id);
