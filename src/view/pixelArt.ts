@@ -27,6 +27,8 @@ export const PALETTE: Record<string, string> = {
   I: '#9a9890', i: '#5f5d57', n: '#3a3935',
   // bile
   N: '#9bbf3a', M: '#5d7a1f',
+  // night and backdrop
+  D: '#0b0706', A: '#170e0b', a: '#24140f', Z: '#3b1d12', z: '#5a2a18',
   // the Quiet (purple)
   U: '#b493de', u: '#6f4f9a',
 };
@@ -105,6 +107,16 @@ export class Grid {
     this.px.splice(0, this.px.length, ...out);
     return this;
   }
+  /** Paint another grid onto this one at (x, y), skipping its clear pixels. */
+  stamp(src: Grid, x: number, y: number, flip = false): this {
+    for (let j = 0; j < src.h; j++)
+      for (let i = 0; i < src.w; i++) {
+        const c = src.get(flip ? src.w - 1 - i : i, j);
+        if (c) this.set(x + i, y + j, c, true);
+      }
+    return this;
+  }
+
   /** A one-pixel dark outline around everything painted. */
   outline(): this {
     const add: number[] = [];
@@ -426,12 +438,11 @@ export function toColors(g: Grid): string[] {
 
 const urlCache = new Map<string, string>();
 
-/** A sprite as an image URL, for the page around the board (member cards). Browser only. */
-export function spriteUrl(kind: string): string {
-  const cached = urlCache.get(kind);
+/** Any grid as an image URL, for the page around the board. Browser only; cached by key. */
+export function gridUrl(key: string, make: () => Grid): string {
+  const cached = urlCache.get(key);
   if (cached) return cached;
-  const make = UNIT_SPRITES[kind];
-  if (!make || typeof document === 'undefined') return '';
+  if (typeof document === 'undefined') return '';
   const g = make();
   const canvas = document.createElement('canvas');
   canvas.width = g.w;
@@ -444,6 +455,12 @@ export function spriteUrl(kind: string): string {
     ctx.fillRect(i % g.w, Math.floor(i / g.w), 1, 1);
   });
   const url = canvas.toDataURL('image/png');
-  urlCache.set(kind, url);
+  urlCache.set(key, url);
   return url;
+}
+
+/** A unit's sprite as an image URL (member cards). */
+export function spriteUrl(kind: string): string {
+  const make = UNIT_SPRITES[kind];
+  return make ? gridUrl(`unit-${kind}`, make) : '';
 }

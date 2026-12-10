@@ -2,7 +2,8 @@
 import { ACT_1, EVENTS, STORY } from '../core/act1';
 import { CAMPAIGN, FACTION_NAMES, canTakeContract, currentEvent, currentStep, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
 import { TRAITS, WOUNDS } from '../core/traits';
-import { spriteUrl } from './pixelArt';
+import { gridUrl, spriteUrl } from './pixelArt';
+import { SCENES } from './pixelScenes';
 import { ENEMIES, RULES, SQUAD } from '../core/data';
 import { MAPS } from '../core/scenarios';
 import type { EnemyKind } from '../core/types';
@@ -88,7 +89,9 @@ function titheCard(c: CampaignState): string {
 function eventCard(c: CampaignState): string {
   const id = currentEvent(c)!;
   const ev = EVENTS[id];
+  const scene = SCENES[id];
   return `<article class="event">
+    ${scene ? `<img class="scene" src="${gridUrl(`scene-${id}`, scene)}" alt="" width="448" height="224">` : ''}
     <h3>${esc(ev.title)}</h3>
     ${ev.text(c.flags).map((p) => `<p>${esc(p)}</p>`).join('')}
     <div class="choices">${ev.choices.map((ch, i) => `<button class="btn ${ev.choices.length === 1 ? 'primary' : ''}" type="button" data-choice="${i}">${esc(ch.label)}</button>`).join('')}</div>
