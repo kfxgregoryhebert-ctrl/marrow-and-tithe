@@ -140,7 +140,64 @@ export class App {
     this.showGate();
   }
 
-  private showGate() {
+  /** Which page the gate is showing: the same page re-rendered keeps its scroll; a new page starts at the top. */
+  private pageKey(): string {
+    const c = this.campaign;
+    if (c.report) return 'report';
+    if (this.briefing !== null) return `brief-${this.briefing}`;
+    return `${c.phase}-${c.step}-${c.titheDue ? 'tithe' : ''}`;
+  }
+
+  private lastPage = '';
+
+  /**
+   * Re-render the gate. When the page is the same one (a toggle, a tonic, a recruit), the thing the
+   * player clicked stays where it was on screen; when it's a new page (a scene, a report, a
+   * briefing), it opens at the top.
+   */
+  private showGate(clicked?: HTMLElement) {
+    const before = this.lastPage;
+    const anchor = clicked && document.body.dataset.screen === 'gate' ? this.anchorOf(clicked) : null;
+    const y = window.scrollY;
+    this.renderGatePage();
+    this.lastPage = this.pageKey();
+    if (before && before === this.lastPage) {
+      window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
+      if (anchor) this.restoreAnchor(anchor);
+    } else window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }
+
+  /**
+   * Ways to find the clicked thing (or what holds it) again after the page is rebuilt, each with where
+   * it sat on screen, most specific first.
+   */
+  private anchorOf(el: HTMLElement): { sel: string; top: number }[] {
+    const sels: string[] = [];
+    const tag = el.tagName.toLowerCase();
+    const data = Object.entries(el.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())}="${CSS.escape(v ?? '')}"]`).join('');
+    // The element's first class names what it is (a pill, a portrait slot); later classes are states that change.
+    if (data) sels.push(`${tag}${data}${el.classList[0] ? '.' + CSS.escape(el.classList[0]) : ''}`);
+    const holder = el.closest<HTMLElement>('[data-key]');
+    if (holder?.dataset.key) sels.push(`[data-key="${CSS.escape(holder.dataset.key)}"]`);
+    const section = el.closest<HTMLElement>('section, article, aside');
+    if (section && section.classList.length) sels.push(`${section.tagName.toLowerCase()}${[...section.classList].map((c) => '.' + CSS.escape(c)).join('')}`);
+    return sels.flatMap((sel) => {
+      const old = sel === sels[0] ? el : $('gate').querySelector<HTMLElement>(sel);
+      return old ? [{ sel, top: old.getBoundingClientRect().top }] : [];
+    });
+  }
+
+  private restoreAnchor(anchor: { sel: string; top: number }[]): boolean {
+    for (const a of anchor) {
+      const el = $('gate').querySelector<HTMLElement>(a.sel);
+      if (!el) continue;
+      window.scrollBy({ top: el.getBoundingClientRect().top - a.top, behavior: 'instant' as ScrollBehavior });
+      return true;
+    }
+    return false;
+  }
+
+  private renderGatePage() {
     document.body.dataset.screen = 'gate';
     $('where').textContent = 'Lantern Gate · build 0.8';
     $('status').innerHTML = gateStatus(this.campaign);
@@ -152,7 +209,6 @@ export class App {
     else renderGate($('gate'), c, this.gateNotice);
     this.gateNotice = '';
     this.save();
-    window.scrollTo({ top: 0 });
   }
 
   private showBattle(params: Parameters<Controller['start']>[0]) {
@@ -200,7 +256,7 @@ export class App {
     }
     if (d.tipOk) {
       markTip(d.tipOk);
-      this.showGate();
+      this.showGate(t);
       return;
     }
     if (d.onward !== undefined) {
@@ -241,6 +297,6 @@ export class App {
       if (toggleSquad(c, Number(d.squad)) === 'full') this.gateNotice = 'The squad is full: take someone out first.';
     } else if (d.fill !== undefined) fillSquad(c);
     else if (d.new !== undefined) this.campaign = newCampaign(Date.now() % 2147483646);
-    this.showGate();
+    this.showGate(t);
   }
 }
