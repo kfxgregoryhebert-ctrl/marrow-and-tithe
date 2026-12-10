@@ -19,8 +19,9 @@ When a rule changes, change `src/core/data.ts` (or the core logic), add or updat
   - `act1.ts` Act 1's script: the order of beats, story battles, events and their choices, and all their words. Writers can edit it without touching rules.
   - `traits.ts` traits (from the World Bible) and lasting wounds, as unit modifiers.
   - `campaign.ts` the company between battles: roster, Ichor stock, debt, the Tithe, contracts, relics, recruits, Ledger. Its numbers are in `CAMPAIGN` at the top.
-- `src/app.ts` — switches between Lantern Gate and battles, and saves the game in the browser (`localStorage`, key `marrow-and-tithe/save-v4`; bump the version when the save shape changes).
-- `src/view/` — presentation. `gate.ts` renders Lantern Gate. `BattleScene.ts` (Phaser) draws the board and animates events; `controller.ts` holds state, undo and selection; `panel.ts` renders the DOM side panel; `textures.ts` draws placeholder unit art in code.
+- `src/audio.ts` — all sound, generated with the Web Audio API (no sound files), plus per-player settings (sound on/off, guide done) in `localStorage`.
+- `src/app.ts` — switches between the title screen, Lantern Gate and battles, and saves the game in the browser (`localStorage`, key `marrow-and-tithe/save-v4`; bump the version when the save shape changes).
+- `src/view/` — presentation. `title.ts` the title screen and its drawn scene; `guide.ts` the first-battle guide; `gate.ts` renders Lantern Gate. `BattleScene.ts` (Phaser) draws the board and animates events; `controller.ts` holds state, undo and selection; `panel.ts` renders the DOM side panel; `textures.ts` draws placeholder unit art in code.
 - `tests/` — Vitest tests for the rules.
 
 ## Commands

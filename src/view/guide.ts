@@ -1,0 +1,96 @@
+// The battle guide: short prompts through the first contract, once per player.
+// Each step moves on when the player does what it describes, or when they press Next.
+import { loadSettings, saveSettings } from '../audio';
+
+export type GuideSignal = 'move' | 'ability' | 'endTurn';
+
+interface Step {
+  title: string;
+  text: string;
+  /** What the player does to finish this step. */
+  until: GuideSignal;
+}
+
+const STEPS: Step[] = [
+  {
+    title: 'Move',
+    text: 'Your three debtors stand at the bottom of the board. Gold squares show where the selected one can walk: tap one. Each member has 2 actions a round, to move or to use an ability.',
+    until: 'move',
+  },
+  {
+    title: 'Read the red lines',
+    text: 'Each red line is an enemy\'s next strike. It lands on the red tile at the start of the enemy turn, on whoever stands there. Coyle\'s tappers, the hooded men with buckets, cannot move: stand between them and danger, or deal with the attacker.',
+    until: 'move',
+  },
+  {
+    title: 'Break their strikes',
+    text: 'An enemy that is shoved or hooked loses its strike. Shove one into a pit and it dies. Pick Shove (Bone-Warden) or Hook (Tithe-Collector) in the panel, then a white square.',
+    until: 'ability',
+  },
+  {
+    title: 'End the turn',
+    text: 'When everyone has acted, press End turn. Enemies strike, then move and show their next strikes. You can Undo any action before you end the turn.',
+    until: 'endTurn',
+  },
+  {
+    title: 'Purple lines and gold abilities',
+    text: 'Purple lines add Quieting instead of damage. At 4 a member turns to chalk for good, so kill the Pilgrim Chanters early. Gold abilities are your strongest, but each costs Ichor and adds Quieting too. Win the battle to finish the guide.',
+    until: 'endTurn',
+  },
+];
+
+const $ = (id: string) => document.getElementById(id)!;
+
+export class Guide {
+  private step = 0;
+  active = false;
+
+  constructor() {
+    $('guide').addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+      if (!b) return;
+      if (b.dataset.guide === 'next') this.next();
+      else if (b.dataset.guide === 'skip') this.finish();
+    });
+  }
+
+  /** Start the guide if this player hasn't finished or skipped it. */
+  begin(): void {
+    this.active = !loadSettings().guideDone;
+    this.step = 0;
+    this.render();
+  }
+
+  stop(): void {
+    this.active = false;
+    this.render();
+  }
+
+  signal(s: GuideSignal): void {
+    if (this.active && STEPS[this.step]?.until === s) this.next();
+  }
+
+  private next(): void {
+    this.step++;
+    if (this.step >= STEPS.length) this.finish();
+    else this.render();
+  }
+
+  finish(): void {
+    const settings = loadSettings();
+    settings.guideDone = true;
+    saveSettings(settings);
+    this.stop();
+  }
+
+  private render(): void {
+    const el = $('guide');
+    if (!this.active) {
+      el.hidden = true;
+      return;
+    }
+    const st = STEPS[this.step];
+    el.hidden = false;
+    el.innerHTML = `<div class="guide-head"><b>${this.step + 1} of ${STEPS.length} · ${st.title}</b><span><button class="link" type="button" data-guide="next">${this.step === STEPS.length - 1 ? 'Done' : 'Next'}</button><button class="link" type="button" data-guide="skip">Skip the guide</button></span></div><p>${st.text}</p>`;
+  }
+}

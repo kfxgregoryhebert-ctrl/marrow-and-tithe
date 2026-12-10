@@ -14,12 +14,17 @@
       <header>
         <div>
           <h1>Marrow &amp; Tithe</h1>
-          <p class="sub" id="where">Lantern Gate · build 0.4</p>
+          <p class="sub" id="where">Lantern Gate · build 0.5</p>
         </div>
-        <div class="status" id="status"></div>
+        <div class="hdr-right">
+          <div class="status" id="status"></div>
+          <div class="hdr-ctl"><button class="link" type="button" id="sound-btn">Sound: on</button><button class="link" type="button" id="menu-btn">Title screen</button></div>
+        </div>
       </header>
+      <section id="title" class="title" hidden></section>
       <section id="gate" class="gate" hidden></section>
       <div class="game" id="battle">
+        <div id="guide" class="guide" hidden></div>
         <div class="boardwrap">
           <div id="board"></div>
           <div id="end" class="end" hidden></div>
@@ -29,6 +34,7 @@
           <div class="card" id="card"></div>
           <div class="acts" id="acts"></div>
           <div class="row">
+            <div class="quick" id="quick"></div>
             <button class="btn" id="undo" type="button">Undo</button>
             <button class="btn primary" id="end-turn" type="button">End turn</button>
           </div>

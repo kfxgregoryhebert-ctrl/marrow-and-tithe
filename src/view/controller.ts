@@ -21,6 +21,8 @@ export class Controller {
   about: Record<number, string> = {};
   private history: BattleState[] = [];
   private listeners: (() => void)[] = [];
+  /** Told about each action the player takes, for the battle guide. */
+  onAction: (kind: 'move' | 'ability' | 'endTurn') => void = () => {};
 
   constructor(private scene: BattleScene) {}
 
@@ -125,6 +127,7 @@ export class Controller {
       events = performAbility(this.state, id, this.mode as AbilityId, p);
     }
     if (!events.length) return;
+    this.onAction(this.mode === 'move' ? 'move' : 'ability');
     this.history.push(before);
     await this.animate(events, paths);
     this.selectReady();
@@ -136,6 +139,7 @@ export class Controller {
     this.history = [];
     this.mode = null;
     const events = endTurn(this.state);
+    this.onAction('endTurn');
     await this.animate(events);
     this.selectReady();
     this.changed();

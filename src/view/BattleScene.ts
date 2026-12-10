@@ -249,8 +249,12 @@ export class BattleScene extends Phaser.Scene {
    * Play events in order. `paths` gives the walked route for voluntary moves.
    * `before` is the state as it was before the events, used to create tokens for spawns.
    */
+  /** Called for every event as it starts to play, for sound. */
+  onEvent: (e: GameEvent) => void = () => {};
+
   async play(events: GameEvent[], after: BattleState, paths: Map<number, Pos[]> = new Map()): Promise<void> {
     for (const e of events) {
+      this.onEvent(e);
       switch (e.type) {
         case 'move':
         case 'enemyMove': {

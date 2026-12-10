@@ -5,6 +5,9 @@ import type { BattleState } from './core/types';
 import { TRAITS, WOUNDS, type WoundId } from './core/traits';
 import type { Controller } from './view/controller';
 import { gateStatus, renderGate } from './view/gate';
+import { renderTitle } from './view/title';
+import { Guide } from './view/guide';
+import { loadSettings, saveSettings, sound } from './audio';
 
 const SAVE_KEY = 'marrow-and-tithe/save-v4';
 
@@ -20,10 +23,17 @@ const $ = (id: string) => document.getElementById(id)!;
 export class App {
   campaign!: CampaignState;
   private battleName = '';
+  private guide = new Guide();
 
   constructor(private ctl: Controller) {
     $('gate').hidden = false;
+    $('title').hidden = false;
     $('gate').addEventListener('click', (e) => this.onGateClick(e));
+    $('title').addEventListener('click', (e) => this.onTitleClick(e));
+    $('sound-btn').addEventListener('click', () => this.toggleSound());
+    $('menu-btn').addEventListener('click', () => this.showTitle());
+    this.updateSoundLabel();
+    ctl.onAction = (kind) => this.guide.signal(kind);
     ctl.onChange(() => {
       if (document.body.dataset.screen === 'battle') this.save();
     });
@@ -34,8 +44,17 @@ export class App {
     return { campaign: this.campaign, battle: onBattle ? this.ctl.state : undefined, battleLog: onBattle ? this.ctl.log : undefined, battleName: onBattle ? this.battleName : undefined };
   }
 
+  /** Open on the title screen, unless the page is being reloaded mid-game (then resume where it was). */
   boot(data?: unknown) {
-    const saved = this.isSave(data) ? data : this.load();
+    if (this.isSave(data)) {
+      this.resume(data);
+      return;
+    }
+    this.showTitle();
+  }
+
+  private resume(given?: SaveData | null) {
+    const saved = given ?? this.load();
     if (saved) {
       this.campaign = saved.campaign;
       if (saved.campaign.phase === 'battle' && saved.battle) {
@@ -69,9 +88,52 @@ export class App {
     }
   }
 
+  private toggleSound() {
+    const s = loadSettings();
+    s.sound = !s.sound;
+    saveSettings(s);
+    sound.setEnabled(s.sound);
+    if (s.sound) sound.play('ui');
+    this.updateSoundLabel();
+    if (document.body.dataset.screen === 'title') this.showTitle();
+  }
+
+  private updateSoundLabel() {
+    $('sound-btn').textContent = `Sound: ${loadSettings().sound ? 'on' : 'off'}`;
+  }
+
+  showTitle() {
+    document.body.dataset.screen = 'title';
+    const saved = this.load();
+    renderTitle($('title'), saved?.campaign ?? null, loadSettings().sound);
+    window.scrollTo({ top: 0 });
+  }
+
+  private onTitleClick(e: Event) {
+    const t = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+    if (!t) return;
+    sound.play('ui');
+    const d = t.dataset;
+    const confirmBox = $('title').querySelector<HTMLElement>('.confirm');
+    if (d.continue !== undefined) this.resume();
+    else if (d.sound !== undefined) this.toggleSound();
+    else if (d.newrun !== undefined) {
+      const saved = this.load();
+      if (saved && saved.campaign.phase !== 'over' && saved.campaign.phase !== 'complete' && confirmBox) confirmBox.hidden = false;
+      else this.startNew();
+    } else if (d.newrunYes !== undefined) this.startNew();
+    else if (d.newrunNo !== undefined && confirmBox) confirmBox.hidden = true;
+  }
+
+  private startNew() {
+    this.campaign = newCampaign(Date.now() % 2147483646);
+    sound.play('page');
+    this.showGate();
+  }
+
   private showGate() {
     document.body.dataset.screen = 'gate';
-    $('where').textContent = 'Lantern Gate · build 0.4';
+    $('where').textContent = 'Lantern Gate · build 0.5';
     $('status').innerHTML = gateStatus(this.campaign);
     renderGate($('gate'), this.campaign);
     this.save();
@@ -80,12 +142,15 @@ export class App {
 
   private showBattle(params: Parameters<Controller['start']>[0]) {
     document.body.dataset.screen = 'battle';
-    $('where').textContent = `${this.battleName} · build 0.4`;
+    $('where').textContent = `${this.battleName} · build 0.5`;
     this.ctl.names = Object.fromEntries(this.campaign.members.map((m) => [m.id, m.name]));
     this.ctl.about = Object.fromEntries(
       this.campaign.members.map((m) => [m.id, [`${TRAITS[m.trait].name}: ${TRAITS[m.trait].effect}`, ...m.wounds.map((w) => `${WOUNDS[w].name}: ${WOUNDS[w].effect}`)].join(' ')]),
     );
     this.ctl.start(params);
+    // The guide runs in the first contract only.
+    if (this.campaign.active?.story === 'ledges') this.guide.begin();
+    else this.guide.stop();
     this.save();
     window.scrollTo({ top: 0 });
   }
@@ -93,6 +158,8 @@ export class App {
   /** Called from the battle's end screen. */
   returnFromBattle() {
     if (this.campaign.phase !== 'battle' || this.ctl.state.phase === 'player') return;
+    if (this.ctl.state.phase === 'won' && this.campaign.active?.story === 'ledges' && this.guide.active) this.guide.finish();
+    this.guide.stop();
     finishBattle(this.campaign, this.ctl.state);
     this.showGate();
   }
@@ -102,6 +169,7 @@ export class App {
     if (!t || t.disabled) return;
     const c = this.campaign;
     const d = t.dataset;
+    sound.play(d.tonic || d.treat || d.tithe === 'ichor' ? 'ichor' : d.choice !== undefined || d.contract ? 'page' : 'ui');
     // Abandoning asks first, in the page itself (browser confirm dialogs are blocked here).
     const confirmBox = $('gate').querySelector<HTMLElement>('.abandon .confirm');
     if (d.abandon !== undefined && confirmBox) {

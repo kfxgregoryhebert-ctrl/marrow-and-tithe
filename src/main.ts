@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
 import './style.css';
 import { App } from './app';
+import { loadSettings, sound, type Sfx } from './audio';
+import { ABILITIES } from './core/data';
+import type { GameEvent } from './core/types';
 import { BattleScene, TILE } from './view/BattleScene';
 import { Controller } from './view/controller';
 import { bindPanel } from './view/panel';
@@ -23,6 +26,46 @@ new Phaser.Game({
 // Hot-reload support for the published page: keep the company across reloads of the same build.
 type Hot = { snapshot?: (fn: () => unknown) => void; ready?: (fn: (d: unknown) => void) => void; data?: unknown };
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
+
+/** Which sound each battle event makes. */
+function sfxFor(e: GameEvent): Sfx | null {
+  switch (e.type) {
+    case 'move':
+    case 'enemyMove':
+      return 'move';
+    case 'bump':
+    case 'damage':
+      return 'hit';
+    case 'strikeLands':
+      return 'strike';
+    case 'heal':
+      return 'heal';
+    case 'death':
+      return e.cause === 'fell' ? 'fall' : e.cause === 'quiet' ? 'quiet' : 'death';
+    case 'quieting':
+      return e.byEnemy ? 'quiet' : null;
+    case 'ability':
+      return ABILITIES[e.ability].ichor ? 'ichor' : null;
+    case 'collapse':
+      return 'spasm';
+    case 'crack':
+      return 'crack';
+    case 'spawn':
+      return 'spawn';
+    case 'phase':
+      return e.phase === 'won' ? 'win' : e.phase === 'lost' ? 'lose' : null;
+    default:
+      return null;
+  }
+}
+
+sound.enabled = loadSettings().sound;
+// Browsers allow sound only after a click or tap.
+window.addEventListener('pointerdown', () => sound.unlock(), { capture: true });
+scene.onEvent = (e) => {
+  const s = sfxFor(e);
+  if (s) sound.play(s);
+};
 
 scene.whenReady().then(() => {
   const ctl = new Controller(scene);
