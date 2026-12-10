@@ -1,3 +1,4 @@
+import { RULES } from '../src/core/data';
 import { ACT_1, STORY } from '../src/core/act1';
 import { createBattle, endTurn } from '../src/core/battle';
 import {
@@ -183,10 +184,10 @@ describe('battles carry over', () => {
     const u = b.units.find((x) => x.memberId === c.members[0].id)!;
     expect(u.hp).toBe(5);
     expect(u.quieting).toBe(2);
-    expect(b.ichor).toBe(CAMPAIGN.battleIchor);
+    expect(b.ichor).toBe(RULES.battleIchorStart); // the battle's own, however much the company holds
   });
 
-  it('spent Ichor leaves the stock, and the company rests after a win', () => {
+  it('battle Ichor never touches the stock, and the company rests after a win', () => {
     const c = newCampaign(7);
     advanceTo(c, 'story', 'ledges');
     const b = startBattle(c);
@@ -194,7 +195,7 @@ describe('battles carry over', () => {
     const hurt = b.units.find((u) => u.side === 'squad')!;
     hurt.hp = 2;
     finishBattle(c, win(b));
-    expect(c.ichor).toBe(CAMPAIGN.startingIchor + 1 - 2 + STORY.ledges.reward); // +1 from the refinery background
+    expect(c.ichor).toBe(CAMPAIGN.startingIchor + 1 + STORY.ledges.reward); // +1 from the refinery background
     const m = c.members.find((x) => x.id === hurt.memberId)!;
     expect(m.hp).toBe(Math.min(m.maxHp, 2 + Math.ceil(m.maxHp * CAMPAIGN.restHealFraction)));
   });
@@ -241,10 +242,10 @@ describe('the Tithe', () => {
 
   it('paying in Ichor costs the Tithe, adds interest and moves on to the Spasm', () => {
     const c = atTithe();
-    c.ichor = 10;
+    c.ichor = CAMPAIGN.firstTithe + 3;
     const debt = c.debt;
     expect(payTitheIchor(c)).toBe(true);
-    expect(c.ichor).toBe(10 - CAMPAIGN.firstTithe);
+    expect(c.ichor).toBe(3);
     expect(c.debt).toBe(debt + Math.round(debt * CAMPAIGN.debtInterest));
     expect(currentStep(c)).toEqual({ kind: 'event', id: 'pennLedger' });
   });
@@ -283,7 +284,9 @@ describe('the Ichor economy', () => {
 
   it('at average pay, with nothing spent, the first Tithe takes most of the stock', () => {
     const optional = (CAMPAIGN.rewardMin + CAMPAIGN.rewardMax) / 2;
-    const before = CAMPAIGN.startingIchor + STORY.ledges.reward + STORY.race.reward + optional + STORY.mother.reward;
+    // One road through Act 1 to the Tithe: ledges, race, one optional contract, the fouled works, the lines, the Mother.
+    const before = CAMPAIGN.startingIchor + STORY.ledges.reward + STORY.race.reward + optional
+      + STORY.fouled.reward + STORY.lines.reward + STORY.mother.reward;
     const after = before - CAMPAIGN.firstTithe;
     expect(after).toBeGreaterThanOrEqual(0);
     expect(after).toBeLessThanOrEqual(before / 2);

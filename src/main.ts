@@ -49,6 +49,7 @@ function sfxFor(e: GameEvent): Sfx | null {
     case 'collapse':
       return 'spasm';
     case 'valve':
+    case 'ichorGain':
       return 'ichor';
     case 'crack':
       return 'crack';

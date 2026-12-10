@@ -131,8 +131,11 @@ describe('Ichor, Quieting and Dread', () => {
     const s = battle(['T...H...', '........', '.......I']);
     const t = first(s, 'tithe');
     t.quieting = RULES.maxQuieting - 1;
+    const husk = first(s, 'husk');
     performAbility(s, t.id, 'toll', { x: 4, y: 0 });
-    expect(s.ichor).toBe(RULES.ichorPool - 1);
+    // Spent 1; the Husk it killed gave 1 back.
+    expect(husk.dead).toBe(true);
+    expect(s.ichor).toBe(RULES.ichorPool - 1 + RULES.ichorPerKill);
     expect(t.dead).toBe(true);
     expect(t.deathCause).toBe('quiet');
     expect(s.tiles[0][0]).toBe('wall');
@@ -534,5 +537,35 @@ describe('the cart road', () => {
       endTurn(s);
       expect(s.tiles[1].includes('crack')).toBe(false);
     }
+  });
+});
+
+describe('battle Ichor', () => {
+  it('every enemy killed, struck down or fallen, gives 1 Ichor, up to the pool', () => {
+    const { state: s } = createBattle(
+      { name: 't', map: ['.O...', '.....', '.....'], squad: [{ kind: 'warden', x: 1, y: 2 }], enemies: [{ kind: 'husk', x: 1, y: 1 }, { kind: 'husk', x: 4, y: 0 }], spawnRounds: [] },
+      1,
+    );
+    const w = s.units.find((u) => u.kind === 'warden')!;
+    const h = s.units.filter((u) => u.kind === 'husk')[0];
+    h.x = 1;
+    h.y = 1;
+    w.x = 1;
+    w.y = 2;
+    s.ichor = 2;
+    s.units.filter((u) => u.kind === 'husk')[1].x = 4;
+    s.units.filter((u) => u.kind === 'husk')[1].y = 2;
+    const ev = performAbility(s, w.id, 'shove', { x: 1, y: 1 });
+    expect(h.dead).toBe(true);
+    expect(s.ichor).toBe(3);
+    expect(ev.some((e) => e.type === 'ichorGain')).toBe(true);
+    s.ichor = RULES.ichorPool;
+    const other = s.units.find((u) => u.kind === 'husk' && !u.dead)!;
+    other.hp = 1;
+    w.x = other.x - 1;
+    w.y = other.y;
+    w.ap = 2;
+    performAbility(s, w.id, 'strike', { x: other.x, y: other.y });
+    expect(s.ichor).toBe(RULES.ichorPool);
   });
 });

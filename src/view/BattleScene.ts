@@ -627,6 +627,15 @@ export class BattleScene extends Phaser.Scene {
         case 'ability':
           await this.playAbility(e);
           break;
+        case 'ichorGain': {
+          // The dead bleed: a gold drop rises toward the squad's purse.
+          const t = this.tokens.get(e.unit);
+          if (t) {
+            this.floatText(t.root.x, t.root.y - 30, `+${e.amount} Ichor`, '#f0b72f');
+            this.motes({ x: Math.round((t.root.x - TILE / 2) / TILE), y: Math.round((t.root.y - TILE / 2) / TILE) }, { x: Math.round((t.root.x - TILE / 2) / TILE), y: -1 }, C.ichor);
+          }
+          break;
+        }
         case 'strikeLands':
           await this.playStrike(e, after);
           break;

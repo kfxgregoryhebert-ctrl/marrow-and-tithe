@@ -61,6 +61,12 @@ export function kill(c: Ctx, u: Unit, cause: DeathCause): void {
     for (const a of living(c.s, 'squad')) if (!a.mods?.fearless) addDread(a, RULES.dreadOnProtectedLost);
   } else {
     for (const a of living(c.s, 'squad')) addDread(a, RULES.dreadOnEnemyKilled);
+    // Every kill bleeds a little Ichor the squad can use this battle.
+    const gain = Math.min(RULES.ichorPerKill, RULES.ichorPool - c.s.ichor);
+    if (gain > 0) {
+      c.s.ichor += gain;
+      c.events.push({ type: 'ichorGain', unit: u.id, amount: gain });
+    }
   }
 }
 

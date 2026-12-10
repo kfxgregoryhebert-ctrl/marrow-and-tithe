@@ -3,7 +3,7 @@
 // recorded in the Combat Rules Sheet's campaign section.
 import { ACT_1, BRANCHES, EVENTS, OPTIONAL_TITLES, STORY, STORY_MEMBERS, type BranchId, type EventId, type Faction, type Protected, type Step, type StoryId, type StoryMemberId } from './act1';
 import type { BattleOptions, Scenario } from './battle';
-import { SQUAD } from './data';
+import { RULES, SQUAD } from './data';
 import { MAPS, type BattleMap } from './scenarios';
 import { TRAITS, WOUNDS, mergeMods, type TraitId, type WoundId } from './traits';
 import type { BattleState, EnemyKind, Objective, SquadKind } from './types';
@@ -14,9 +14,8 @@ export const CAMPAIGN = {
   startingIchor: 5,
   startingDebt: 300,
   /** Most Ichor a squad can carry into one battle. */
-  battleIchor: 5,
   /** Act 1's Tithe takes most of the stock, as the Story Outline says. */
-  firstTithe: 10,
+  firstTithe: 15,
   titheIncrease: 2,
   /** Ichor an optional contract pays, inclusive range. */
   rewardMin: 1,
@@ -670,7 +669,8 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
       theme: map.theme,
     },
     options: {
-      ichor: Math.min(c.ichor, CAMPAIGN.battleIchor),
+      // Battle Ichor is the battle's own: it starts the same every fight and never touches the stock.
+      ichor: RULES.battleIchorStart,
       members: members.map((m) => {
         c.battleDread ??= {};
         // Trait and wounds become modifiers; some change the squad's starting Dread or actions.
@@ -708,8 +708,6 @@ export function takeContract(c: CampaignState, contractId: number): { scenario: 
 export function finishBattle(c: CampaignState, b: BattleState): void {
   const contract = c.active;
   if (!contract) return;
-  const brought = Math.min(c.ichor, CAMPAIGN.battleIchor);
-  c.ichor -= brought - b.ichor;
   c.day += 2;
 
   for (const u of b.units) {

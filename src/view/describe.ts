@@ -48,6 +48,8 @@ export function describe(e: GameEvent, s: BattleState): string | null {
       return `${name(e.unit)} does not budge.`;
     case 'round':
       return `Round ${e.round}.`;
+    case 'ichorGain':
+      return `${name(e.unit)} bleeds out: +${e.amount} Ichor for the squad.`;
     case 'valve':
       return 'A valve is shut. The chalk stops rising there.';
     case 'phase':

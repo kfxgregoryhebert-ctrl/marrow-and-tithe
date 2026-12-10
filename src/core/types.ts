@@ -149,6 +149,7 @@ export type GameEvent =
   | { type: 'quieting'; unit: number; level: number; byEnemy?: boolean }
   | { type: 'unmoved'; unit: number }
   | { type: 'valve'; at: Pos }
+  | { type: 'ichorGain'; unit: number; amount: number }
   | { type: 'enemyMove'; unit: number; from: Pos; to: Pos }
   | { type: 'round'; round: number }
   | { type: 'phase'; phase: Phase };

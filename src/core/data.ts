@@ -11,7 +11,12 @@ export const RULES = {
   dreadOnAllyLost: 2,
   dreadOnProtectedLost: 1,
   dreadOnEnemyKilled: -1,
+  /** The most battle Ichor the squad can hold. */
   ichorPool: 5,
+  /** Battle Ichor at the start of every fight. It is the battle's own, never the company's stock. */
+  battleIchorStart: 2,
+  /** Battle Ichor gained for every enemy killed (struck down or fallen), up to the pool. */
+  ichorPerKill: 1,
   maxQuieting: 4,
   quietingBonusAt: 2,
   quietingDamageBonus: 1,
