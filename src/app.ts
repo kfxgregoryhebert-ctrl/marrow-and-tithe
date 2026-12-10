@@ -1,6 +1,6 @@
 // The app: one company (campaign) moving between Lantern Gate and battles.
 // Saves to the browser after every change so a reload picks up where you left off.
-import { choose, chooseRoad, toggleRest, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, recruit, skipOptional, takeContract, tonic, type CampaignState } from './core/campaign';
+import { choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, recruit, skipOptional, takeContract, tonic, type CampaignState } from './core/campaign';
 import type { BattleState } from './core/types';
 import { TRAITS, WOUNDS, type WoundId } from './core/traits';
 import type { Controller } from './view/controller';
@@ -21,6 +21,8 @@ export interface SaveData {
 const $ = (id: string) => document.getElementById(id)!;
 
 export class App {
+  /** A one-off message for the squad bar ("the squad is full"), cleared on the next render. */
+  private gateNotice = '';
   campaign!: CampaignState;
   private battleName = '';
   private guide = new Guide();
@@ -135,7 +137,8 @@ export class App {
     document.body.dataset.screen = 'gate';
     $('where').textContent = 'Lantern Gate · build 0.7';
     $('status').innerHTML = gateStatus(this.campaign);
-    renderGate($('gate'), this.campaign);
+    renderGate($('gate'), this.campaign, this.gateNotice);
+    this.gateNotice = '';
     this.save();
     window.scrollTo({ top: 0 });
   }
@@ -199,7 +202,10 @@ export class App {
     else if (d.choice !== undefined) choose(c, Number(d.choice));
     else if (d.skip !== undefined) skipOptional(c);
     else if (d.road !== undefined) chooseRoad(c, Number(d.road));
-    else if (d.rest) toggleRest(c, Number(d.rest));
+    else if (d.squad) {
+      e.preventDefault(); // the toggle sits in a row that would otherwise open or close
+      if (toggleSquad(c, Number(d.squad)) === 'full') this.gateNotice = 'The squad is full: take someone out first.';
+    } else if (d.fill !== undefined) fillSquad(c);
     else if (d.new !== undefined) this.campaign = newCampaign(Date.now() % 2147483646);
     this.showGate();
   }

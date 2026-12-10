@@ -24,6 +24,8 @@ export const CAMPAIGN = {
   /** Interest added to the debt at every Tithe, as a fraction. */
   debtInterest: 0.15,
   debtPaidPerContract: 10,
+  /** How many members go into a battle. */
+  squadSize: 3,
   /** Interest the debt gathers over every battle's days, as a fraction: it keeps pace with the pay, by design. */
   battleInterest: 0.03,
   /** Optional contracts cost time: this many marks of interest accrue while the company works. */
@@ -63,8 +65,10 @@ export interface Member {
   wounds: WoundId[];
   /** Set for the named people who join in the story. */
   story?: StoryMemberId;
-  /** Held back from the next battle (when the company has more members than a squad holds). */
+  /** Old saves: held back from the next battle. Replaced by `inSquad`. */
   resting?: boolean;
+  /** Chosen to go into the next battle. */
+  inSquad?: boolean;
 }
 
 export interface Contract {
@@ -263,6 +267,9 @@ function join(c: CampaignState, m: Member) {
     m.maxHp += CAMPAIGN.relicHp;
     m.hp += CAMPAIGN.relicHp;
   }
+  // A newcomer takes an empty place in the squad if there is one; otherwise waits at the gate.
+  normalizeSquad(c);
+  m.inSquad = c.members.filter((x) => x.inSquad).length < CAMPAIGN.squadSize;
   c.members.push(m);
 }
 
@@ -439,25 +446,45 @@ export function chooseRoad(c: CampaignState, index: number): boolean {
 }
 
 /** The members who go into the next battle: those not held back first, in roster order. */
-export function fielded(c: CampaignState, size = 3): Member[] {
-  return [...c.members.filter((m) => !m.resting), ...c.members.filter((m) => m.resting)].slice(0, size);
+/**
+ * Saves from before the squad toggle chose the squad by roster order and a "held back" mark.
+ * Turn that into the toggle once; with no more members than a squad holds, everyone goes.
+ */
+export function normalizeSquad(c: CampaignState): void {
+  if (c.members.some((m) => m.inSquad === undefined)) {
+    const old = [...c.members.filter((m) => !m.resting), ...c.members.filter((m) => m.resting)].slice(0, CAMPAIGN.squadSize);
+    for (const m of c.members) {
+      m.inSquad = old.includes(m);
+      delete m.resting;
+    }
+  }
+  if (c.members.length <= CAMPAIGN.squadSize) for (const m of c.members) m.inSquad = true;
 }
 
-/**
- * Hold a member back from the next battle, or send them in. Sending someone in who isn't
- * going holds back the last of those who are, so the squad stays full.
- */
-export function toggleRest(c: CampaignState, memberId: number): boolean {
+/** The members who go into the next battle: exactly those chosen, in roster order. */
+export function fielded(c: CampaignState, size: number = CAMPAIGN.squadSize): Member[] {
+  normalizeSquad(c);
+  return c.members.filter((m) => m.inSquad).slice(0, size);
+}
+
+/** Put a member into the squad or take them out. A full squad refuses a newcomer: take someone out first. */
+export function toggleSquad(c: CampaignState, memberId: number): 'in' | 'out' | 'full' | 'none' {
   const m = c.members.find((x) => x.id === memberId);
-  if (!m || c.phase !== 'gate') return false;
-  const going = fielded(c);
-  if (going.some((x) => x.id === m.id)) m.resting = true;
-  else {
-    const out = going[going.length - 1];
-    if (out) out.resting = true;
-    m.resting = false;
+  if (!m || c.phase !== 'gate') return 'none';
+  normalizeSquad(c);
+  if (m.inSquad) {
+    m.inSquad = false;
+    return 'out';
   }
-  return true;
+  if (fielded(c).length >= CAMPAIGN.squadSize) return 'full';
+  m.inSquad = true;
+  return 'in';
+}
+
+/** Fill any empty places in the squad from those waiting at the gate, in roster order. */
+export function fillSquad(c: CampaignState): void {
+  normalizeSquad(c);
+  for (const m of c.members) if (!m.inSquad && fielded(c).length < CAMPAIGN.squadSize) m.inSquad = true;
 }
 
 /** Two optional contracts from rival factions. Taking one moves trust; skipping moves on. */

@@ -17,7 +17,8 @@ import {
   tithe,
   tonic,
   fielded,
-  toggleRest,
+  toggleSquad,
+  fillSquad,
   charterLines,
   nessLine,
   chooseRoad,
@@ -353,13 +354,13 @@ describe('the expanded Act 1', () => {
     expect(c.flags.wrenTaken).toBe(true);
   });
 
-  it('only three members go into battle; a member can be held back', () => {
+  it('only three members go into battle; a member taken out stays at the gate', () => {
     const c = newCampaign(7);
     advanceTo(c, 'event', 'tamAsk');
     choose(c, 0);
     expect(fielded(c)).toHaveLength(3);
     const first = c.members[0];
-    toggleRest(c, first.id);
+    expect(toggleSquad(c, first.id)).toBe('out');
     expect(fielded(c).map((m) => m.id)).not.toContain(first.id);
     const t = takeContract(c, c.offers[0].id)!;
     expect(t.options.members!.map((m) => m.memberId)).not.toContain(first.id);
@@ -375,17 +376,53 @@ describe('the expanded Act 1', () => {
 });
 
 describe('choosing the squad', () => {
-  it('sending in someone who is staying back holds back the last of the squad', () => {
+  it('a newcomer waits at the gate when the squad is full', () => {
     const c = newCampaign(7);
     advanceTo(c, 'event', 'tamAsk');
     choose(c, 0);
     const tam = c.members.find((m) => m.story === 'tam')!;
+    expect(tam.inSquad).toBe(false);
     expect(fielded(c).map((m) => m.id)).not.toContain(tam.id);
-    const last = fielded(c)[2];
-    toggleRest(c, tam.id);
-    expect(fielded(c).map((m) => m.id)).toContain(tam.id);
-    expect(fielded(c).map((m) => m.id)).not.toContain(last.id);
+  });
+
+  it('a full squad refuses a member until someone is taken out; nobody is swapped behind your back', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'event', 'tamAsk');
+    choose(c, 0);
+    const tam = c.members.find((m) => m.story === 'tam')!;
+    const before = fielded(c).map((m) => m.id);
+    expect(toggleSquad(c, tam.id)).toBe('full');
+    expect(fielded(c).map((m) => m.id)).toEqual(before);
+    toggleSquad(c, before[1]);
+    expect(toggleSquad(c, tam.id)).toBe('in');
+    expect(fielded(c).map((m) => m.id)).toEqual([before[0], before[2], tam.id]);
+  });
+
+  it('a squad can go in short, and filling it takes those waiting in roster order', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'event', 'tamAsk');
+    choose(c, 0);
+    toggleSquad(c, c.members[0].id);
+    toggleSquad(c, c.members[1].id);
+    expect(fielded(c)).toHaveLength(1);
+    fillSquad(c);
     expect(fielded(c)).toHaveLength(3);
+  });
+
+  it('with three members or fewer, everyone goes', () => {
+    const c = newCampaign(7);
+    toggleSquad(c, c.members[0].id);
+    expect(fielded(c)).toHaveLength(3);
+  });
+
+  it('an old save (held back by roster order) becomes the same squad, by toggle', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'event', 'tamAsk');
+    choose(c, 0);
+    for (const m of c.members) delete m.inSquad;
+    c.members[0].resting = true;
+    expect(fielded(c).map((m) => m.name)).toEqual([c.members[1].name, c.members[2].name, c.members[3].name]);
+    expect(c.members[0].inSquad).toBe(false);
   });
 });
 

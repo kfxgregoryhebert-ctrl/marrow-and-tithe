@@ -8,7 +8,7 @@ import { SCENES } from './pixelScenes';
 import { EVENT_PORTRAIT, PORTRAITS, PORTRAIT_NAMES } from './portraits';
 import { ENEMIES, RULES, SQUAD } from '../core/data';
 import { MAPS, type BattleMap } from '../core/scenarios';
-import type { EnemyKind } from '../core/types';
+import type { EnemyKind, SquadKind } from '../core/types';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -25,19 +25,18 @@ function memberCard(c: CampaignState, m: Member, going: boolean): string {
   const wounds = m.wounds
     .map((w) => `<div class="wound"><span><b>${WOUNDS[w].name}.</b> ${WOUNDS[w].effect}</span><button class="btn small" type="button" data-treat="${m.id}" data-wound="${w}" ${c.ichor >= CAMPAIGN.treatCost ? '' : 'disabled'}>Treat (${CAMPAIGN.treatCost} Ichor)</button></div>`)
     .join('');
-  const many = c.members.length > 3;
-  const squad = fielded(c);
-  const swap = squad[squad.length - 1];
+  const many = c.members.length > CAMPAIGN.squadSize;
   const hurt = m.hp < m.maxHp || m.wounds.length > 0;
   return `<details class="member ${going ? 'going' : 'resting'}" data-key="m${m.id}">
     <summary>
       <img class="portrait small" src="${spriteUrl(m.kind)}" alt="" width="36" height="36">
-      <span class="who"><b>${esc(m.name)}</b><span class="note">${SQUAD[m.kind].name}${many && !going ? ' · at the gate' : ''}</span></span>
+      <span class="who"><b>${esc(m.name)}</b><span class="note">${SQUAD[m.kind].name}</span></span>
       <span class="mini">
         <span class="hp" title="Health ${m.hp}/${m.maxHp}"><i style="width:${hpPct}%"></i></span>
         <span class="mini-dots">${pips(m.dread, RULES.maxDread, 'dread')}${pips(m.quieting, RULES.maxQuieting, 'quiet')}</span>
       </span>
       ${hurt ? `<span class="flag" title="${m.wounds.length ? 'Wounded' : 'Hurt'}"></span>` : ''}
+      ${many ? `<button class="pill ${going ? 'on' : ''}" type="button" data-squad="${m.id}" aria-pressed="${going}">${going ? 'In the squad' : 'At the gate'}</button>` : ''}
     </summary>
     <div class="member-body">
       <div class="vitals">
@@ -48,14 +47,7 @@ function memberCard(c: CampaignState, m: Member, going: boolean): string {
       <p class="trait"><b>${esc(t.name)}.</b> ${esc(t.origin)} ${esc(t.effect)}</p>
       <p class="trait">${m.battles} battle${m.battles === 1 ? '' : 's'} with the Tally.${m.relic ? ` Carries the ${esc(m.relic)} (+${CAMPAIGN.relicHp} HP).` : ''}</p>
       ${wounds}
-      ${
-        m.hp < m.maxHp || many
-          ? `<div class="member-acts">
-        ${m.hp < m.maxHp ? `<button class="btn small" type="button" data-tonic="${m.id}" ${canTonic ? '' : 'disabled'}>Tonic: full heal, +1 Quieting · ${cost} Ichor</button>` : ''}
-        ${many ? `<button class="btn small" type="button" data-rest="${m.id}">${going ? 'Hold back from the next battle' : `Send in for ${esc(swap.name.split(' ')[0])}`}</button>` : ''}
-      </div>`
-          : ''
-      }
+      ${m.hp < m.maxHp ? `<div class="member-acts"><button class="btn small" type="button" data-tonic="${m.id}" ${canTonic ? '' : 'disabled'}>Tonic: full heal, +1 Quieting · ${cost} Ichor</button></div>` : ''}
     </div>
   </details>`;
 }
@@ -72,6 +64,36 @@ function recruitCard(c: CampaignState, open: number): string {
         .join('')}${c.candidates.length ? '' : '<p>No one else is waiting today.</p>'}</div>
     </div>
   </details>`;
+}
+
+const ROLE_GAPS: [SquadKind, string][] = [
+  ['leech', 'No Leechwright: no healing this battle.'],
+  ['warden', 'No Bone-Warden: no one to shove enemies into pits.'],
+  ['tithe', 'No Tithe-Collector: no hooks to pull enemies off their strikes.'],
+];
+
+/** Who goes into the next battle: three slots, tap a portrait to take that member out. */
+function squadBar(c: CampaignState, notice: string): string {
+  const squad = fielded(c);
+  const many = c.members.length > CAMPAIGN.squadSize;
+  const slots = Array.from({ length: CAMPAIGN.squadSize }, (_, i) => {
+    const m = squad[i];
+    if (!m) return `<div class="slot-empty" aria-label="Empty place"><span>Empty</span></div>`;
+    const inner = `<img src="${spriteUrl(m.kind)}" alt="" width="48" height="48"><span>${esc(m.name.split(' ')[0])}</span>`;
+    return many ? `<button class="slot-full" type="button" data-squad="${m.id}" title="Take ${esc(m.name)} out of the squad">${inner}</button>` : `<div class="slot-full">${inner}</div>`;
+  }).join('');
+  const gaps = ROLE_GAPS.filter(([k]) => !squad.some((m) => m.kind === k)).map(([, t]) => t);
+  const waiting = c.members.length - squad.length;
+  const lines = [
+    notice,
+    squad.length < CAMPAIGN.squadSize && waiting > 0 ? `${CAMPAIGN.squadSize - squad.length === 1 ? 'A place is' : 'Places are'} empty. Tap "At the gate" on a member to put them in.` : '',
+    ...gaps,
+  ].filter(Boolean);
+  return `<div class="squad-bar">
+    <div class="squad-head"><b>Into the next battle</b>${many ? '<span class="note">Tap a portrait to take someone out; tap "At the gate" on a member to put them in.</span>' : ''}</div>
+    <div class="squad-slots">${slots}</div>
+    ${lines.map((l, i) => `<p class="${i === 0 && notice ? 'squad-warn shake' : 'squad-note'}">${esc(l)}</p>`).join('')}
+  </div>`;
 }
 
 /** A small picture of a battle map: floor, walls, pits, and where the people to protect stand. */
@@ -104,6 +126,18 @@ function protectSummary(o: Contract): string {
 }
 
 
+/** How many empty places the squad has while someone could fill them. */
+function shortBy(c: CampaignState): number {
+  const n = fielded(c).length;
+  return n < CAMPAIGN.squadSize && c.members.length > n ? CAMPAIGN.squadSize - n : 0;
+}
+
+function goingLine(c: CampaignState): string {
+  const squad = fielded(c);
+  const waiting = c.members.filter((m) => !squad.includes(m));
+  return `<div class="going-line"><span class="note">Going:</span>${squad.map((m) => `<img src="${spriteUrl(m.kind)}" alt="" width="28" height="28" title="${esc(m.name)}"><span>${esc(m.name.split(' ')[0])}</span>`).join('')}${shortBy(c) ? `<span class="squad-warn">Only ${squad.length}. ${esc(waiting.map((m) => m.name.split(' ')[0]).join(', '))} ${waiting.length === 1 ? 'waits' : 'wait'} at the gate.</span>` : ''}</div>`;
+}
+
 function contractCard(c: CampaignState, o: Contract): string {
   const map = MAPS.find((m) => m.id === o.mapId) ?? MAPS[0];
   const can = canTakeContract(c);
@@ -116,7 +150,11 @@ function contractCard(c: CampaignState, o: Contract): string {
     <div class="contract-map">${mapThumb(map, o)}<div><p><b>${esc(map.name)}${map.map[0].length !== 8 ? ` (${map.map[0].length}×${map.map.length})` : ''}.</b> ${esc(map.blurb)}</p>${enemyRow(o.enemies)}</div></div>
     ${story ? `<p class="goal"><b>Goal:</b> ${esc(story.goal)}</p>` : ''}
     <div class="facts">${c.shadowed > 0 ? '<span><b>The inquisitor who follows you</b> joins the enemy</span>' : ''}<span>Reinforcement waves: <b>${o.spawnRounds.length}</b></span>${protectSummary(o)}<span>Pay: <span class="reward">+${o.reward} Ichor</span>, ${CAMPAIGN.debtPaidPerContract} marks off the debt, but ${battleInterest(c)}${story ? '' : ` + ${CAMPAIGN.optionalInterest}`} marks of interest for the time</span></div>
-    <button class="btn primary" type="button" data-contract="${o.id}" ${can ? '' : 'disabled'}>${road ? 'Take this road' : story ? 'Go' : 'Take the work'}</button>
+    ${goingLine(c)}
+    <div class="go-row">
+      <button class="btn primary" type="button" data-contract="${o.id}" ${can ? '' : 'disabled'}>${road ? 'Take this road' : story ? 'Go' : 'Take the work'}${shortBy(c) ? ` with ${fielded(c).length}` : ''}</button>
+      ${shortBy(c) ? '<button class="btn" type="button" data-fill>Fill the squad first</button>' : ''}
+    </div>
   </article>`;
 }
 
@@ -246,7 +284,7 @@ function keepOpen(el: HTMLElement, render: () => void): void {
   for (const d of el.querySelectorAll<HTMLDetailsElement>('details')) if (open.has(d.dataset.key)) d.open = true;
 }
 
-export function renderGate(el: HTMLElement, c: CampaignState): void {
+export function renderGate(el: HTMLElement, c: CampaignState, notice = ''): void {
   if (c.phase === 'over' || c.phase === 'complete') {
     const won = c.phase === 'complete';
     el.innerHTML = `<div class="gate-cols">
@@ -269,7 +307,7 @@ export function renderGate(el: HTMLElement, c: CampaignState): void {
   keepOpen(el, () => {
     el.innerHTML = `
     ${banner(c)}
-    <section class="company-wrap"><h2>The company <span class="note">${squad.size} in the squad${c.members.length > squad.size ? `, ${c.members.length - squad.size} at the gate` : ''} · tap a name for more</span></h2><div class="company">${c.members.map((m) => memberCard(c, m, squad.has(m.id))).join('')}${open ? recruitCard(c, open) : ''}</div></section>
+    <section class="company-wrap"><h2>The company <span class="note">tap a name for more</span></h2>${squadBar(c, notice)}<div class="company">${c.members.map((m) => memberCard(c, m, squad.has(m.id))).join('')}${open ? recruitCard(c, open) : ''}</div></section>
     <div class="gate-cols">
       <section class="now"><h2>${esc(main.title)}</h2><div class="offers">${main.body}</div></section>
       <div class="side">${workingToward(c)}${standing(c)}</div>
