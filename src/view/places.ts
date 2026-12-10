@@ -30,7 +30,7 @@ const seams = (g: Grid) => g.line(0, 15, 15, 15, 'j', true).line(15, 0, 15, 15, 
 function ledgesFloor(v: number): Grid {
   // Timber decking over the flesh: planks with gaps and nails; one variant has a tapping pipe.
   const g = new Grid(16, 16);
-  speckle(g, 11 + v * 7, [['L', 6], ['l', 3], ['m', 1]]);
+  speckle(g, 11 + v * 7, [['l', 6], ['L', 1], ['m', 1.5]]);
   for (const y of [4, 9, 14]) g.line(0, y, 15, y, 'm', true);
   const r = rng(31 + v);
   for (const y of [1, 6, 11]) g.set(2 + Math.floor(r() * 3), y, 'i', true).set(10 + Math.floor(r() * 3), y, 'i', true);
@@ -45,7 +45,7 @@ function ledgesFloor(v: number): Grid {
 function holdfastFloor(v: number): Grid {
   // Flagstones: four worn stones per tile, dark mortar between.
   const g = new Grid(16, 16);
-  speckle(g, 41 + v * 13, [['E', 6], ['n', 2], ['e', 0.6]]);
+  speckle(g, 41 + v * 13, [['n', 5], ['E', 3], ['e', 0.3]]);
   const off = v % 2 ? 3 : 8;
   g.line(0, 7, 15, 7, 'j', true).line(off, 0, off, 6, 'j', true).line((off + 6) % 16, 8, (off + 6) % 16, 15, 'j', true);
   if (v === 3) g.line(3, 11, 7, 10, 'L', true).line(4, 12, 8, 12, 'l', true); // straw
@@ -55,7 +55,7 @@ function holdfastFloor(v: number): Grid {
 function galleryFloor(v: number): Grid {
   // Pale, chalk-dusted flesh where the Quieted stand.
   const g = new Grid(16, 16);
-  speckle(g, 51 + v * 17, [['q', 7], ['p', 1], ['Q', 1.5], ['e', 0.25]]);
+  speckle(g, 51 + v * 17, [['n', 6], ['Q', 2], ['q', 1.2], ['E', 0.3]]);
   if (v === 2) g.ellipse(6, 9, 2.5, 1.2, 'e', true);
   return seams(g);
 }

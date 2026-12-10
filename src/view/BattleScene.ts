@@ -6,9 +6,13 @@ import { unitById } from '../core/board';
 import type { BattleState, EnemyKind, GameEvent, Pos, Unit } from '../core/types';
 import { makeUnitTextures, TEX } from './textures';
 import { PIXEL_SCALE, makePixelTextures, pixelTileKey } from './pixelTextures';
+import { paintBoard } from './boardPainter';
+import { toColors } from './pixelArt';
 
 export const TILE = 80;
 const GAP = 2;
+/** Multiplied into the ground's colours so units stand out from it. */
+const GROUND_DIM = 0xb4aca4;
 
 const C = {
   bg: 0x0b0807,
@@ -185,14 +189,59 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** Pixel-art tiles: one image per tile, under everything else. */
+  private boardImg?: Phaser.GameObjects.Image;
+  private boardKey = '';
+  private boardN = 0;
+
+  /** Places painted as one image: (re)paint when the tiles change (a Spasm opens new pits). */
+  private drawPaintedBoard(s: BattleState): boolean {
+    if (this.art !== 'pixel') {
+      this.boardImg?.setVisible(false);
+      return false;
+    }
+    const theme = s.theme ?? 'flesh';
+    const key = `${theme}|${s.tiles.map((r) => r.join(',')).join(';')}`;
+    if (key === this.boardKey && this.boardImg) {
+      this.boardImg.setVisible(true);
+      return true;
+    }
+    // The pattern is seeded by where the walls stand, which never changes in a battle.
+    let seed = 7;
+    s.tiles.forEach((row, y) => row.forEach((t, x) => t === 'wall' && (seed = (seed * 31 + x * 17 + y * 131) % 2147483647)));
+    const g = paintBoard(theme, s.tiles, seed);
+    if (!g) {
+      this.boardImg?.setVisible(false);
+      return false;
+    }
+    const texKey = `board-${++this.boardN}`;
+    const tex = this.textures.createCanvas(texKey, g.w, g.h);
+    if (!tex) return false;
+    const ctx = tex.getContext();
+    toColors(g).forEach((c, i) => {
+      if (!c) return;
+      ctx.fillStyle = c;
+      ctx.fillRect(i % g.w, Math.floor(i / g.w), 1, 1);
+    });
+    tex.refresh();
+    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    const old = this.boardImg?.texture.key;
+    // The ground is dimmed a little so the people standing on it read first.
+    if (!this.boardImg) this.boardImg = this.add.image(0, 0, texKey).setOrigin(0).setScale(PIXEL_SCALE.tile).setDepth(-1).setTint(GROUND_DIM);
+    else this.boardImg.setTexture(texKey).setVisible(true);
+    if (old && old !== texKey) this.textures.remove(old);
+    this.boardKey = key;
+    return true;
+  }
+
   private drawPixelTiles(s: BattleState): void {
-    const on = this.art === 'pixel';
+    const painted = this.drawPaintedBoard(s);
+    const on = this.art === 'pixel' && !painted;
     for (let y = 0; y < s.height; y++)
       for (let x = 0; x < s.width; x++) {
         const i = y * s.width + x;
         let img = this.tileImgs[i];
         if (!img) {
-          img = this.add.image(x * TILE, y * TILE, pixelTileKey('floor', x, y)).setOrigin(0).setScale(PIXEL_SCALE.tile).setDepth(-1);
+          img = this.add.image(x * TILE, y * TILE, pixelTileKey('floor', x, y)).setOrigin(0).setScale(PIXEL_SCALE.tile).setDepth(-1).setTint(GROUND_DIM);
           this.tileImgs[i] = img;
         }
         img.setVisible(on);
@@ -205,6 +254,15 @@ export class BattleScene extends Phaser.Scene {
     const g = this.tilesG.clear();
     this.drawPixelTiles(s);
     const pixel = this.art === 'pixel';
+    // A painted board has no seams, so mark the squares with faint corner ticks instead.
+    if (pixel && this.boardImg?.visible) {
+      g.fillStyle(0x000000, 0.28);
+      for (let y = 0; y <= s.height; y++)
+        for (let x = 0; x <= s.width; x++) {
+          g.fillRect(x * TILE - 5, y * TILE - 1, 10, 2);
+          g.fillRect(x * TILE - 1, y * TILE - 5, 2, 10);
+        }
+    }
     // What will land on each tile next enemy phase: damage and Quieting, added up across strikes.
     const danger = new Map<string, { dmg: number; q: number }>();
     for (const st of s.strikes)
@@ -315,9 +373,14 @@ export class BattleScene extends Phaser.Scene {
 
   private makeToken(u: Unit): Token {
     const sprite = this.add.image(0, -4, this.textureFor(u)).setScale(this.tokenScale(u));
+    // A shadow to stand on, and a thin ring in the side's colour, so units lift off any floor.
+    const base = this.add.graphics();
+    base.fillStyle(0x000000, 0.45).fillEllipse(0, 27, TILE * 0.62, 15);
+    const ring = u.side === 'squad' ? C.bone : u.side === 'enemy' ? C.threat : u.kind === 'statue' ? null : C.ichor;
+    if (ring !== null) base.lineStyle(2, ring, 0.75).strokeEllipse(0, 27, TILE * 0.7, 18);
     const hp = this.add.graphics();
     const badge = this.add.text(-TILE / 2 + 4, -TILE / 2 + 3, '', { fontFamily: 'Alegreya Sans, sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#f0b72f', backgroundColor: '#000000', padding: { x: 3, y: 1 } });
-    const root = this.add.container(this.cx(u.x), this.cy(u.y), [sprite, hp, badge]).setDepth(10);
+    const root = this.add.container(this.cx(u.x), this.cy(u.y), [base, sprite, hp, badge]).setDepth(10);
     const t = { root, sprite, hp, badge };
     this.tokens.set(u.id, t);
     return t;
