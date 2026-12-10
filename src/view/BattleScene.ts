@@ -61,11 +61,19 @@ export class BattleScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(C.bg);
     this.tilesG = this.add.graphics().setDepth(0);
     this.overlayG = this.add.graphics().setDepth(5);
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      const x = Math.floor(p.worldX / TILE);
-      const y = Math.floor(p.worldY / TILE);
+    // Read taps straight from the canvas, measuring where it sits at the moment of the tap.
+    // Phaser's own pointer mapping caches the canvas position and misses taps once anything
+    // above the board changes height (the status bar wrapping on a phone, fonts loading).
+    const canvas = this.game.canvas;
+    canvas.addEventListener('pointerdown', (e: PointerEvent) => {
+      const r = canvas.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const x = Math.floor(((e.clientX - r.left) / r.width) * this.scale.width / TILE);
+      const y = Math.floor(((e.clientY - r.top) / r.height) * this.scale.height / TILE);
       this.onTileClick({ x, y });
     });
+    // Keep the renderer's idea of the canvas size current as the page around it changes.
+    new ResizeObserver(() => this.scale.refresh()).observe(canvas.parentElement ?? canvas);
     this.markReady();
   }
 

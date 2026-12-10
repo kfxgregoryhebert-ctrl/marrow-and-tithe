@@ -45,10 +45,31 @@ export class Controller {
       this.addLog(`${params.scenario.name}. Round 1. Red lines show each enemy's next strike.`);
     }
     this.history = [];
-    this.selected = living(this.state, 'squad')[0]?.id ?? null;
-    this.mode = 'move';
+    this.selected = null;
+    this.selectReady();
     this.inspected = null;
     this.changed();
+  }
+
+  /** Squad units that still have actions this round. */
+  ready() {
+    return this.state.phase === 'player' ? living(this.state, 'squad').filter((u) => u.ap > 0) : [];
+  }
+
+  /**
+   * Keep the selected unit if it can still act; otherwise move to the next one that can, so taps on the
+   * board always do something. With nobody left to act, the panel points to End turn.
+   */
+  private selectReady() {
+    const cur = this.selected !== null ? unitById(this.state, this.selected) : undefined;
+    if (!cur || cur.dead || cur.ap < 1) {
+      const squad = living(this.state, 'squad');
+      const idx = cur ? squad.findIndex((u) => u.id === cur.id) : -1;
+      const next = [...squad.slice(idx + 1), ...squad.slice(0, idx + 1)].find((u) => u.ap > 0);
+      this.selected = next?.id ?? (cur && !cur.dead ? cur.id : squad[0]?.id ?? null);
+    }
+    const u = this.selected !== null ? unitById(this.state, this.selected) : undefined;
+    this.mode = u && !u.dead && u.ap > 0 ? 'move' : null;
   }
 
   canUndo() {
@@ -104,9 +125,7 @@ export class Controller {
     if (!events.length) return;
     this.history.push(before);
     await this.animate(events, paths);
-    const u = unitById(this.state, id);
-    this.mode = u && !u.dead && u.ap > 0 ? 'move' : null;
-    if (!u || u.dead) this.selected = living(this.state, 'squad')[0]?.id ?? null;
+    this.selectReady();
     this.changed();
   }
 
@@ -116,10 +135,7 @@ export class Controller {
     this.mode = null;
     const events = endTurn(this.state);
     await this.animate(events);
-    const sel = this.selected !== null ? unitById(this.state, this.selected) : undefined;
-    if (!sel || sel.dead) this.selected = living(this.state, 'squad')[0]?.id ?? null;
-    const s = this.selected !== null ? unitById(this.state, this.selected) : undefined;
-    this.mode = s && s.ap > 0 ? 'move' : null;
+    this.selectReady();
     this.changed();
   }
 

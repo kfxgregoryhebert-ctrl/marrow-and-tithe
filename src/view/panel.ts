@@ -63,7 +63,7 @@ function render(ctl: Controller): void {
 
   $('tabs').innerHTML = s.units
     .filter((u) => u.side === 'squad')
-    .map((u) => `<button type="button" class="tab ${u.id === ctl.selected ? 'on' : ''}" data-unit="${u.id}" ${u.dead ? 'disabled' : ''}>${esc(u.memberId !== undefined && ctl.names[u.memberId] ? ctl.names[u.memberId].split(' ')[0] : SQUAD[u.kind as SquadKind].name)}<small>${u.dead ? (u.deathCause === 'quiet' ? 'Quiet' : 'lost') : `${u.ap} action${u.ap === 1 ? '' : 's'}`}</small></button>`)
+    .map((u) => `<button type="button" class="tab ${u.id === ctl.selected ? 'on' : ''}" data-unit="${u.id}" ${u.dead ? 'disabled' : ''}>${esc(u.memberId !== undefined && ctl.names[u.memberId] ? ctl.names[u.memberId].split(' ')[0] : SQUAD[u.kind as SquadKind].name)}<small>${u.dead ? (u.deathCause === 'quiet' ? 'Quiet' : 'lost') : `${u.ap} action${u.ap === 1 ? '' : 's'}${u.dread >= RULES.shakenAt ? ', shaken' : ''}`}</small></button>`)
     .join('');
 
   const u = ctl.selected !== null ? unitById(s, ctl.selected) : undefined;
@@ -87,11 +87,13 @@ function render(ctl: Controller): void {
       const none = !off && !noIchor && abilityTargets(s, u.id, id).length === 0;
       html += `<button type="button" class="act ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" ${off || none || noIchor ? 'disabled' : ''}><b>${a.name}</b><span class="cost ${a.ichor ? 'ich' : ''}">1 action${a.ichor ? ' + 1 Ichor' : ''}</span><span class="desc">${a.description}${none ? ' No target in reach.' : ''}${noIchor ? ' No Ichor left.' : ''}</span></button>`;
     }
-    $('acts').innerHTML = html;
+    const done = playing && ctl.ready().length === 0;
+    $('acts').innerHTML = (done ? '<p class="hint">Everyone has acted this round. End the turn.</p>' : '') + html;
   }
 
   ($('undo') as HTMLButtonElement).disabled = !ctl.canUndo();
   ($('end-turn') as HTMLButtonElement).disabled = !playing;
+  $('end-turn').classList.toggle('pulse', playing && ctl.ready().length === 0);
   $('log').innerHTML = ctl.log.map((l) => `<li>${esc(l)}</li>`).join('');
 
   const foe = ctl.inspected !== null ? unitById(s, ctl.inspected) : undefined;
