@@ -21,6 +21,14 @@ export const PALETTE: Record<string, string> = {
   F: '#3e2824', f: '#33211d', h: '#4a312b', j: '#231512', v: '#5c2a22', V: '#7a3527',
   // pit
   o: '#050303', O: '#1d100c',
+  // skin
+  S: '#c99f7f', s: '#8e6a52', t: '#5a4034',
+  // iron
+  I: '#9a9890', i: '#5f5d57', n: '#3a3935',
+  // bile
+  N: '#9bbf3a', M: '#5d7a1f',
+  // the Quiet (purple)
+  U: '#b493de', u: '#6f4f9a',
 };
 
 /** Light and shadow versions of each colour that gets shaded. */
@@ -29,12 +37,17 @@ const RAMP: Record<string, [string, string]> = {
   b: ['d', 'B'],
   R: ['r', 'R'],
   r: ['x', 'R'],
+  x: ['m', 'r'],
   L: ['l', 'L'],
   l: ['m', 'L'],
   P: ['p', 'P'],
   p: ['q', 'P'],
   C: ['c', 'C'],
   c: ['e', 'C'],
+  S: ['s', 'S'],
+  s: ['t', 'S'],
+  I: ['i', 'I'],
+  i: ['n', 'I'],
 };
 
 export class Grid {
@@ -187,7 +200,178 @@ function chalkMother(): Grid {
   return g;
 }
 
-export const UNIT_SPRITES: Record<string, () => Grid> = { warden, husk, chalkMother };
+function leech(): Grid {
+  const g = new Grid(24, 24);
+  // A long leather coat and hood.
+  for (let y = 9; y <= 21; y++) {
+    const half = 3.5 + (y - 9) * 0.3;
+    g.rect(Math.round(12 - half), y, Math.round(half * 2), 1, 'L');
+  }
+  g.rect(9, 21, 2, 2, 'l').rect(13, 21, 2, 2, 'l');
+  g.ellipse(12, 6.5, 3.8, 4, 'L');
+  // A bone mask with a long beak.
+  g.ellipse(12.5, 7, 2.4, 2.4, 'B');
+  g.line(14, 8, 18, 10, 'B').line(14, 9, 17, 10, 'B');
+  // A stained apron.
+  g.rect(10, 12, 5, 9, 'c');
+  // A glass jar of leeches, held out.
+  g.ellipse(7, 15, 2, 2.6, 'C');
+  g.shade();
+  g.set(11, 6, 'x', true).set(13, 6, 'x', true).set(11, 6, 'G', true);
+  for (const [x, y] of [[11, 14], [13, 16], [12, 18], [10, 19]]) g.set(x, y, 'r', true);
+  g.rect(6, 14, 3, 3, 'G', true);
+  g.set(7, 15, 'q', true).set(6, 16, 'q', true);
+  g.line(6, 12, 8, 12, 'b', true);
+  return g.outline();
+}
+
+function tithe(): Grid {
+  const g = new Grid(24, 24);
+  // A rust coat, belted, and boots.
+  g.rect(8, 10, 7, 10, 'R');
+  g.rect(9, 20, 2, 3, 'l').rect(12, 20, 2, 3, 'l');
+  // Head under a wide collector's hat.
+  g.ellipse(11.5, 7, 2.6, 2.6, 'S');
+  g.ellipse(11.5, 4.4, 5.2, 1.3, 'l');
+  g.rect(9, 1, 5, 3, 'l');
+  // A ledger under one arm.
+  g.rect(5, 12, 3, 5, 'L');
+  // The chain and hook, swung out.
+  g.line(15, 12, 19, 15, 'i');
+  g.ellipse(20, 17, 1.6, 1.6, 'I');
+  g.shade();
+  g.line(9, 4, 13, 4, 'G', true);
+  g.set(10, 7, 'k', true).set(12, 7, 'k', true);
+  g.line(8, 15, 14, 15, 'l', true);
+  g.set(11, 15, 'G', true);
+  for (let i = 0; i < 4; i++) g.set(15 + i, 12 + i * 0.75, i % 2 ? 'I' : 'i', true);
+  g.line(21, 16, 21, 19, 'I', true).set(20, 19, 'I', true).set(19, 18, 'W', true);
+  g.line(6, 13, 6, 16, 'b', true);
+  return g.outline();
+}
+
+function spitter(): Grid {
+  const g = new Grid(24, 24);
+  // A swollen sac of flesh on stumpy legs.
+  g.rect(8, 19, 2, 3, 'p').rect(14, 19, 2, 3, 'p');
+  g.ellipse(12, 13, 7, 6.5, 'P');
+  // Eye stalks.
+  g.line(9, 7, 8, 4, 'p').line(15, 7, 16, 4, 'p');
+  g.shade();
+  // A wide wet mouth with teeth, and bile.
+  g.ellipse(12, 15, 4, 2.6, 'Q', true);
+  for (let x = 9; x <= 15; x += 2) g.set(x, 13, 'W', true).set(x + 1, 17, 'W', true);
+  g.set(8, 3, 'N', true).set(16, 3, 'N', true);
+  g.line(11, 17, 11, 21, 'N', true).set(11, 22, 'M', true).set(14, 18, 'N', true).set(14, 19, 'M', true);
+  g.set(6, 10, 'q', true).set(17, 9, 'q', true).set(15, 10, 'q', true);
+  return g.outline();
+}
+
+function penitent(): Grid {
+  const g = new Grid(24, 24);
+  // A heavy pilgrim's robe, chalk creeping up it.
+  for (let y = 9; y <= 22; y++) {
+    const half = 4 + (y - 9) * 0.35;
+    g.rect(Math.round(12 - half), y, Math.round(half * 2), 1, 'l');
+  }
+  g.ellipse(12, 6.5, 4, 4.2, 'l');
+  // A stone flail, hanging heavy.
+  g.line(17, 13, 19, 17, 'i');
+  g.ellipse(19.5, 18.5, 2, 2, 'c');
+  g.shade();
+  // Chalk patches where the Quieting has taken hold.
+  g.rect(8, 16, 4, 6, 'C', true).rect(13, 12, 3, 3, 'c', true).rect(9, 11, 2, 2, 'C', true);
+  g.set(12, 15, 'C', true).set(14, 19, 'C', true);
+  // A face half turned to chalk.
+  g.ellipse(12, 7.5, 2.2, 2.4, 'S', true);
+  g.rect(12, 6, 2, 4, 'C', true);
+  g.set(11, 7, 'k', true).set(13, 7, 'E', true);
+  return g.outline();
+}
+
+function inquisitor(): Grid {
+  const g = new Grid(24, 24);
+  // A black coat to the ground.
+  for (let y = 10; y <= 22; y++) {
+    const half = 3.5 + (y - 10) * 0.35;
+    g.rect(Math.round(12 - half), y, Math.round(half * 2), 1, 'x');
+  }
+  // A tall rust mitre over a shadowed face.
+  g.rect(9, 1, 6, 6, 'R');
+  g.set(9, 1, '').set(14, 1, '');
+  g.ellipse(12, 8, 2.6, 2.2, 'S');
+  // A long blade.
+  g.line(17, 6, 17, 18, 'I');
+  g.line(15, 16, 19, 16, 'i');
+  g.shade();
+  g.line(12, 2, 12, 5, 'G', true).line(11, 3, 13, 3, 'G', true);
+  g.rect(10, 7, 5, 2, 'Q', true);
+  g.set(11, 8, 'G', true).set(13, 8, 'G', true);
+  g.line(12, 11, 12, 21, 'm', true);
+  g.line(10, 12, 14, 12, 'R', true);
+  g.set(17, 5, 'W', true).line(18, 7, 18, 14, 'W', true);
+  return g.outline();
+}
+
+function pikeman(): Grid {
+  const g = new Grid(24, 24);
+  // Legs and a rust-brown tabard.
+  g.rect(9, 18, 2, 4, 'l').rect(13, 18, 2, 4, 'l');
+  g.rect(8, 10, 8, 9, 'L');
+  // An iron kettle helm.
+  g.ellipse(12, 7, 2.6, 2.4, 'S');
+  g.ellipse(12, 4.6, 5, 1.5, 'I');
+  g.ellipse(12, 3.6, 2.8, 1.8, 'I');
+  g.shade();
+  // A long pike held across the body, its iron point high.
+  g.line(5, 21, 18, 3, 'b', true).line(6, 21, 19, 3, 'd', true);
+  g.line(18, 1, 20, 3, 'W', true).set(20, 1, 'I', true).set(19, 2, 'I', true);
+  g.set(11, 7, 'k', true).set(13, 7, 'k', true);
+  g.line(8, 14, 15, 14, 'm', true);
+  g.rect(11, 11, 2, 2, 'G', true);
+  return g.outline();
+}
+
+function chanter(): Grid {
+  const g = new Grid(24, 24);
+  // A thin pale pilgrim in a narrow robe.
+  for (let y = 9; y <= 22; y++) {
+    const half = 2.5 + (y - 9) * 0.28;
+    g.rect(Math.round(12 - half), y, Math.round(half * 2), 1, 'C');
+  }
+  g.ellipse(12, 6.5, 3, 3.4, 'C');
+  g.ellipse(12, 7, 1.8, 2.2, 'S');
+  // Arms raised in song.
+  g.line(9, 11, 6, 6, 'c').line(15, 11, 18, 6, 'c');
+  g.shade();
+  g.set(11, 6, 'k', true).set(13, 6, 'k', true);
+  g.ellipse(12, 8.5, 0.8, 1, 'Q', true);
+  g.line(12, 12, 12, 21, 'e', true);
+  g.outline();
+  // Notes of the Quiet drifting up.
+  for (const [x, y] of [[4, 3], [5, 2], [19, 3], [20, 4], [3, 8], [21, 9], [6, 0], [18, 0]]) g.set(x, y, (x + y) % 2 ? 'U' : 'u', true);
+  return g;
+}
+
+function tapper(): Grid {
+  const g = new Grid(24, 24);
+  // A hunched labourer in a brown hood.
+  g.rect(9, 19, 2, 3, 'l').rect(13, 19, 2, 3, 'l');
+  g.ellipse(11.5, 14, 4.5, 5, 'L');
+  g.ellipse(11, 8, 3.4, 3.4, 'l');
+  g.ellipse(11.5, 8.5, 1.8, 2, 'S');
+  // His bucket of ichor.
+  g.rect(15, 15, 5, 5, 'I');
+  g.shade();
+  g.rect(16, 15, 3, 1, 'G', true);
+  g.line(15, 13, 19, 13, 'n', true).set(15, 14, 'n', true).set(19, 14, 'n', true);
+  g.set(11, 8, 'k', true).set(12, 8, 'k', true);
+  g.line(10, 10, 12, 10, 't', true);
+  g.set(16, 18, 'g', true);
+  return g.outline();
+}
+
+export const UNIT_SPRITES: Record<string, () => Grid> = { warden, leech, tithe, husk, spitter, penitent, inquisitor, pikeman, chanter, chalkMother, tapper };
 
 // ---- Tiles (16×16) ---------------------------------------------------------
 
@@ -238,4 +422,28 @@ export function pitTile(): Grid {
 /** Turn a grid into rows of hex colours ('' for clear), for whatever draws it. */
 export function toColors(g: Grid): string[] {
   return g.px.map((c) => (c ? PALETTE[c] : ''));
+}
+
+const urlCache = new Map<string, string>();
+
+/** A sprite as an image URL, for the page around the board (member cards). Browser only. */
+export function spriteUrl(kind: string): string {
+  const cached = urlCache.get(kind);
+  if (cached) return cached;
+  const make = UNIT_SPRITES[kind];
+  if (!make || typeof document === 'undefined') return '';
+  const g = make();
+  const canvas = document.createElement('canvas');
+  canvas.width = g.w;
+  canvas.height = g.h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+  toColors(g).forEach((c, i) => {
+    if (!c) return;
+    ctx.fillStyle = c;
+    ctx.fillRect(i % g.w, Math.floor(i / g.w), 1, 1);
+  });
+  const url = canvas.toDataURL('image/png');
+  urlCache.set(kind, url);
+  return url;
 }

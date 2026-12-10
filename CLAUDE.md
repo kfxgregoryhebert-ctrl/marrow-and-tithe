@@ -21,7 +21,7 @@ When a rule changes, change `src/core/data.ts` (or the core logic), add or updat
   - `campaign.ts` the company between battles: roster, Ichor stock, debt, the Tithe, contracts, relics, recruits, Ledger. Its numbers are in `CAMPAIGN` at the top.
 - `src/audio.ts` — all sound, generated with the Web Audio API (no sound files), plus per-player settings (sound on/off, guide done) in `localStorage`.
 - `src/app.ts` — switches between the title screen, Lantern Gate and battles, and saves the game in the browser (`localStorage`, key `marrow-and-tithe/save-v4`; bump the version when the save shape changes).
-- `src/view/` — presentation. `title.ts` the title screen and its drawn scene; `guide.ts` the first-battle guide; `gate.ts` renders Lantern Gate. `BattleScene.ts` (Phaser) draws the board and animates events; `controller.ts` holds state, undo and selection; `panel.ts` renders the DOM side panel; `textures.ts` draws placeholder unit art in code.
+- `src/view/` — presentation. `title.ts` the title screen and its drawn scene; `guide.ts` the first-battle guide; `gate.ts` renders Lantern Gate. `BattleScene.ts` (Phaser) draws the board and animates events; `controller.ts` holds state, undo and selection; `panel.ts` renders the DOM side panel. Art: `pixelArt.ts` paints every unit (24×24) and tile (16×16) as pixel art from shapes, with shared shading, outline and palette; `pixelTextures.ts` turns them into Phaser textures; `textures.ts` is the older drawn art, kept behind the header's Art switch.
 - `tests/` — Vitest tests for the rules.
 
 ## Commands
@@ -34,5 +34,5 @@ When a rule changes, change `src/core/data.ts` (or the core logic), add or updat
 
 - Rules never import from `src/view`. Randomness only through `random(state)` so battles are reproducible from a seed.
 - Every rule change gets a test. Keep the "passive squad loses" test passing.
-- Placeholder art is code-drawn; real sprites will replace textures under the same `unit-<kind>` keys.
+- New units get a pixel sprite in `pixelArt.ts` (`UNIT_SPRITES[kind]`), using palette keys only; shapes first, then `shade()`, then details marked `fixed`, then `outline()`.
 - Commit messages say what changed for the player, not just the code.

@@ -2,6 +2,7 @@
 import { ACT_1, EVENTS, STORY } from '../core/act1';
 import { CAMPAIGN, FACTION_NAMES, canTakeContract, currentEvent, currentStep, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
 import { TRAITS, WOUNDS } from '../core/traits';
+import { spriteUrl } from './pixelArt';
 import { ENEMIES, RULES, SQUAD } from '../core/data';
 import { MAPS } from '../core/scenarios';
 import type { EnemyKind } from '../core/types';
@@ -24,7 +25,7 @@ function memberCard(c: CampaignState, m: Member): string {
     .map((w) => `<div class="wound"><span><b>${WOUNDS[w].name}.</b> ${WOUNDS[w].effect}</span><button class="btn small" type="button" data-treat="${m.id}" data-wound="${w}" ${c.ichor >= CAMPAIGN.treatCost ? '' : 'disabled'}>Treat (${CAMPAIGN.treatCost} Ichor)</button></div>`)
     .join('');
   return `<article class="member">
-    <div><h3>${esc(m.name)}</h3><p class="note role">${SQUAD[m.kind].name} · ${m.battles} battle${m.battles === 1 ? '' : 's'}</p></div>
+    <div class="who-row"><img class="portrait" src="${spriteUrl(m.kind)}" alt="" width="48" height="48"><div><h3>${esc(m.name)}</h3><p class="note role">${SQUAD[m.kind].name} · ${m.battles} battle${m.battles === 1 ? '' : 's'}</p></div></div>
     ${traitLine(m)}
     ${meter('Health', m.hp, m.maxHp, 'var(--bone)', `${m.hp}/${m.maxHp}`)}
     ${meter('Dread', m.dread, RULES.maxDread, '#9a6fa0', m.dread >= RULES.shakenAt ? 'shaken' : `${m.dread}/${RULES.maxDread}`)}
@@ -42,7 +43,7 @@ function emptySlot(c: CampaignState, open: number): string {
     <h3>${open === 1 ? 'An empty place' : `${open} empty places`}</h3>
     <p>Desperate souls wait at the gate. Signing one costs ${CAMPAIGN.recruitCost} Ichor.${relic ? ` The next to sign will carry the ${esc(relic)}.` : ''}</p>
     <div class="recruits">${c.candidates
-      .map((m) => `<div class="candidate"><div><b>${esc(m.name)}</b>, ${SQUAD[m.kind].name}</div>${traitLine(m)}<button class="btn small" type="button" data-recruit="${m.id}" ${can ? '' : 'disabled'}>Sign ${esc(m.name)}</button></div>`)
+      .map((m) => `<div class="candidate"><div class="who-row"><img class="portrait small" src="${spriteUrl(m.kind)}" alt="" width="36" height="36"><div><b>${esc(m.name)}</b>, ${SQUAD[m.kind].name}</div></div>${traitLine(m)}<button class="btn small" type="button" data-recruit="${m.id}" ${can ? '' : 'disabled'}>Sign ${esc(m.name)}</button></div>`)
       .join('')}${c.candidates.length ? '' : '<p>No one else is waiting today.</p>'}</div>
   </article>`;
 }

@@ -64,7 +64,7 @@ scene.art = loadSettings().art;
 
 // The pixel-art sample can be switched off to compare with the original drawn art.
 const artBtn = document.getElementById('art-btn')!;
-const showArt = () => (artBtn.textContent = `Art: ${scene.art === 'pixel' ? 'pixel' : 'original'}`);
+const showArt = () => (artBtn.textContent = `Art: ${scene.art === 'pixel' ? 'pixel' : 'old'}`);
 showArt();
 artBtn.addEventListener('click', () => {
   const st = loadSettings();
