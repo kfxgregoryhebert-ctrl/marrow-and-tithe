@@ -464,3 +464,16 @@ describe('new objectives', () => {
     expect(s.strikes.some((k) => k.target.x === statue.x && k.target.y === statue.y)).toBe(false);
   });
 });
+
+describe('the ground around objectives', () => {
+  it('never cracks on or beside a valve', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const { state: s } = createBattle(
+        { name: 't', map: ['.....', '.....', '.....'], squad: [{ kind: 'warden', x: 0, y: 0 }], enemies: [{ kind: 'penitent', x: 4, y: 0 }], spawnRounds: [], objective: { type: 'valves', tiles: [{ x: 2, y: 1 }] }, spasmInterval: 2 },
+        seed,
+      );
+      endTurn(s);
+      for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) expect(s.tiles[1 + dy][2 + dx]).not.toBe('crack');
+    }
+  });
+});

@@ -135,11 +135,14 @@ export function playBattle(s: BattleState, maxRounds = 30): number {
 export function playCampaign(seed: number) {
   const c = newCampaign(seed);
   const battles: { id: string; won: boolean; rounds: number; lost: number }[] = [];
-  for (let guard = 0; guard < 40 && c.phase !== 'over' && c.phase !== 'complete'; guard++) {
+  for (let guard = 0; guard < 80 && c.phase !== 'over' && c.phase !== 'complete'; guard++) {
     const st = currentStep(c);
     if (!st) break;
     shop(c);
-    if (st.kind === 'event') choose(c, Math.floor(rand(c) * 2) % Math.max(1, EVENTS[st.id].choices.length));
+    if (st.kind === 'event') {
+      const open = EVENTS[st.id].choices.map((ch, i) => (ch.when && !ch.when(c.flags) ? -1 : i)).filter((i) => i >= 0);
+      choose(c, open[Math.floor(rand(c) * open.length)]);
+    }
     else if (st.kind === 'branch') {
       const o = c.offers[Math.floor(rand(c) * c.offers.length)];
       run(c, o.story!, o.id, battles);
@@ -200,7 +203,7 @@ function storyRates(games: number) {
     for (let g = 0; g < games; g++) {
       const c = newCampaign(1000 + g);
       // Walk to the step with winning shortcuts, so the squad arrives fresh.
-      for (let guard = 0; guard < 30; guard++) {
+      for (let guard = 0; guard < 80; guard++) {
         const st = currentStep(c)!;
         if (st.kind === 'story' && st.id === id) break;
         if (st.kind === 'branch' && c.offers.some((o) => o.story === id)) break;

@@ -1,6 +1,6 @@
 // Lantern Gate: the company, the contracts on offer, the Tithe and the Ledger. Plain DOM.
 import { ACT_1, BRANCHES, EVENTS, STORY } from '../core/act1';
-import { CAMPAIGN, FACTION_NAMES, canTakeContract, currentBranch, currentEvent, currentStep, fielded, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
+import { CAMPAIGN, FACTION_NAMES, battleInterest, canTakeContract, charterLines, currentBranch, nessLine, currentEvent, currentStep, fielded, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
 import { TRAITS, WOUNDS } from '../core/traits';
 import { gridUrl, spriteUrl } from './pixelArt';
 import { SCENES } from './pixelScenes';
@@ -78,7 +78,7 @@ function contractCard(c: CampaignState, o: Contract): string {
     ${story ? `<p class="intro">${esc(story.intro)}</p>` : ''}
     <p>${esc(map.name)}: ${esc(map.blurb)}</p>
     ${story ? `<p class="goal"><b>Goal:</b> ${esc(story.goal)}</p>` : ''}
-    <div class="facts"><span>Enemies: <b>${enemySummary(o.enemies)}</b>${c.shadowed > 0 ? ', and the inquisitor who follows you' : ''}</span><span>Reinforcement waves: <b>${o.spawnRounds.length}</b></span>${o.neutrals?.length ? `<span>Protect: <b>${o.neutrals.map((n) => esc(n.name.split(',')[0])).join(', ')}</b></span>` : ''}<span>Pay: <span class="reward">+${o.reward} Ichor</span>, ${CAMPAIGN.debtPaidPerContract} marks off the debt${story ? '' : `, but ${CAMPAIGN.optionalInterest} marks of interest for the time`}</span></div>
+    <div class="facts"><span>Enemies: <b>${enemySummary(o.enemies)}</b>${c.shadowed > 0 ? ', and the inquisitor who follows you' : ''}</span><span>Reinforcement waves: <b>${o.spawnRounds.length}</b></span>${o.neutrals?.length ? `<span>Protect: <b>${o.neutrals.map((n) => esc(n.name.split(',')[0])).join(', ')}</b></span>` : ''}<span>Pay: <span class="reward">+${o.reward} Ichor</span>, ${CAMPAIGN.debtPaidPerContract} marks off the debt, but ${battleInterest(c)}${story ? '' : ` + ${CAMPAIGN.optionalInterest}`} marks of interest for the time</span></div>
     <button class="btn primary" type="button" data-contract="${o.id}" ${can ? '' : 'disabled'}>${road ? 'Take this road' : story ? 'Go' : 'Take the work'}</button>
   </article>`;
 }
@@ -88,7 +88,7 @@ function titheCard(c: CampaignState): string {
   const canPay = c.ichor >= amount;
   return `<article class="tithe">
     <h3>The Tithe is due</h3>
-    <p>The Church's collector waits at the gate for ${amount} Ichor${c.titheDoubled ? ' (doubled, for the last one you deferred)' : ''}. No contract can be taken until it is settled.</p>
+    <p>The Church's collector waits at the gate for ${amount} Ichor${c.titheDoubled ? ' (doubled, for the last one you deferred)' : ''}. No contract can be taken until it is settled. Ness watches from the foundling-house window.</p>
     <div class="choices">
       <button class="btn primary" type="button" data-tithe="ichor" ${canPay ? '' : 'disabled'}>Pay ${amount} Ichor${canPay ? '' : ` (you have ${c.ichor})`}</button>
       ${c.deferUsed ? '' : `<button class="btn" type="button" data-tithe="defer">Defer once: the next Tithe doubles and an inquisitor follows you for ${CAMPAIGN.shadowBattles} battles</button>`}
@@ -133,9 +133,21 @@ function mainSection(c: CampaignState): { title: string; body: string } {
   return { title: 'The next contract', body: c.offers.map((o) => contractCard(c, o)).join('') };
 }
 
+/** What the Tally is working toward: the founder's daughter, the charter, the debt. */
+function workingToward(c: CampaignState): string {
+  const seals = charterLines(c);
+  return `<div class="toward">
+    <h3>What the Tally is working toward</h3>
+    <p><b>Ness:</b> ${esc(nessLine(c))}</p>
+    ${seals.length ? `<p><b>A Free Company charter:</b></p><ul>${seals.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
+    <p><b>The debt:</b> ${c.debt} marks.</p>
+  </div>`;
+}
+
 function ledger(c: CampaignState): string {
   return `<section class="ledger">
     <h2>The Ledger</h2>
+    ${workingToward(c)}
     <div class="standing"><span><b>Church:</b> ${trustWords(c, 'church')}</span><span><b>Barons:</b> ${trustWords(c, 'barons')}</span><span><b>Pilgrims:</b> ${trustWords(c, 'pilgrims')}</span></div>
     <ol class="entries">${c.ledger.map((e) => `<li class="${e.struck ? 'struck' : ''}"><span>Day ${e.day}</span><span>${esc(e.text)}</span></li>`).join('')}</ol>
   </section>`;
@@ -147,6 +159,7 @@ export function renderGate(el: HTMLElement, c: CampaignState): void {
     el.innerHTML = `<div class="gate-cols">
       <section class="final">
         <h2>${won ? 'End of Act 1: The Debt' : 'The Tally is gone'}</h2>
+        <p>${esc(nessLine(c))}</p>
         <p>${won ? `The Tally survived the Limb: ${c.contractsDone} battles, ${c.day} days. Act 2, the Gut and the Church's lie, comes in a later build.` : `The company fell after ${c.contractsDone} battle${c.contractsDone === 1 ? '' : 's'}, on day ${c.day}.`}</p>
         <p>Debt at the end: ${c.debt} marks. Ichor left: ${c.ichor}. Members standing: ${c.members.length}.</p>
         <button class="btn primary" type="button" data-new>Found a new company</button>

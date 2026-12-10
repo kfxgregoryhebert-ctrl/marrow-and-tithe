@@ -6,7 +6,7 @@ import type { EnemyKind, NeutralKind, Objective, SquadKind } from './types';
 export type Faction = 'church' | 'barons' | 'pilgrims' | 'gutter';
 
 export type StoryId = 'ledges' | 'race' | 'holdfast' | 'lanternRoad' | 'fouled' | 'lines' | 'joint' | 'deep' | 'mother' | 'spasm';
-export type EventId = 'arrival' | 'tamAsk' | 'skim' | 'deserter' | 'lanternsFirst' | 'motherFate' | 'actEnd';
+export type EventId = 'arrival' | 'foundling' | 'tamAsk' | 'skim' | 'deserter' | 'lanternsFirst' | 'motherFate' | 'leak' | 'brannocFate' | 'pennLedger' | 'actEnd';
 export type BranchId = 'morning' | 'shrineWay';
 /** Named people who can join the company in the story. */
 export type StoryMemberId = 'tam' | 'brannoc';
@@ -22,6 +22,7 @@ export type Step = ({ kind: 'event'; id: EventId } | { kind: 'story'; id: StoryI
 export const ACT_1: Step[] = [
   { kind: 'event', id: 'arrival' },
   { kind: 'story', id: 'ledges' },
+  { kind: 'event', id: 'foundling' },
   { kind: 'event', id: 'tamAsk', when: (f) => !f.tamDied },
   { kind: 'branch', id: 'morning' },
   { kind: 'event', id: 'skim' },
@@ -33,7 +34,11 @@ export const ACT_1: Step[] = [
   { kind: 'branch', id: 'shrineWay' },
   { kind: 'story', id: 'mother' },
   { kind: 'event', id: 'motherFate' },
+  { kind: 'event', id: 'leak', when: (f) => !(f.brannocJoined && f.brannocDead) },
+  { kind: 'event', id: 'brannocFate', when: (f) => !!f.accusedBrannoc },
   { kind: 'tithe' },
+  { kind: 'event', id: 'pennLedger' },
+  { kind: 'optional' },
   { kind: 'story', id: 'spasm' },
   { kind: 'event', id: 'actEnd' },
 ];
@@ -254,6 +259,10 @@ export interface ChoiceEffect {
   endsAct?: boolean;
   /** A named person joins the company. */
   join?: StoryMemberId;
+  /** A named person leaves the company. */
+  leave?: StoryMemberId;
+  /** The leaving is struck through in the Ledger (taken, not walked away). */
+  struck?: boolean;
 }
 
 export interface StoryEvent {
@@ -267,11 +276,21 @@ export const EVENTS: Record<EventId, StoryEvent> = {
   arrival: {
     title: 'Lantern Gate',
     text: () => [
-      'At the mouth of the Long Wound the Church keeps its Tithe-house, lit day and night with ichor lamps. Your family owes 300 marks. The clerk does not look up.',
-      'There is a way to keep your children out of Church service: sign the debt over to a company, and pay it in labour. Dangerous work, in the wounds no one else will take.',
+      'At the mouth of the Long Wound the Church keeps its Tithe-house, lit day and night with ichor lamps. Your mother died owing 300 marks, and the debt is yours now. The clerk does not look up.',
+      'There is a way to keep your daughter out of Church service: sign the debt over to a company, and pay it in labour. Dangerous work, in the wounds no one else will take. The Church asks one thing more, a surety. Ness will live in the foundling house here at the gate for as long as the contract runs. If the company fails, she is the Church\'s.',
       'Brother Mattias Penn copies the debt into a fresh Ledger. He writes a figure, scrapes it out with his thumbnail, and writes 300 over it. "The interest," he says, before you can ask.',
+      'Ness is nine. She holds your hand all the way to the foundling-house door, and lets go of it herself.',
     ],
     choices: [{ label: 'Sign the Ledger and found the Tally', effect: { flag: 'sawCorrection', ledger: 'The Tally takes its first contract from the Church: clear the Pilgrims from Coyle\'s ledges.' } }],
+  },
+  foundling: {
+    title: 'The foundling house',
+    text: (f) => [
+      'Ness is at the foundling-house window when the Tally comes back from the ledges, counting you. She counts twice.',
+      'The woman beside her has the clerk\'s face, older and thinner. Agnes Penn, taken in blood payment eleven years ago. She keeps the foundlings fed and their hair cut, and tells them nothing about the Wound. "She draws you," Agnes says. "All of you, on the wall, in chalk."',
+      f.tamDied ? 'Ness asks who the man was that Old Abner carried back. You tell her his name.' : '',
+    ].filter(Boolean),
+    choices: [{ label: 'Go back to work', effect: { flag: 'metAgnes', ledger: 'Ness is well at the foundling house. Agnes Penn, the clerk\'s sister, keeps her.' } }],
   },
   tamAsk: {
     title: 'The Baron\'s nephew',
@@ -328,6 +347,61 @@ export const EVENTS: Record<EventId, StoryEvent> = {
       { label: 'Note it in the Ledger and march', effect: { flag: 'lanternsFirst', ledger: 'Vell\'s Lanterns reached the fouled line before the Tally. Someone told them where to go.' } },
     ],
   },
+  leak: {
+    title: 'The leak',
+    text: (f) => {
+      const knew = f.motherSpared
+        ? 'how the Chalk Mother died, since no one has found her body'
+        : f.tookBribe
+          ? 'what became of Coyle\'s untithed barrels'
+          : 'which road the Tally means to take down to the Spasm';
+      if (!f.brannocJoined)
+        return [
+          `At the gate an inquisitor stops the founder and asks, pleasantly, ${knew}. Only the company knew that.`,
+          'It takes two nights to find him: a Lantern drinking at the gate tavern on Ser Odile\'s money, buying rounds for anyone who has marched with the Tally.',
+        ];
+      return [
+        `At the gate an inquisitor stops the founder and asks, pleasantly, ${knew}. Only the company knew that. Someone is talking, to the Lanterns, and the Lanterns talk to the Church.`,
+        'The hirelings on the Lantern road broke the moment the fight turned, as if they had been told not to try too hard.',
+        'The Lanterns knew where the fouled line was before the Church had posted it.',
+        f.clueWick ? 'In Brannoc\'s kit there is a fresh Lantern lamp-wick, the kind Odile issues each week.' : 'Brannoc writes letters, though he says he has no one left to write to.',
+        f.ichorMissing ? 'And the stores were short the night Tam went out, and Tam won\'t say where he goes.' : '',
+        f.tamJoined && !f.tamDead && !f.ichorMissing ? 'Tam slips out after dark more nights than not, and won\'t say where he goes.' : '',
+      ].filter(Boolean);
+    },
+    choices: [
+      { label: 'Accuse Tam', when: (f) => !!f.tamJoined && !f.tamDead && !!f.brannocJoined, effect: { leave: 'tam', trust: { barons: -1 }, flag: 'accusedTam', ledger: 'The founder accuses Tam Coyle of selling the Tally\'s business. He was carrying Ichor to his cousin Wren. He goes home to his uncle and does not come back.' } },
+      { label: 'Accuse Brannoc', when: (f) => !!f.brannocJoined && !f.brannocDead, effect: { flag: 'accusedBrannoc', ledger: 'The founder accuses Brannoc Reede. He doesn\'t deny it.' } },
+      { label: 'Have the Lantern thrown out of the gate', when: (f) => !f.brannocJoined, effect: { flag: 'leakStopped', ledger: 'A Lantern spy is thrown out of Lantern Gate. Ser Odile sends her apologies, and doesn\'t mean them.' } },
+      { label: 'Say nothing and watch', when: (f) => !!f.brannocJoined && !f.brannocDead, effect: { flag: 'leakIgnored', ledger: 'The founder says nothing, and watches the company more closely.' } },
+    ],
+  },
+  brannocFate: {
+    title: 'Brannoc',
+    text: () => [
+      '"She bought my paper back," Brannoc says. "One condition: tell her where the Tally goes until the first Tithe. I meant to stop before now." He doesn\'t ask for anything.',
+      '"I never told her about your girl. She asked."',
+    ],
+    choices: [
+      { label: 'Cast him out', effect: { leave: 'brannoc', flag: 'brannocCast', ledger: 'Brannoc Reede is cast out of the Tally. He goes back to Ser Odile, who now knows she was caught.' } },
+      { label: 'Keep him, and feed Odile lies', effect: { flag: 'brannocTurned', ledger: 'Brannoc Reede stays with the Tally, and from now on tells Ser Odile what the founder wants her to hear.' } },
+      { label: 'Hand him to the inquisitor', effect: { leave: 'brannoc', struck: true, trust: { church: 1 }, flag: 'brannocTaken', ledger: 'Brannoc Reede is handed to the Church\'s inquisitor. His debt goes back to the Church, and he goes with it.' } },
+    ],
+  },
+  pennLedger: {
+    title: 'Penn\'s ledger',
+    text: () => [
+      'With the Tithe paid, the Ledger shows the interest has already eaten more than the Tally has earned. No company could pay this. You go to Penn after dark.',
+      'His own copy is in a locked drawer. On the night your mother died, the debt was forty marks. Every line after that is in his hand.',
+      '"Agnes has three years left," he says. "Every company I bind to a debt it can\'t pay takes a month off her service. Yours is the twentieth. I\'m sorry about your girl. I am."',
+      'He tells you one more thing, because he owes you that much. A company that owes nothing and answers to no one can hold a Free Company charter, and the Church cannot call in a chartered company\'s people. Not its members. Not their children. The first thing a charter asks for is the true paper.',
+    ],
+    choices: [
+      { label: 'Expose him to the Church auditor', effect: { trust: { church: 1 }, flag: 'pennExposed', ledger: 'The founder hands Penn\'s true copy to the Church auditor. Penn is sent down the Wound; Agnes stays in service. The paper is the Church\'s now.' } },
+      { label: 'Make him write the interest down', effect: { flag: 'pennRewrote', ledger: 'Penn rewrites the Tally\'s interest at half the rate. The founder keeps his true copy: the first seal toward a Free Company charter.' } },
+      { label: 'Take the paper and leave him be', effect: { flag: 'pennSpared', ledger: 'The founder takes Penn\'s true copy and says nothing to anyone. Penn does not thank them. The paper is the first seal toward a Free Company charter.' } },
+    ],
+  },
   motherFate: {
     title: 'The Chalk Mother kneels',
     text: () => [
@@ -346,7 +420,9 @@ export const EVENTS: Record<EventId, StoryEvent> = {
       f.tookBribe ? 'Coyle\'s men saw who stood with them on the ledges. Some of them will remember.' : f.reportedCoyle ? 'Coyle lost his barrels, and his daughter\'s cure with them. He knows whose name to curse.' : '',
       f.motherSpared ? 'Somewhere below, the Chalk Mother is still singing.' : 'The Pilgrims have a new leader now, and a reason to hate you.',
       f.tamJoined ? 'Tam Coyle looks back at the Limb once, and doesn\'t again.' : '',
-      f.brannocJoined ? 'Brannoc Reede keeps to the back of the line, where he can see everyone.' : '',
+      f.brannocTurned ? 'Brannoc Reede keeps to the back of the line. Somewhere above, Ser Odile is reading his last letter, and believing it.' : '',
+      f.pennExposed ? 'The founder has no paper now, only the Church\'s word.' : 'In the founder\'s coat, wrapped in oilcloth, is a debt of forty marks in Penn\'s hand.',
+      'Ness is at the foundling-house window as the Tally goes down. She does not wave. She is counting.',
       'The Church sends word: the Tally will go down into the Gut. The debt is not finished with you.',
     ].filter(Boolean),
     choices: [{ label: 'Close the Ledger on Act 1', effect: { ledger: 'End of Act 1. The Tally goes down into the Gut.', endsAct: true } }],

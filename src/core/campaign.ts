@@ -23,7 +23,9 @@ export const CAMPAIGN = {
   rewardMax: 3,
   /** Interest added to the debt at every Tithe, as a fraction. */
   debtInterest: 0.15,
-  debtPaidPerContract: 20,
+  debtPaidPerContract: 10,
+  /** Interest the debt gathers over every battle's days, as a fraction: it keeps pace with the pay, by design. */
+  battleInterest: 0.03,
   /** Optional contracts cost time: this many marks of interest accrue while the company works. */
   optionalInterest: 15,
   restHealFraction: 0.5,
@@ -180,6 +182,27 @@ export function trustWords(c: CampaignState, f: ShownFaction): string {
   return TRUST_WORDS[f][Math.max(-3, Math.min(3, c.trust[f])) + 3];
 }
 
+/** The latest word of the founder's daughter, for the Ledger. */
+export function nessLine(c: CampaignState): string {
+  const f = c.flags;
+  if (c.phase === 'over') return 'Ness has been taken into Church service.';
+  if (f.pennExposed || f.pennRewrote || f.pennSpared) return 'Ness was never coming home by paying. The Tally needs another way: a Free Company charter.';
+  if (c.deferUsed) return 'An inquisitor has asked after Ness by name.';
+  if (f.metAgnes) return 'Ness is at the foundling house. Agnes Penn keeps her, and Ness draws the company in chalk on the wall.';
+  return 'Ness is at the foundling house at Lantern Gate, surety for the contract.';
+}
+
+/** The Free Company charter's three seals, in words. */
+export function charterLines(c: CampaignState): string[] {
+  const f = c.flags;
+  if (!(f.pennExposed || f.pennRewrote || f.pennSpared)) return [];
+  return [
+    f.pennExposed ? 'The true paper: given to the Church. This seal is lost.' : 'The true paper: held, forty marks in Penn\'s hand.',
+    'A patron\'s seal: not yet. One faction must trust the Tally enough to sign.',
+    'Standing at the heart: not yet.',
+  ];
+}
+
 export const FACTION_NAMES: Record<Faction, string> = { church: 'Church of the Marrow', barons: 'Hollow Barons', pilgrims: 'Quiet Pilgrims', gutter: 'Gutter Folk' };
 
 // ---- Set-up ----------------------------------------------------------------
@@ -244,6 +267,8 @@ export function newCampaign(seed: number): CampaignState {
     nextId: 1,
   };
   for (const kind of ['warden', 'leech', 'tithe'] as SquadKind[]) join(c, newMember(c, kind));
+  // Which clue points at the informer is drawn per company, so replays differ.
+  c.flags[rand(c) < 0.5 ? 'clueWick' : 'clueLetter'] = true;
   refreshCandidates(c);
   log(c, `The founder signs the family debt of ${CAMPAIGN.startingDebt} marks over to the Tally. The Church accepts it in labour.`);
   enterStep(c);
@@ -302,6 +327,11 @@ export function choose(c: CampaignState, index: number): boolean {
   if (e.flag) c.flags[e.flag] = true;
   log(c, e.ledger);
   if (e.join) joinStoryMember(c, e.join);
+  if (e.leave) {
+    const m = c.members.find((x) => x.story === e.leave);
+    if (m) c.members = c.members.filter((x) => x !== m);
+    if (m && e.struck) c.ledger[0].struck = true;
+  }
   if (e.endsAct) {
     c.phase = 'complete';
     return true;
@@ -463,12 +493,18 @@ function addWound(c: CampaignState, m: Member) {
 
 function loseMember(c: CampaignState, m: Member, text: string, keepsake = true) {
   c.members = c.members.filter((x) => x.id !== m.id);
+  if (m.story) c.flags[`${m.story}Dead`] = true;
   log(c, text, true);
   if (keepsake) {
     const relic = `${pick(c, KEEPSAKES[m.kind])} of ${m.name}`;
     c.relics.push(relic);
     log(c, `The ${relic} is kept for whoever signs next.`);
   }
+}
+
+/** The interest the debt gathers while the Tally works one battle. Halved once Penn rewrites the paper. */
+export function battleInterest(c: CampaignState): number {
+  return Math.round(c.debt * CAMPAIGN.battleInterest * (c.flags.pennRewrote ? 0.5 : 1));
 }
 
 // ---- The Tithe -------------------------------------------------------------
@@ -511,7 +547,8 @@ export function deferTithe(c: CampaignState): boolean {
 function closeTithe(c: CampaignState, text: string) {
   c.titheDue = false;
   c.titheDoubled = false;
-  const interest = Math.round(c.debt * CAMPAIGN.debtInterest);
+  // Penn, made to rewrite the Tally's paper, halves its interest from then on.
+  const interest = Math.round(c.debt * CAMPAIGN.debtInterest * (c.flags.pennRewrote ? 0.5 : 1));
   c.debt += interest;
   c.titheAmount += CAMPAIGN.titheIncrease;
   log(c, `${text} The Church adds ${interest} marks of interest. The debt stands at ${c.debt}.`);
@@ -609,6 +646,7 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
   if (b.phase === 'lost' || !c.members.length) {
     c.phase = 'over';
     log(c, 'The Tally is gone. The debt passes to the next of kin.', true);
+    log(c, 'Ness, the founder\'s daughter, is entered into Church service, as the contract allowed.', true);
     return;
   }
 
@@ -631,14 +669,14 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
         log(c, 'The Tally reaches the shrine before Vell\'s Lanterns. Ser Odile Vell salutes, and pays for the drinks.');
       } else log(c, 'Vell\'s Lanterns reach the shrine first. The Church pays them in full and the Tally the usual rate.');
     }
-    log(c, `${story.title}: done. +${reward} Ichor, ${CAMPAIGN.debtPaidPerContract} marks off the debt.`);
+    log(c, `${story.title}: done. +${reward} Ichor, ${CAMPAIGN.debtPaidPerContract} marks off the debt, and ${battleInterest(c)} marks of interest on it.`);
   } else {
     addTrust(c, contract.giver, 1);
     c.debt += CAMPAIGN.optionalInterest;
     log(c, `Work done: ${contract.title.toLowerCase()} for the ${FACTION_NAMES[contract.giver]}. +${reward} Ichor; the time cost ${CAMPAIGN.optionalInterest} marks in interest.`);
   }
   c.ichor += reward;
-  c.debt = Math.max(0, c.debt - CAMPAIGN.debtPaidPerContract);
+  c.debt = Math.max(0, c.debt - CAMPAIGN.debtPaidPerContract + battleInterest(c));
   if (c.shadowed > 0) c.shadowed--;
 
   for (const m of c.members) {

@@ -303,8 +303,12 @@ function crackTiles(c: Ctx): void {
   // The ground around a boss holds, so the squad can always get to it.
   const boss = bossOf(s);
   const nearBoss = (p: Pos) => !!boss && !boss.dead && Math.abs(p.x - boss.x) + Math.abs(p.y - boss.y) <= 1;
+  // Nor does the ground on or beside an objective: open valves, or the row the squad must reach.
+  const o = s.objective;
+  const nearObjective = (p: Pos) =>
+    (o.type === 'valves' && o.tiles.some((v) => Math.abs(p.x - v.x) + Math.abs(p.y - v.y) <= 1)) || (o.type === 'reach' && Math.abs(p.y - o.row) <= 1);
   for (let y = 0; y < s.height; y++)
-    for (let x = 0; x < s.width; x++) if (s.tiles[y][x] === 'floor' && !unitAt(s, { x, y }) && !nearBoss({ x, y })) candidates.push({ x, y });
+    for (let x = 0; x < s.width; x++) if (s.tiles[y][x] === 'floor' && !unitAt(s, { x, y }) && !nearBoss({ x, y }) && !nearObjective({ x, y })) candidates.push({ x, y });
   const picked: Pos[] = [];
   for (let i = 0; i < RULES.cracksPerSpasm && candidates.length; i++) {
     const p = candidates.splice(Math.floor(random(s) * candidates.length), 1)[0];

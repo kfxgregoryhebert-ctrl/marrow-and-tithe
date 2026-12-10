@@ -18,6 +18,8 @@ import {
   tonic,
   fielded,
   toggleRest,
+  charterLines,
+  nessLine,
   type CampaignState,
 } from '../src/core/campaign';
 import type { BattleState } from '../src/core/types';
@@ -65,7 +67,7 @@ describe('a new company', () => {
 
 describe('the Act 1 script', () => {
   it('runs arrival, two story battles, the skim, optional work, the Chalk Mother, her fate, the Tithe, the Spasm and the end', () => {
-    expect(ACT_1.map((s) => ('id' in s ? s.id : s.kind))).toEqual(['arrival', 'ledges', 'tamAsk', 'morning', 'skim', 'deserter', 'lanternRoad', 'optional', 'fouled', 'lanternsFirst', 'shrineWay', 'mother', 'motherFate', 'tithe', 'spasm', 'actEnd']);
+    expect(ACT_1.map((s) => ('id' in s ? s.id : s.kind))).toEqual(['arrival', 'ledges', 'foundling', 'tamAsk', 'morning', 'skim', 'deserter', 'lanternRoad', 'optional', 'fouled', 'lanternsFirst', 'shrineWay', 'mother', 'motherFate', 'leak', 'brannocFate', 'tithe', 'pennLedger', 'optional', 'spasm', 'actEnd']);
   });
 
   it('story battles pay but do not move trust', () => {
@@ -129,7 +131,8 @@ describe('the Act 1 script', () => {
     const t = takeContract(c, c.offers[1].id)!;
     finishBattle(c, win(createBattle(t.scenario, t.seed, t.options).state));
     expect(c.trust.barons).toBe(barons + 1);
-    expect(c.debt).toBe(debt + CAMPAIGN.optionalInterest - CAMPAIGN.debtPaidPerContract);
+    const withTime = debt + CAMPAIGN.optionalInterest;
+    expect(c.debt).toBe(withTime - CAMPAIGN.debtPaidPerContract + Math.round(withTime * CAMPAIGN.battleInterest));
     expect(currentStep(c)).toEqual({ kind: 'story', id: 'fouled' });
 
     const d = newCampaign(7);
@@ -241,7 +244,7 @@ describe('the Tithe', () => {
     expect(payTitheIchor(c)).toBe(true);
     expect(c.ichor).toBe(10 - CAMPAIGN.firstTithe);
     expect(c.debt).toBe(debt + Math.round(debt * CAMPAIGN.debtInterest));
-    expect(currentStep(c)).toEqual({ kind: 'story', id: 'spasm' });
+    expect(currentStep(c)).toEqual({ kind: 'event', id: 'pennLedger' });
   });
 
   it('paying in blood gives up a member and raises Church trust', () => {
@@ -258,8 +261,9 @@ describe('the Tithe', () => {
     const c = atTithe();
     expect(deferTithe(c)).toBe(true);
     expect(tithe(c)).toBe(CAMPAIGN.firstTithe * 2);
+    choose(c, 2); // Penn's ledger: take the paper
     const b = startBattle(c);
-    expect(b.units.filter((u) => u.kind === 'inquisitor').length).toBeGreaterThan(1);
+    expect(b.units.filter((u) => u.kind === 'inquisitor').length).toBeGreaterThan(0);
   });
 });
 
@@ -306,6 +310,7 @@ describe('the expanded Act 1', () => {
     b.units.filter((u) => u.kind === 'tapper')[1].dead = true; // Tam is the second tapper listed
     finishBattle(c, win(b));
     expect(c.flags.tamDied).toBe(true);
+    choose(c, 0); // the foundling house
     expect(currentStep(c)?.kind).toBe('branch');
 
     const d = newCampaign(7);
@@ -427,5 +432,89 @@ describe('Act 1, stage 2', () => {
       const tiles = (t.scenario.objective as { tiles: { x: number; y: number }[] }).tiles;
       for (const e of t.scenario.enemies) expect(tiles.some((p) => p.x === e.x && p.y === e.y)).toBe(false);
     }
+  });
+});
+
+describe('Act 1, stage 3: the leak and the paper', () => {
+  /** Through the act with Tam and Brannoc both signed on, to the leak. */
+  function toLeak(seed = 7): CampaignState {
+    const c = newCampaign(seed);
+    advanceTo(c, 'event', 'leak');
+    return c;
+  }
+
+  it('with both Tam and Brannoc in the company, the founder can accuse either', () => {
+    const c = toLeak();
+    expect(c.members.some((m) => m.story === 'tam')).toBe(true);
+    expect(c.members.some((m) => m.story === 'brannoc')).toBe(true);
+    const barons = c.trust.barons;
+    choose(c, 0); // accuse Tam: wrong
+    expect(c.members.some((m) => m.story === 'tam')).toBe(false);
+    expect(c.trust.barons).toBe(barons - 1);
+    expect(currentStep(c)?.kind).toBe('tithe');
+  });
+
+  it('accusing Brannoc leads to his fate; handing him over strikes him from the Ledger and pleases the Church', () => {
+    const c = toLeak();
+    choose(c, 1);
+    expect(currentEvent(c)).toBe('brannocFate');
+    const church = c.trust.church;
+    choose(c, 2);
+    expect(c.members.some((m) => m.story === 'brannoc')).toBe(false);
+    expect(c.trust.church).toBe(church + 1);
+    expect(c.ledger.find((e) => e.text.includes('handed to the Church'))?.struck).toBe(true);
+  });
+
+  it('one informer clue is drawn per company', () => {
+    const kinds = new Set<string>();
+    for (let seed = 1; seed < 30; seed++) {
+      const f = newCampaign(seed).flags;
+      expect(!!f.clueWick !== !!f.clueLetter).toBe(true);
+      kinds.add(f.clueWick ? 'wick' : 'letter');
+    }
+    expect(kinds.size).toBe(2);
+  });
+
+  it("Penn's ledger: keeping the paper is the first charter seal; exposing him loses it", () => {
+    const a = newCampaign(7);
+    advanceTo(a, 'event', 'pennLedger');
+    choose(a, 0);
+    expect(charterLines(a)[0]).toMatch(/lost/);
+
+    const b = newCampaign(7);
+    advanceTo(b, 'event', 'pennLedger');
+    choose(b, 1);
+    expect(charterLines(b)[0]).toMatch(/held/);
+    expect(nessLine(b)).toMatch(/charter/);
+  });
+
+  it('making Penn rewrite the paper halves the interest at later Tithes', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'event', 'pennLedger');
+    choose(c, 1);
+    c.titheDue = true;
+    c.ichor = 100;
+    const debt = c.debt;
+    payTitheIchor(c);
+    expect(c.debt).toBe(debt + Math.round(debt * CAMPAIGN.debtInterest * 0.5));
+  });
+
+  it('losing the company enters Ness into Church service', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'story', 'ledges');
+    const b = startBattle(c);
+    for (const u of b.units) if (u.side === 'squad') u.dead = true;
+    b.phase = 'lost';
+    finishBattle(c, b);
+    expect(nessLine(c)).toMatch(/Church service/);
+    expect(c.ledger.some((e) => e.text.includes('Ness'))).toBe(true);
+  });
+});
+
+describe('the debt', () => {
+  it('is built never to be paid: through Act 1 it ends higher than it started', () => {
+    const c = newCampaign(7);
+    advanceTo(c, 'event', 'pennLedger');
+    expect(c.debt).toBeGreaterThan(CAMPAIGN.startingDebt);
   });
 });

@@ -91,6 +91,11 @@ body[data-screen='battle'] #gate { display: none; }
 .tithe .blood { display: flex; flex-wrap: wrap; gap: 6px; }
 .tithe .blood .btn { flex: 1 1 140px; }
 .ledger { background: #1b1311; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.toward { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--ichor); border-radius: 6px; font-size: 15px; }
+.toward h3 { margin: 0 0 6px; font-size: 18px; }
+.toward p { margin: 4px 0; }
+.toward ul { margin: 2px 0 6px; padding-left: 20px; }
+.toward b { color: var(--ink); }
 .standing { margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid var(--line); display: grid; gap: 4px; font-size: 15px; }
 .standing b { color: var(--ink); }
 .entries { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 420px; overflow: auto; font-size: 15px; }
