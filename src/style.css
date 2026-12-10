@@ -126,11 +126,6 @@ body[data-screen='battle'] #gate { display: none; }
 @media (prefers-reduced-motion: reduce) { .btn.pulse { animation: none; outline: 2px solid var(--ichor); outline-offset: 2px; } }
 /* Stop iOS treating quick taps on the board as double-tap zoom. */
 #board, #board canvas { touch-action: manipulation; }
-/* On phones, keep Undo and End turn pinned to the bottom of the screen during battle. */
-@media (max-width: 820px) {
-  body[data-screen='battle'] .panel .row { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; margin: 0; background: var(--bg); box-shadow: 0 -8px 16px rgba(0, 0, 0, 0.5); border-top: 1px solid var(--line); padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
-  body[data-screen='battle'] .wrap { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-}
 @media (max-width: 820px) { body[data-screen='battle'] .panel .row .btn:not(.primary) { background: var(--panel); } }
 .trait { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.4; }
 .trait b { color: var(--ink); }
@@ -181,7 +176,6 @@ body[data-screen='gate'] #title, body[data-screen='battle'] #title { display: no
   .chip.ich { color: var(--ichor); }
   .chip.on { border-color: var(--ichor); background: rgba(240, 183, 47, 0.16); }
   .chip:disabled { opacity: 0.4; }
-  body[data-screen='battle'] .wrap { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (max-width: 820px) {
   body[data-screen='battle'] .wrap > header h1 { font-size: 26px; }
@@ -339,7 +333,6 @@ details.member > summary { grid-template-columns: 36px minmax(0, 1fr) 64px auto 
 }
 .stat.ready { color: var(--ichor); }
 .stat.ready .pip.on { box-shadow: 0 0 6px var(--ichor); }
-.fore.pinned { position: fixed; top: auto; z-index: 21; box-shadow: 0 -6px 14px rgba(0, 0, 0, 0.5); }
 
 /* ---- The road through the act ---- */
 .route { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
@@ -497,3 +490,76 @@ details.member > summary { grid-template-columns: 36px minmax(0, 1fr) 64px auto 
 #glossary dd { margin: 0; color: var(--muted); }
 @media (max-width: 600px) { #glossary { grid-template-columns: 1fr; gap: 2px; } #glossary dd { margin-bottom: 8px; } }
 .btn.choice.primary { justify-items: center; text-align: center; }
+
+/* ---- The battle fits the window: no page scrolling ---- */
+.menu-toggle, #info-btn, .sheet-head { display: none; }
+body[data-screen='battle'] { overflow: hidden; }
+body[data-screen='battle'] .wrap { height: 100vh; height: 100dvh; display: flex; flex-direction: column; max-width: 1480px; padding-block: 10px; padding-bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
+body[data-screen='battle'] .wrap > header { flex: none; margin-bottom: 8px; align-items: center; }
+body[data-screen='battle'] .wrap > header h1 { font-size: 30px; }
+body[data-screen='battle'] .wrap > header .sub { margin-top: 2px; }
+body[data-screen='battle'] #help { display: none; }
+body[data-screen='battle'] .game { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto minmax(0, 1fr); align-items: stretch; gap: 8px 16px; }
+body[data-screen='battle'] .guide { grid-column: 1 / -1; }
+.board-area { container-type: size; min-width: 0; min-height: 0; display: grid; place-items: center; }
+body[data-screen='battle'] .boardwrap { width: min(100cqw, calc(100cqh * var(--bw, 1) / var(--bh, 1))); max-width: none; aspect-ratio: var(--bw, 1) / var(--bh, 1); }
+body[data-screen='battle'] .panel { min-height: 0; overflow-y: auto; align-content: start; overscroll-behavior: contain; }
+body[data-screen='battle'] .log { max-height: 220px; }
+
+/* How to play: an overlay over any screen. */
+.help-back { display: none; }
+body.help-open .help-back { display: block; position: fixed; inset: 0; z-index: 59; background: rgba(5, 3, 2, 0.7); }
+body.help-open #help { display: grid !important; position: fixed; z-index: 60; inset: max(16px, 4vh) max(12px, 4vw); margin: 0 auto; max-width: 980px; overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border: 1px solid #6a5249; border-radius: 10px; padding: 18px 20px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7); align-content: start; }
+.help .help-close { position: sticky; top: 0; justify-self: end; grid-column: 1 / -1; margin-bottom: -40px; z-index: 1; flex: none; }
+body.help-open { overflow: hidden; }
+
+/* Phones and narrow windows: board, unit tabs and the action bar; details in a sheet. */
+@media (max-width: 820px) {
+  body[data-screen='battle'] .wrap { padding: 6px max(8px, env(safe-area-inset-left, 0px)) max(8px, env(safe-area-inset-bottom, 0px)); }
+  body[data-screen='battle'] .wrap > header { margin-bottom: 4px; gap: 2px 10px; flex-wrap: nowrap; align-items: flex-start; }
+  body[data-screen='battle'] .wrap > header h1 { font-size: 20px; }
+  body[data-screen='battle'] .wrap > header .sub { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
+  body[data-screen='battle'] .hdr-right { display: grid; justify-items: end; gap: 2px; min-width: 0; }
+  body[data-screen='battle'] .status { font-size: 13px; gap: 0 10px; justify-content: flex-end; }
+  body[data-screen='battle'] .status .note { display: none; }
+  body[data-screen='battle'] .status .objective { flex-basis: 100%; justify-content: flex-end; }
+  body[data-screen='battle'] .menu-toggle { display: inline-block; }
+  body[data-screen='battle'] .hdr-ctl { display: none; }
+  body[data-screen='battle'] header.menu-open .hdr-ctl { display: flex; position: absolute; z-index: 40; right: 8px; top: 52px; flex-direction: column; align-items: flex-end; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6); }
+  body[data-screen='battle'] .game { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 6px; }
+  body[data-screen='battle'] .panel { background: none; border: 0; padding: 0; gap: 6px; overflow: visible; }
+  body[data-screen='battle'] .tab { min-height: 38px; padding: 4px; }
+  body[data-screen='battle'] .tab small { font-size: 12px; }
+  body[data-screen='battle'] .panel > .card, body[data-screen='battle'] .panel > .acts, body[data-screen='battle'] .panel > .log { display: none; }
+  body[data-screen='battle'] .panel .row { flex-wrap: wrap; gap: 6px; }
+  body[data-screen='battle'] .panel .row .btn { min-height: 44px; padding: 8px; }
+  body[data-screen='battle'] #info-btn { display: block; }
+  body[data-screen='battle'] #foe:not(:empty) { position: fixed; left: 8px; right: 8px; bottom: calc(126px + env(safe-area-inset-bottom, 0px)); z-index: 22; background: #1a1311; border: 1px solid #6a5249; border-radius: 8px; padding: 0 12px 10px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6); }
+  /* The details sheet: the selected member's card, every action in full, and the log. */
+  body.info-open[data-screen='battle'] .panel { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; max-height: 78dvh; overflow-y: auto; background: var(--panel); border-top: 1px solid #6a5249; border-radius: 12px 12px 0 0; padding: 12px 14px max(14px, env(safe-area-inset-bottom, 0px)); box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.7); }
+  body.info-open[data-screen='battle'] .panel > .card, body.info-open[data-screen='battle'] .panel > .acts, body.info-open[data-screen='battle'] .panel > .log { display: grid; }
+  body.info-open[data-screen='battle'] .panel > .card { display: block; }
+  body.info-open[data-screen='battle'] .panel .row { display: none; }
+  body.info-open[data-screen='battle'] .sheet-head { display: flex; justify-content: space-between; align-items: center; }
+  body.info-open[data-screen='battle'] .sheet-back { display: block; position: fixed; inset: 0; z-index: 29; background: rgba(5, 3, 2, 0.55); }
+}
+.sheet-back { display: none; }
+.sheet-head b { font-size: 15px; color: var(--ichor); }
+body[data-screen='battle'] .guide { grid-row: 1; }
+body[data-screen='battle'] .board-area { grid-row: 2; grid-column: 1; }
+body[data-screen='battle'] .panel { grid-row: 2; grid-column: 2; }
+@media (max-width: 820px) {
+  body[data-screen='battle'] .panel { grid-row: 3; grid-column: 1; }
+}
+@media (max-width: 820px) {
+  body[data-screen='battle'] .wrap > header h1 { white-space: nowrap; }
+}
+/* A phone on its side: the board on the left, tabs and actions on the right. */
+@media (max-width: 960px) and (orientation: landscape) and (max-height: 520px) {
+  body[data-screen='battle'] .wrap { padding-top: 4px; }
+  body[data-screen='battle'] .wrap > header .sub, body[data-screen='battle'] .status .objective { display: none; }
+  body[data-screen='battle'] .game { grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); grid-template-rows: auto minmax(0, 1fr); }
+  body[data-screen='battle'] .board-area { grid-row: 2; grid-column: 1; }
+  body[data-screen='battle'] .panel { grid-row: 2; grid-column: 2; align-content: end; overflow-y: auto; }
+  body[data-screen='battle'] .quick { flex-wrap: wrap; }
+}

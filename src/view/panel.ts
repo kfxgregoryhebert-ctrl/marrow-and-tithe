@@ -25,6 +25,15 @@ export function bindPanel(ctl: Controller, onReturn: () => void): void {
   });
   $('undo').addEventListener('click', () => ctl.undo());
   $('zone-btn').addEventListener('click', () => ctl.toggleZone());
+  // Phones: the selected member's card, every action and the log open in a sheet.
+  const info = (open: boolean) => document.body.classList.toggle('info-open', open);
+  $('info-btn').addEventListener('click', () => info(true));
+  $('info-close').addEventListener('click', () => info(false));
+  $('sheet-back').addEventListener('click', () => info(false));
+  // Choosing an action in the sheet closes it, so the board is there to aim at.
+  $('acts').addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('[data-mode]:not(:disabled)')) info(false);
+  });
   $('fore').addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-fore]');
     if (b?.dataset.fore === 'go') void ctl.confirm();
@@ -49,7 +58,10 @@ export function bindPanel(ctl: Controller, onReturn: () => void): void {
       void ctl.endTurn();
     } else if (k === 'z') ctl.undo();
     else if (k === 't') ctl.toggleZone();
-    else if (k === 'escape') ctl.cancel();
+    else if (k === 'escape') {
+      document.body.classList.remove('info-open');
+      ctl.cancel();
+    }
     else if (k === 'enter') void ctl.confirm();
     else if (k === 'tab') {
       e.preventDefault();
@@ -187,11 +199,8 @@ function render(ctl: Controller): void {
   const f = playing ? ctl.forecast() : null;
   if (f && ctl.mode && ctl.mode !== 'move') {
     fore.hidden = false;
-    // On a phone the board may be scrolled away: pin the forecast just above the action bar instead.
-    const phone = matchMedia('(max-width: 820px)').matches;
-    fore.classList.toggle('pinned', phone);
-    fore.style.bottom = phone ? `${(document.querySelector('.panel .row') as HTMLElement).offsetHeight + 6}px` : '';
-    fore.classList.toggle('top', !phone && !!ctl.aim && ctl.aim.y >= s.height / 2);
+    // Keep the bar clear of the target: at the top of the board when aiming low, at the foot when aiming high.
+    fore.classList.toggle('top', !!ctl.aim && ctl.aim.y >= s.height / 2);
     fore.innerHTML = `<span class="what"><b>${ABILITIES[ctl.mode].name}:</b> ${forecastText(ctl, f)}</span>` + (ctl.armed ? `<button class="btn" type="button" data-fore="cancel">Cancel</button><button class="btn primary" type="button" data-fore="go">Do it</button>` : '');
   } else fore.hidden = true;
   $('zone-btn').classList.toggle('on', ctl.showZone);

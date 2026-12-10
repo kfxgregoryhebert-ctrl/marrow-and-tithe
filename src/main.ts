@@ -92,6 +92,26 @@ speedBtn.addEventListener('click', () => {
   saveSettings(st);
   applySpeed();
 });
+// How to play: an overlay over any screen.
+const help = (open: boolean) => document.body.classList.toggle('help-open', open);
+document.getElementById('help-btn')!.addEventListener('click', () => help(true));
+document.getElementById('help-close')!.addEventListener('click', () => help(false));
+document.getElementById('help-back')!.addEventListener('click', () => help(false));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') help(false);
+});
+// On a phone in battle the header's links fold into a Menu button.
+const header = document.querySelector('.wrap > header')!;
+const menuBtn = document.getElementById('hdr-menu')!;
+menuBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  menuBtn.setAttribute('aria-expanded', String(header.classList.toggle('menu-open')));
+});
+document.addEventListener('click', (e) => {
+  if (!header.classList.contains('menu-open') || (e.target as HTMLElement).closest('#hdr-menu')) return;
+  header.classList.remove('menu-open');
+  menuBtn.setAttribute('aria-expanded', 'false');
+});
 // Browsers allow sound only after a click or tap.
 window.addEventListener('pointerdown', () => sound.unlock(), { capture: true });
 scene.onEvent = (e) => {

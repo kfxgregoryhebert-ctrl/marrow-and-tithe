@@ -18,24 +18,28 @@
         </div>
         <div class="hdr-right">
           <div class="status" id="status"></div>
-          <div class="hdr-ctl"><button class="link" type="button" id="art-btn">Art: pixel</button><button class="link" type="button" id="speed-btn">Speed: normal</button><button class="link" type="button" id="sound-btn">Sound: on</button><button class="link" type="button" id="menu-btn">Title screen</button></div>
+          <div class="hdr-ctl"><button class="link" type="button" id="art-btn">Art: pixel</button><button class="link" type="button" id="speed-btn">Speed: normal</button><button class="link" type="button" id="sound-btn">Sound: on</button><button class="link" type="button" id="help-btn">How to play</button><button class="link" type="button" id="menu-btn">Title screen</button></div>
+          <button class="link menu-toggle" type="button" id="hdr-menu" aria-expanded="false">Menu</button>
         </div>
       </header>
       <section id="title" class="title" hidden></section>
       <section id="gate" class="gate" hidden></section>
       <div class="game" id="battle">
         <div id="guide" class="guide" hidden></div>
-        <div class="boardwrap">
+        <div class="board-area"><div class="boardwrap">
           <div id="board"></div>
           <div id="end" class="end" hidden></div>
           <div id="fore" class="fore" hidden></div>
-        </div>
+        </div></div>
+        <div class="sheet-back" id="sheet-back"></div>
         <aside class="panel">
+          <div class="sheet-head"><b>Details</b><button class="btn small" type="button" id="info-close">Close</button></div>
           <div class="tabs" id="tabs"></div>
           <div class="card" id="card"></div>
           <div class="acts" id="acts"></div>
           <div class="row">
             <div class="quick" id="quick"></div>
+            <button class="btn" id="info-btn" type="button">Details</button>
             <button class="btn" id="zone-btn" type="button" title="Show every tile an enemy could reach and strike next round (T)">Threats</button>
             <button class="btn" id="undo" type="button">Undo</button>
             <button class="btn primary" id="end-turn" type="button">End turn</button>
@@ -44,7 +48,9 @@
           <div id="foe"></div>
         </aside>
       </div>
+      <div class="help-back" id="help-back"></div>
       <section class="help" id="help">
+        <button class="btn small help-close" type="button" id="help-close">Close</button>
         <h2>How a round works</h2>
         <p><b>1. Read the red lines.</b> Each enemy shows its next strike: a line to the tile it will hit, and the number on its token. Red strikes deal damage; purple ones add Quieting. They land at the start of the enemy turn on whoever stands on that tile, friend or foe. Tap an enemy to read what it does.</p>
         <p><b>2. Act.</b> Each squad member has 2 actions: move, or use an ability. Step off a marked tile, or break the strike: a shoved or hooked enemy loses it, and anything pushed into a pit dies. Being knocked into a wall or someone deals 1 damage. Point at a target (on a phone, tap it once) to see what will happen before you commit; tap again to do it. Undo takes back anything before you end the turn.</p>

@@ -199,6 +199,7 @@ export class App {
 
   private renderGatePage() {
     document.body.dataset.screen = 'gate';
+    document.body.classList.remove('info-open');
     $('where').textContent = 'Lantern Gate · build 0.8';
     $('status').innerHTML = gateStatus(this.campaign);
     const c = this.campaign;
@@ -213,6 +214,7 @@ export class App {
 
   private showBattle(params: Parameters<Controller['start']>[0]) {
     document.body.dataset.screen = 'battle';
+    document.body.classList.remove('info-open');
     $('where').textContent = `${this.battleName} · build 0.8`;
     this.ctl.names = Object.fromEntries(this.campaign.members.map((m) => [m.id, m.name]));
     this.ctl.about = Object.fromEntries(

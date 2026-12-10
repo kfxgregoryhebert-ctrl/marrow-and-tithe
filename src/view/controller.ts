@@ -171,6 +171,11 @@ export class Controller {
       if (!unitAt(this.state, p)) return;
     }
     const u = unitAt(this.state, p);
+    // Tapping anything but an enemy or a protected person puts away what was being read about.
+    if (u?.side !== 'enemy' && u?.side !== 'neutral' && this.inspected !== null) {
+      this.inspected = null;
+      if (u?.side !== 'squad') this.changed();
+    }
     if (u?.side === 'squad') this.select(u.id);
     else if (u?.side === 'enemy' || u?.side === 'neutral') {
       this.inspected = u.id;

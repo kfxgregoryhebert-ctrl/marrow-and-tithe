@@ -158,8 +158,9 @@ export class BattleScene extends Phaser.Scene {
     this.cameras.main.setSize(w, h);
     const wrap = this.game.canvas.closest<HTMLElement>('.boardwrap');
     if (wrap) {
-      wrap.style.aspectRatio = `${s.width} / ${s.height}`;
-      wrap.style.maxWidth = `${s.width * 80}px`;
+      // The battle page sizes the board to fit the window from these (see style.css).
+      wrap.style.setProperty('--bw', String(s.width));
+      wrap.style.setProperty('--bh', String(s.height));
     }
   }
 
