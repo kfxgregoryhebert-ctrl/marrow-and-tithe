@@ -473,3 +473,27 @@ details.member > summary { grid-template-columns: 36px minmax(0, 1fr) 64px auto 
 .limb .mark.edge-l .tip { left: 0; transform: none; }
 .limb .mark.edge-r .tip { left: auto; right: 0; transform: none; }
 .limb .mark.edge-b .tip { top: auto; bottom: calc(100% + 4px); }
+
+/* ---- Words, choices and tips ---- */
+.term { border-bottom: 1px dotted rgba(240, 183, 47, 0.75); cursor: help; outline: none; }
+.term:focus { color: #ffe08a; }
+.term:focus::after { content: attr(data-tip); position: fixed; z-index: 50; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); margin: 0 auto; max-width: 560px; background: #1a1311; color: var(--ink); border: 1px solid var(--ichor); border-radius: 8px; padding: 10px 12px; font: 400 15px/1.45 'Alegreya Sans', system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7); pointer-events: none; }
+.btn.choice { display: grid; gap: 3px; text-align: left; justify-items: start; padding-block: 10px; }
+.btn.choice small { font: 400 13px/1.3 'Alegreya Sans', sans-serif; color: var(--muted); }
+.btn.choice.primary small { color: #3a2a10; }
+.event .choices .btn.choice { width: 100%; }
+.clues { border-left: 3px solid var(--ichor); background: rgba(240, 183, 47, 0.06); padding: 8px 12px; border-radius: 0 6px 6px 0; }
+.clues b { color: var(--ichor); font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase; }
+.clues ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.clues li { font-size: 15px; line-height: 1.5; }
+.tip-bar { display: flex; gap: 12px; align-items: center; margin-top: 16px; padding: 12px 14px; background: #241a12; border: 1px solid var(--ichor); border-radius: 8px; font-size: 15px; line-height: 1.5; }
+.tip-bar b { color: var(--ichor); }
+.tip-bar .btn { flex: none; }
+@media (max-width: 600px) { .tip-bar { flex-direction: column; align-items: stretch; } }
+.glossary-box { grid-column: 1 / -1; margin-top: 6px; }
+.glossary-box summary { cursor: pointer; font-weight: 600; color: var(--ichor); }
+#glossary { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 10px 0 0; font-size: 15px; }
+#glossary dt { font-weight: 600; color: var(--ink); }
+#glossary dd { margin: 0; color: var(--muted); }
+@media (max-width: 600px) { #glossary { grid-template-columns: 1fr; gap: 2px; } #glossary dd { margin-bottom: 8px; } }
+.btn.choice.primary { justify-items: center; text-align: center; }

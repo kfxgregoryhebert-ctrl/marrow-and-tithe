@@ -14,6 +14,8 @@ export interface Settings {
   art: 'pixel' | 'classic';
   /** How fast battle animations play. */
   speed: 'normal' | 'fast' | 'slow';
+  /** First-time tips already shown and dismissed. */
+  tips?: string[];
 }
 
 export function loadSettings(): Settings {

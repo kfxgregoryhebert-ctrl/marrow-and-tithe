@@ -9,6 +9,8 @@ import { renderBriefing, renderReport } from './view/screens';
 import { MAPS } from './core/scenarios';
 import { renderTitle } from './view/title';
 import { Guide } from './view/guide';
+import { battleTip, markTip } from './view/tips';
+import { glossaryList } from './view/glossary';
 import { loadSettings, saveSettings, sound } from './audio';
 
 const SAVE_KEY = 'marrow-and-tithe/save-v5';
@@ -29,7 +31,7 @@ export class App {
   private battleName = '';
   /** The contract being looked at before a battle, if any. */
   private briefing: number | null = null;
-  private guide = new Guide();
+  readonly guide = new Guide();
 
   constructor(private ctl: Controller) {
     $('gate').hidden = false;
@@ -39,6 +41,7 @@ export class App {
     $('sound-btn').addEventListener('click', () => this.toggleSound());
     $('menu-btn').addEventListener('click', () => this.showTitle());
     this.updateSoundLabel();
+    $('glossary').innerHTML = glossaryList();
     ctl.onAction = (kind) => this.guide.signal(kind);
     ctl.onChange(() => {
       if (document.body.dataset.screen === 'battle') this.save();
@@ -163,6 +166,7 @@ export class App {
     // The guide runs in the first contract only.
     if (this.campaign.active?.story === 'ledges') this.guide.begin();
     else this.guide.stop();
+    this.guide.tip(battleTip(this.ctl.state));
     this.save();
     window.scrollTo({ top: 0 });
   }
@@ -192,6 +196,11 @@ export class App {
     if (d.cancel !== undefined && confirmBox) {
       confirmBox.hidden = true;
       $('gate').querySelector<HTMLElement>('[data-abandon]')!.hidden = false;
+      return;
+    }
+    if (d.tipOk) {
+      markTip(d.tipOk);
+      this.showGate();
       return;
     }
     if (d.onward !== undefined) {

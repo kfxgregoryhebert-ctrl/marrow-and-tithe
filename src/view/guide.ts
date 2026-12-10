@@ -1,5 +1,6 @@
 // The battle guide: short prompts through the first contract, once per player.
 // Each step moves on when the player does what it describes, or when they press Next.
+import { markTip, tipSeen, type Tip } from './tips';
 import { loadSettings, saveSettings } from '../audio';
 
 export type GuideSignal = 'move' | 'ability' | 'endTurn';
@@ -44,6 +45,15 @@ const $ = (id: string) => document.getElementById(id)!;
 export class Guide {
   private step = 0;
   active = false;
+  /** A one-time tip on show in the guide's place, when the guide itself isn't running. */
+  private shown: Tip | null = null;
+
+  /** Show a one-time tip, unless the guide is running or the tip was seen before. */
+  tip(t: Tip | null): void {
+    if (!t || this.active || this.shown || tipSeen(t.id)) return;
+    this.shown = t;
+    this.render();
+  }
 
   constructor() {
     $('guide').addEventListener('click', (e) => {
@@ -51,6 +61,11 @@ export class Guide {
       if (!b) return;
       if (b.dataset.guide === 'next') this.next();
       else if (b.dataset.guide === 'skip') this.finish();
+      else if (b.dataset.guide === 'tip' && this.shown) {
+        markTip(this.shown.id);
+        this.shown = null;
+        this.render();
+      }
     });
   }
 
@@ -63,6 +78,7 @@ export class Guide {
 
   stop(): void {
     this.active = false;
+    this.shown = null;
     this.render();
   }
 
@@ -85,6 +101,11 @@ export class Guide {
 
   private render(): void {
     const el = $('guide');
+    if (!this.active && this.shown) {
+      el.hidden = false;
+      el.innerHTML = `<div class="guide-head"><b>${this.shown.title}</b><span><button class="link" type="button" data-guide="tip">Got it</button></span></div><p>${this.shown.text}</p>`;
+      return;
+    }
     if (!this.active) {
       el.hidden = true;
       return;

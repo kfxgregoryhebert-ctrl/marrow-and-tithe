@@ -7,6 +7,7 @@ import type { GameEvent } from './core/types';
 import { BattleScene, TILE } from './view/BattleScene';
 import { Controller } from './view/controller';
 import { bindPanel } from './view/panel';
+import { SPASM_TIP } from './view/tips';
 
 const scene = new BattleScene();
 const size = TILE * 8; // most maps are 8×8; the scene resizes for wider ones
@@ -108,6 +109,11 @@ scene.whenReady().then(() => {
     if (document.body.dataset.screen === 'battle') ctl.hover(p);
   };
   bindPanel(ctl, () => app.returnFromBattle());
+  const sfx = scene.onEvent;
+  scene.onEvent = (e) => {
+    sfx(e);
+    if (e.type === 'crack') app.guide.tip(SPASM_TIP);
+  };
   hot?.snapshot?.(() => app.snapshot());
   if (hot?.ready) hot.ready((d) => app.boot(d));
   else app.boot(hot?.data);

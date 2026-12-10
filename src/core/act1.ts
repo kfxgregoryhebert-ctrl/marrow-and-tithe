@@ -125,10 +125,10 @@ export const STORY: Record<StoryId, StoryBattle> = {
     reward: 2,
   },
   race: {
-    title: 'The race for the shrine',
+    title: 'The race for Rib Hollow',
     giver: 'church',
     mapId: 'rib-hollow',
-    intro: 'Vell\'s Lanterns hold the same contract: whoever clears the Pilgrims from the Rib Hollow first is paid in full. Ser Odile Vell wishes you luck, and means it.',
+    intro: 'Vell\'s Lanterns hold the same contract: whoever clears the Pilgrims out of Rib Hollow first is paid in full. Ser Odile Vell wishes you luck, and means it.',
     goal: 'Kill every enemy. Win within 6 rounds to beat the Lanterns for +1 Ichor.',
     enemies: ['husk', 'husk', 'husk', 'chanter', 'chanter', 'spitter', 'penitent'],
     spawnRounds: [2, 3, 3],
@@ -256,7 +256,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'The seizure',
     giver: 'church',
     mapId: 'coyles-holdfast',
-    intro: 'The inquisitor has a writ for every barrel in Coyle\'s cellar. Coyle\'s pikemen have torches, and they would rather burn the ichor than hand it over. Coyle is not with them. He is upstairs, with Wren.',
+    intro: 'The inquisitor has a writ for every barrel in Coyle\'s cellar. Coyle\'s pikemen have torches, and they would rather burn the Ichor than hand it over. Coyle is not with them. He is upstairs, with Wren.',
     goal: 'Kill every enemy. Coyle\'s men will try to burn the barrels: each one lost costs 1 Ichor of the pay.',
     enemies: ['pikeman', 'pikeman', 'pikeman', 'pikeman', 'pikeman'],
     neutrals: [
@@ -327,7 +327,10 @@ export interface StoryEvent {
   title: string;
   /** Paragraphs. A function receives the company's flags (and a few of its numbers) so text can follow earlier choices. */
   text: (flags: Record<string, boolean>, v: EventVars) => string[];
-  choices: { label: string; effect: ChoiceEffect; when?: (f: Flags) => boolean }[];
+  /** What the player has seen so far that bears on this choice, set out as a list under the text. */
+  clues?: (flags: Record<string, boolean>, v: EventVars) => string[];
+  /** `note` is a consequence the player can count on that the game can't work out from the effect. */
+  choices: { label: string; effect: ChoiceEffect; when?: (f: Flags) => boolean; note?: string }[];
 }
 
 export const EVENTS: Record<EventId, StoryEvent> = {
@@ -346,9 +349,10 @@ export const EVENTS: Record<EventId, StoryEvent> = {
   arrival: {
     title: 'Lantern Gate',
     text: (_f, v) => [
-      `At the mouth of the Long Wound the Church keeps its Tithe-house, lit day and night with ichor lamps. The Church's books say your mother died owing ${v.debt} marks, and the debt is yours now. The clerk does not look up.`,
+      `At the mouth of the Long Wound the Church keeps its Tithe-house, lit day and night with Ichor lamps. The Church's books say your mother died owing ${v.debt} marks, and the debt is yours now. The clerk does not look up.`,
       'There is a way to keep your daughter out of Church service: sign the debt over to a company, and pay it in labour. Dangerous work, in the wounds no one else will take. The Church asks one thing more, a surety. Ness will live in the foundling house here at the gate for as long as the contract runs. If the company fails, she is the Church\'s.',
-      `Brother Mattias Penn copies the debt into a fresh Ledger. He writes a figure, scrapes it out with his thumbnail, and writes ${v.debt} over it. "The interest," he says, before you can ask. "${v.jobRate} in the hundred for every job the company works, ${v.titheRate} at every Tithe. The Church takes ${v.paid} marks off for each job done." He does not say what that comes to. You work it out on the walk to the foundling house: the interest eats nearly all of it.`,
+      `Brother Mattias Penn copies the debt into a fresh Ledger. He writes a figure, scrapes it out with his thumbnail, and writes ${v.debt} over it. "The interest," he says, before you can ask. "${v.jobRate} in the hundred for every job, ${v.titheRate} at every Tithe. The Church takes ${v.paid} marks off for each job done." He does not say what that comes to. You work it out on the walk to the foundling house: the interest eats nearly all of it.`,
+      'You call the company the Tally, after the scratches the clerks make for every debtor on their books.',
       'Ness is nine. She holds your hand all the way to the foundling-house door, and lets go of it herself.',
     ],
     choices: [{ label: 'Sign the Ledger and found the Tally', effect: { flag: 'sawCorrection', ledger: 'The Tally takes its first contract from the Church: clear the Pilgrims from Coyle\'s ledges.' } }],
@@ -378,7 +382,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
     title: 'A deserter at the gate',
     text: (f) => [
       'A big man in a Lantern coat, the lamp badge cut off it, is waiting at the gate when you come back. Brannoc Reede, he says. Late of Vell\'s Lanterns.',
-      f.roadRace ? 'You saw him at the shrine on Odile\'s flank. He fought well, and he stopped to close a dead Pilgrim\'s eyes.' : 'You have heard the name. Odile Vell\'s best pike, they said at the gate, and the only one who argues with her.',
+      f.roadRace ? 'You saw him at Rib Hollow on Odile\'s flank. He fought well, and he stopped to close a dead Pilgrim\'s eyes.' : 'You have heard the name. Odile Vell\'s best pike, they said at the gate, and the only one who argues with her.',
       '"Odile sent us to clear a Quieting ward. Folk half gone to chalk, still breathing. I wouldn\'t do it. So she sold my paper back to the Church." He holds out his hands, palms up. "I can hold a line. I come cheap. And they\'ll be coming for me."',
     ],
     choices: [
@@ -390,9 +394,9 @@ export const EVENTS: Record<EventId, StoryEvent> = {
     title: 'Coyle\'s barrels',
     text: (f) => [
       f.roadHoldfast
-        ? 'In the holdfast cellar, behind casks that are not wine, you saw them: barrels of ichor with no Church seal. Untithed, hidden, worth a fortune. Coyle saw you see them. When the Pilgrims are gone he comes to find you with a purse in his hand.'
-        : 'Behind the tapping ledges you find barrels of ichor with no Church seal: untithed, hidden, worth a fortune. Baron Harrow Coyle finds you finding them.',
-      'He offers you a share to keep quiet. When you press him, he says it is not for him. His daughter Wren is Quieting, and the Church\'s physicians want ichor for every month they hold it back.',
+        ? 'In the holdfast cellar, behind casks that are not wine, you saw them: barrels of Ichor with no Church seal. Untithed, hidden, worth a fortune. Coyle saw you see them. When the Pilgrims are gone he comes to find you with a purse in his hand.'
+        : 'Behind the tapping ledges you find barrels of Ichor with no Church seal: untithed, hidden, worth a fortune. Baron Harrow Coyle finds you finding them.',
+      'He offers you a share to keep quiet. When you press him, he says it is not for him. His daughter Wren is Quieting, and the Church\'s physicians want Ichor for every month they hold it back.',
       f.roadHoldfast
         ? f.wrenTaken
           ? 'He looks ten years older than he did yesterday. His men brought Wren back at dawn, and he paid the Pilgrims\' price to do it.'
@@ -402,7 +406,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
     ].filter(Boolean),
     choices: [
       { label: 'Report him to the Church', effect: { trust: { church: 1, barons: -1 }, flag: 'reportedCoyle', ledger: 'The Tally reports Baron Coyle\'s untithed barrels to the Church.' } },
-      { label: 'Take his share and say nothing (+2 Ichor)', effect: { trust: { barons: 1, church: -1 }, ichor: 2, flag: 'tookBribe', ledger: 'The Tally takes Coyle\'s share and keeps his secret.' } },
+      { label: 'Take his share and say nothing', effect: { trust: { barons: 1, church: -1 }, ichor: 2, flag: 'tookBribe', ledger: 'The Tally takes Coyle\'s share and keeps his secret.' } },
     ],
   },
   lanternsFirst: {
@@ -411,10 +415,10 @@ export const EVENTS: Record<EventId, StoryEvent> = {
       'Ser Odile\'s people were at the fouled line an hour before you, though the Church posted the contract to the Tally alone. They took nothing and fought no one. They were watching.',
       'On every valve wheel someone has scratched the same seven words: rest now, the heart is tired too. It is the Chalk Mother\'s hymn.',
       f.brannocJoined ? 'Brannoc says Odile always did like to know where her rivals sleep. He says it lightly, and doesn\'t look at you.' : '',
-      f.tamJoined ? 'Tam was gone half the night before you marched. He came back with his hands smelling of ichor and nothing to say about it.' : '',
+      f.tamJoined ? 'Tam was gone half the night before you marched. He came back with his hands smelling of Ichor and nothing to say about it.' : '',
     ].filter(Boolean),
     choices: [
-      { label: 'Count the company\'s stores', when: (f) => !!f.tamJoined, effect: { flag: 'ichorMissing', ledger: 'The Tally\'s stores are short by a measure of Ichor. No one says where it went.' } },
+      { label: 'Count the company\'s Ichor', when: (f) => !!f.tamJoined, effect: { flag: 'ichorMissing', ledger: 'The Tally\'s stores are short by a measure of Ichor. No one says where it went.' } },
       { label: 'Note it in the Ledger and march', effect: { flag: 'lanternsFirst', ledger: 'Vell\'s Lanterns reached the fouled line before the Tally. Someone told them where to go.' } },
     ],
   },
@@ -428,18 +432,24 @@ export const EVENTS: Record<EventId, StoryEvent> = {
           : 'which road the Tally means to take down to the Spasm';
       if (!f.brannocJoined)
         return [
-          `At the gate an inquisitor stops the founder and asks, pleasantly, ${knew}. Only the company knew that.`,
+          `At the gate an inquisitor stops you and asks, pleasantly, ${knew}. Only the company knew that.`,
           'It takes two nights to find him: a Lantern drinking at the gate tavern on Ser Odile\'s money, buying rounds for anyone who has marched with the Tally.',
         ];
       return [
-        `At the gate an inquisitor stops the founder and asks, pleasantly, ${knew}. Only the company knew that. Someone is talking to the Lanterns, and the Lanterns talk to the Church.`,
-        'The hirelings on the Lantern road broke the moment the fight turned, as if they had been told not to try too hard.',
-        'The Lanterns knew where the fouled line was before the Church had posted it.',
-        f.clueWick ? 'In Brannoc\'s kit there is a fresh Lantern lamp-wick, the kind Odile issues each week.' : 'Brannoc writes letters, though he says he has no one left to write to.',
-        f.ichorMissing ? 'And the stores were short the night Tam went out, and Tam won\'t say where he goes.' : '',
-        f.tamJoined && !f.tamDead && !f.ichorMissing ? 'Tam slips out after dark more nights than not, and won\'t say where he goes.' : '',
-      ].filter(Boolean);
+        `At the gate an inquisitor stops you and asks, pleasantly, ${knew}. Only the company knew that. Someone is talking to the Lanterns, and the Lanterns talk to the Church.`,
+        'You go back over everything since Brannoc came.',
+      ];
     },
+    clues: (f) =>
+      f.brannocJoined
+        ? [
+            'The Lanterns were at the fouled line before the Church had even posted the contract.',
+            'The hirelings on the Lantern road broke the moment the fight turned, as if told not to try too hard.',
+            f.clueWick ? 'In Brannoc\'s kit there is a fresh Lantern lamp-wick, the kind Odile issues each week.' : 'Brannoc writes letters, though he says he has no one left to write to.',
+            f.ichorMissing ? 'The company\'s Ichor was short the night Tam went out, and Tam won\'t say where he goes.' : '',
+            f.tamJoined && !f.tamDead && !f.ichorMissing ? 'Tam slips out after dark more nights than not, and won\'t say where he goes.' : '',
+          ].filter(Boolean)
+        : [],
     choices: [
       { label: 'Accuse Tam', when: (f) => !!f.tamJoined && !f.tamDead && !!f.brannocJoined, effect: { leave: 'tam', trust: { barons: -1 }, flag: 'accusedTam', ledger: 'The founder accuses Tam Coyle of selling the Tally\'s business. He was carrying Ichor to his cousin Wren. He goes home to his uncle and does not come back.' } },
       { label: 'Accuse Brannoc', when: (f) => !!f.brannocJoined && !f.brannocDead, effect: { flag: 'accusedBrannoc', ledger: 'The founder accuses Brannoc Reede. He doesn\'t deny it.' } },
@@ -455,22 +465,27 @@ export const EVENTS: Record<EventId, StoryEvent> = {
     ],
     choices: [
       { label: 'Cast him out', effect: { leave: 'brannoc', flag: 'brannocCast', ledger: 'Brannoc Reede is cast out of the Tally. He goes back to Ser Odile, who now knows she was caught.' } },
-      { label: 'Keep him, and feed Odile lies', effect: { flag: 'brannocTurned', ledger: 'Brannoc Reede stays with the Tally, and from now on tells Ser Odile what the founder wants her to hear.' } },
+      { label: 'Keep him, and feed Odile lies', note: 'Brannoc stays. Odile hears what you want her to.', effect: { flag: 'brannocTurned', ledger: 'Brannoc Reede stays with the Tally, and from now on tells Ser Odile what the founder wants her to hear.' } },
       { label: 'Hand him to the inquisitor', effect: { leave: 'brannoc', struck: true, trust: { church: 1 }, flag: 'brannocTaken', ledger: 'Brannoc Reede is handed to the Church\'s inquisitor. His debt goes back to the Church, and he goes with it.' } },
     ],
   },
   pennLedger: {
     title: 'Penn\'s ledger',
+    clues: (f, v) => [
+      f.sawCorrection ? `The day you signed, Penn scraped out a figure and wrote ${v.debt} over it.` : '',
+      `Every job takes ${v.paid} marks off the debt, and the interest puts most of them back.`,
+    ].filter(Boolean),
     text: (_f, v) => [
       'With the Tithe settled, the Ledger shows the interest has already eaten more than the Tally has earned. No company could pay this. You go to Penn after dark.',
       `His own copy is in a locked drawer. On the night your mother died, the debt was ${v.trueDebt} marks. Every line after that is in his hand.`,
       '"Agnes has three years left," he says. "Every company I bind to a debt it can\'t pay takes a month off her service. Yours is the twentieth. I\'m sorry about your girl. I am."',
-      'He tells you one more thing, because he owes you that much. A company that owes nothing and answers to no one can hold a Free Company charter, and the Church cannot call in a chartered company\'s people. Not its members. Not their children. The first thing a charter asks for is the true paper.',
+      'He tells you one more thing, because he owes you that much. A company that answers to no one can hold a Free Company charter, and the Church cannot call in a chartered company\'s people. Not its members. Not their children. With a charter, Ness walks out of the foundling house.',
+      'A charter needs three seals. The first is the true paper: proof of what your mother really owed. It is in your hand.',
     ],
     choices: [
-      { label: 'Expose him to the Church auditor', effect: { trust: { church: 1 }, flag: 'pennExposed', ledger: 'The founder hands Penn\'s true copy to the Church auditor. Penn is sent down the Wound; Agnes stays in service. The paper is the Church\'s now.' } },
-      { label: 'Make him write the interest down', effect: { flag: 'pennRewrote', ledger: 'Penn rewrites the Tally\'s interest at half the rate. The founder keeps his true copy: the first seal toward a Free Company charter.' } },
-      { label: 'Take the paper and leave him be', effect: { flag: 'pennSpared', ledger: 'The founder takes Penn\'s true copy and says nothing to anyone. Penn does not thank them. The paper is the first seal toward a Free Company charter.' } },
+      { label: 'Expose him to the Church auditor', note: 'The true paper goes to the Church: you lose the first seal.', effect: { trust: { church: 1 }, flag: 'pennExposed', ledger: 'The founder hands Penn\'s true copy to the Church auditor. Penn is sent down the Wound; Agnes stays in service. The paper is the Church\'s now.' } },
+      { label: 'Make him write the interest down', note: 'Interest is halved from now on. You keep the true paper: the first seal.', effect: { flag: 'pennRewrote', ledger: 'Penn rewrites the Tally\'s interest at half the rate. The founder keeps his true copy: the first seal toward a Free Company charter.' } },
+      { label: 'Take the paper and leave him be', note: 'You keep the true paper: the first seal.', effect: { flag: 'pennSpared', ledger: 'The founder takes Penn\'s true copy and says nothing to anyone. Penn does not thank them. The paper is the first seal toward a Free Company charter.' } },
     ],
   },
   motherFate: {
@@ -481,7 +496,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
     ],
     choices: [
       { label: 'Kill her', effect: { trust: { pilgrims: -1 }, flag: 'motherKilled', ledger: 'The Chalk Mother dies at her altar by the Tally\'s hand.' } },
-      { label: 'Let her walk into the deep Wound', effect: { trust: { pilgrims: 2 }, flag: 'motherSpared', ledger: 'The Tally lets the Chalk Mother walk down into the deep Wound. The Church is told she is dead.' } },
+      { label: 'Let her walk into the deep Wound', note: 'The Church is told she is dead.', effect: { trust: { pilgrims: 2 }, flag: 'motherSpared', ledger: 'The Tally lets the Chalk Mother walk down into the deep Wound. The Church is told she is dead.' } },
     ],
   },
   actEnd: {
@@ -502,7 +517,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
       f.motherSpared ? 'Somewhere below, the Chalk Mother is still singing.' : 'The Pilgrims have a new leader now, and a reason to hate you.',
       f.tamJoined && !f.accusedTam && !f.tamDead ? 'Tam Coyle looks back at the Limb once, and doesn\'t again.' : '',
       f.brannocTurned ? 'Brannoc Reede keeps to the back of the line. Somewhere above, Ser Odile is reading his last letter, and believing it.' : '',
-      f.pennExposed ? 'The founder has no paper now, only the Church\'s word.' : `In the founder's coat, wrapped in oilcloth, is a debt of ${v.trueDebt} marks in Penn's hand.`,
+      f.pennExposed ? 'You have no paper now, only the Church\'s word.' : `In your coat, wrapped in oilcloth, is a debt of ${v.trueDebt} marks in Penn's hand.`,
       f.wrenSeized
         ? 'The inquisitors took Wren off the Limb road. No one at the gate will say where.'
         : f.roadFlight
@@ -546,12 +561,12 @@ export const BRANCHES: Record<BranchId, Branch> = {
     lead: 'Two contracts are nailed to the gate on the same morning, and the Tally can only be in one place. Whatever you leave, someone else will take.',
     roads: [
       {
-        label: 'Race the Lanterns to the shrine',
+        label: 'Race the Lanterns to Rib Hollow',
         story: 'race',
         trust: { church: 1 },
         flag: 'roadRace',
-        taken: 'The Tally takes the Church\'s shrine contract, and races Vell\'s Lanterns for it.',
-        notTaken: 'Vell\'s Lanterns clear the Rib Hollow for the Church, unopposed, and are paid in full.',
+        taken: 'The Tally takes the Church\'s Rib Hollow contract, and races Vell\'s Lanterns for it.',
+        notTaken: 'Vell\'s Lanterns clear Rib Hollow for the Church, unopposed, and are paid in full.',
       },
       {
         label: 'Defend Coyle\'s holdfast',
@@ -567,7 +582,7 @@ export const BRANCHES: Record<BranchId, Branch> = {
   barrels: {
     title: 'The Church comes for the barrels',
     lead: (f) =>
-      `${f.reportedCoyle ? 'The Church has come for Coyle\'s untithed ichor, as the Tally told it to.' : 'Word comes down from the gate: the Church knows about Coyle\'s untithed ichor.'} An inquisitor is riding out with a writ for the barrels, and another for Wren, for the debt her cure has run up. Coyle sends a boy to ask for the Tally. So does the inquisitor.`,
+      `${f.reportedCoyle ? 'The Church has come for Coyle\'s untithed Ichor, as the Tally told it to.' : 'Word comes down from the gate: the Church knows about Coyle\'s untithed Ichor.'} An inquisitor is riding out with a writ for the barrels, and another for Wren, for the debt her cure has run up. Coyle sends a boy to ask for the Tally. So does the inquisitor.`,
     roads: [
       {
         label: 'Get Wren out of the Limb',

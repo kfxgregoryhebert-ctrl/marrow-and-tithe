@@ -34,7 +34,7 @@ export function renderTitle(el: HTMLElement, saved: CampaignState | null, soundO
       <button class="btn" type="button" data-sound>Sound: ${soundOn ? 'on' : 'off'}</button>
     </div>
     <section class="title-about">
-      <p><b>How it plays.</b> Lead three debtors through turn-based battles on an 8×8 grid. Every enemy shows its next strike a turn ahead: step aside, shove it into a pit, or take the hit. Between battles, rest at Lantern Gate, sign new recruits, and pay the Church's Tithe: in Ichor, or in blood.</p>
-      <p><b>This build</b> is Act 1, The Debt, in full: your daughter is the Church's surety, the road splits three times, and someone in the company is talking. Build 0.7. The pixel art and generated sound are works in progress.</p>
+      <p><b>How it plays.</b> Lead a squad of three debtors through turn-based battles on small grids. Every enemy shows its next strike a turn ahead: step aside, shove it into a pit, or take the hit. Between battles, rest at Lantern Gate, sign new recruits, and pay the Church's Tithe: in Ichor, or in blood.</p>
+      <p><b>This build</b> is Act 1, The Debt, in full: your daughter is the Church's surety, the road splits three times, and someone in the company is talking. Build 0.8. The pixel art and generated sound are works in progress.</p>
     </section>`;
 }

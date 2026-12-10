@@ -283,7 +283,7 @@ export function recapLines(c: CampaignState): string[] {
   return [
     `${f.originTapper ? 'The founder, a ledge-tapper\'s child,' : f.originServant ? 'The founder, child of a Tithe-house servant,' : 'The founder, child of a refinery hand,'} signed the family debt over to the Tally. Ness was held at Lantern Gate as surety.`,
     pick([f.tamDied, 'Tam Coyle died on the ledges in the first contract.'], [f.accusedTam, 'Tam Coyle joined the Tally, and was wrongly accused of the leak.'], [f.tamJoined, 'Tam Coyle joined the Tally.'], [f.tamSentHome, 'Tam Coyle was sent home to his uncle.']),
-    pick([f.roadRace, 'The Tally raced Vell\'s Lanterns to the shrine.'], [f.wrenTaken, 'The Tally defended Coyle\'s holdfast, and the Pilgrims carried Wren off.'], [f.roadHoldfast, 'The Tally defended Coyle\'s holdfast and kept Wren safe.']),
+    pick([f.roadRace, 'The Tally raced Vell\'s Lanterns to Rib Hollow.'], [f.wrenTaken, 'The Tally defended Coyle\'s holdfast, and the Pilgrims carried Wren off.'], [f.roadHoldfast, 'The Tally defended Coyle\'s holdfast and kept Wren safe.']),
     pick([f.reportedCoyle, 'Coyle\'s untithed barrels were reported to the Church.'], [f.tookBribe, 'The Tally took Coyle\'s share and kept his secret.']),
     pick([f.brannocTaken, 'Brannoc Reede, the informer, was handed to the inquisitor.'], [f.brannocTurned, 'Brannoc Reede, the informer, was turned against Odile.'], [f.brannocCast, 'Brannoc Reede, the informer, was cast out.'], [f.brannocJoined && f.leakIgnored, 'Brannoc Reede joined the Tally. The leak was never named.'], [f.brannocTurnedAway, 'Brannoc Reede was turned away at the gate.']),
     pick([f.roadLines, 'The Tally went down the tapping lines with Coyle\'s guides.'], [f.roadJoint, 'The Tally took Ser Odile\'s truce for the assault on the shrine.'], [f.roadDeep, f.brokeStatue ? 'The Tally took the deep path, and broke some of the Quieted on the way.' : 'The Tally took the deep path through the Quieted, and broke none of them.']),
@@ -625,7 +625,7 @@ function addWound(c: CampaignState, m: Member) {
     m.maxHp += hpChange;
     m.hp = Math.max(1, Math.min(m.hp, m.maxHp));
   }
-  log(c, `${m.name} comes back with a ${WOUNDS[w].name.toLowerCase()}. ${WOUNDS[w].effect}`);
+  log(c, `${m.name} comes back injured: ${WOUNDS[w].name.toLowerCase()}. ${WOUNDS[w].effect}`);
 }
 
 function loseMember(c: CampaignState, m: Member, text: string, keepsake = true) {
@@ -841,8 +841,8 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
       if (b.round <= story.par) {
         reward += story.parBonus ?? 0;
         report.pay.bonus += story.parBonus ?? 0;
-        log(c, 'The Tally reaches the shrine before Vell\'s Lanterns. Ser Odile Vell salutes, and pays for the drinks.');
-      } else log(c, 'Vell\'s Lanterns reach the shrine first. The Church pays them in full and the Tally the usual rate.');
+        log(c, 'The Tally clears Rib Hollow before Vell\'s Lanterns. Ser Odile Vell salutes, and pays for the drinks.');
+      } else log(c, 'Vell\'s Lanterns clear Rib Hollow first. The Church pays them in full and the Tally the usual rate.');
     }
     log(c, `${story.title}: done. +${reward} Ichor, ${CAMPAIGN.debtPaidPerContract} marks off the debt, and ${battleInterest(c)} marks of interest on it.`);
   } else {

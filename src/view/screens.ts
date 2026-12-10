@@ -7,6 +7,7 @@ import { MAPS } from '../core/scenarios';
 import type { EnemyKind } from '../core/types';
 import { spriteUrl } from './pixelArt';
 import { limbMap } from './limbMap';
+import { gloss, glossPage } from './glossary';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -122,6 +123,7 @@ function hpBar(hp: number, max: number): string {
 }
 
 export function renderReport(el: HTMLElement, c: CampaignState): void {
+  glossPage();
   const r = c.report!;
   const d = r.debt;
   const net = d.after - d.before;
@@ -129,7 +131,7 @@ export function renderReport(el: HTMLElement, c: CampaignState): void {
   const squad = [
     ...r.back.map((m) => {
       const w = r.wounded.find((x) => x.name === m.name);
-      return `<li><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}</b><span class="note">${SQUAD[m.kind].name}</span></span><span class="cond">${hpBar(m.hp, m.maxHp)}<span class="note">${m.hp}/${m.maxHp} HP${m.dread >= RULES.shakenAt ? ' · shaken' : m.dread ? ` · Dread ${m.dread}` : ''}</span>${w ? `<span class="wound-line"><b>${esc(w.wound)}.</b> ${esc(w.effect)}</span>` : ''}</span></li>`;
+      return `<li><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}</b><span class="note">${SQUAD[m.kind].name}</span></span><span class="cond">${hpBar(m.hp, m.maxHp)}<span class="note">${m.hp}/${m.maxHp} HP${m.dread >= RULES.shakenAt ? ' · shaken' : m.dread ? ` · Dread ${m.dread}` : ''}</span>${w ? `<span class="wound-line">Injured: <b>${esc(w.wound)}.</b> ${esc(w.effect)}</span>` : ''}</span></li>`;
     }),
     ...r.fallen.map((m) => `<li class="fallen"><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}</b><span class="note">${SQUAD[m.kind].name}</span></span><span class="cond">${esc(m.how)}</span></li>`),
   ].join('');
@@ -155,7 +157,7 @@ export function renderReport(el: HTMLElement, c: CampaignState): void {
           ${p.docked ? `<tr><td>Docked: ${esc(r.lost.join(', '))} lost</td><td class="bad">−${p.docked} Ichor</td></tr>` : r.lost.length ? `<tr><td>${esc(r.lost.join(', '))} lost</td><td></td></tr>` : ''}
           <tr class="sum"><td>Company stock</td><td>${r.ichor.before} → <b>${r.ichor.after}</b> Ichor</td></tr>
         </table>
-        <p class="hint-line">The Ichor used in the fight was the battle's own; the stock is only for the gate: the Tithe, tonics, wounds and recruits.</p>
+        <p class="hint-line">The Ichor used in the fight was the battle's own; the stock is only for the gate: the Tithe, tonics, treating injuries and signing recruits.</p>
       </section>
       <section class="card-box">
         <h3>The debt</h3>
@@ -173,7 +175,7 @@ export function renderReport(el: HTMLElement, c: CampaignState): void {
       }
       <section class="card-box ledger-lines">
         <h3>Written in the Ledger</h3>
-        <ol>${r.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ol>
+        <ol>${r.lines.map((l) => `<li>${gloss(l)}</li>`).join('')}</ol>
       </section>
     </div>
     <section class="card-box onward">
@@ -188,6 +190,7 @@ export function renderReport(el: HTMLElement, c: CampaignState): void {
 // ---- The briefing before a battle ------------------------------------------------
 
 export function renderBriefing(el: HTMLElement, c: CampaignState, o: Contract, mapThumb: string): void {
+  glossPage();
   const map = MAPS.find((m) => m.id === o.mapId) ?? MAPS[0];
   const story = o.story ? storyDef(c, o.story) : null;
   const road = o.road ? BRANCHES[o.road.branch].roads[o.road.index] : null;
@@ -199,7 +202,7 @@ export function renderBriefing(el: HTMLElement, c: CampaignState, o: Contract, m
     <header class="screen-head">
       <p class="kicker">${road ? 'The road you are choosing' : story ? 'Before the battle' : 'Optional work'} · Day ${c.day}</p>
       <h2>${esc(o.title)}</h2>
-      ${story ? `<p class="intro">${esc(story.intro)}</p>` : ''}
+      ${story ? `<p class="intro">${gloss(story.intro)}</p>` : ''}
     </header>
     <div class="brief-grid">
       <section class="card-box brief-map">
@@ -209,7 +212,7 @@ export function renderBriefing(el: HTMLElement, c: CampaignState, o: Contract, m
       </section>
       <section class="card-box">
         <h3>The goal</h3>
-        <p class="goal">${esc(story?.goal ?? 'Kill every enemy.')}</p>
+        <p class="goal">${gloss(story?.goal ?? 'Kill every enemy.')}</p>
         ${!story && o.neutrals?.filter((n) => !n.noPay).length ? `<p><b>Protect:</b> ${esc(o.neutrals.filter((n) => !n.noPay).map((n) => n.name.split(',')[0]).join(', '))}. Each one lost costs 1 Ichor of the pay.</p>` : ''}
         <h3>Against you</h3>
         <ul class="brief-foes">${[...counts].map(([k, n]) => `<li><img src="${spriteUrl(k)}" alt="" width="36" height="36"><span><b>${esc(ENEMIES[k].name)}${n > 1 ? ` ×${n}` : ''}.</b> ${esc(ENEMIES[k].blurb)}</span></li>`).join('')}</ul>
@@ -217,7 +220,7 @@ export function renderBriefing(el: HTMLElement, c: CampaignState, o: Contract, m
       </section>
       <section class="card-box">
         <h3>Going</h3>
-        <ul class="report-squad">${squad.map((m) => `<li><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}</b><span class="note">${SQUAD[m.kind].name}</span></span><span class="cond">${hpBar(m.hp, m.maxHp)}<span class="note">${m.hp}/${m.maxHp} HP${m.wounds.length ? ` · ${m.wounds.length} wound${m.wounds.length > 1 ? 's' : ''}` : ''}</span></span></li>`).join('')}</ul>
+        <ul class="report-squad">${squad.map((m) => `<li><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}</b><span class="note">${SQUAD[m.kind].name}</span></span><span class="cond">${hpBar(m.hp, m.maxHp)}<span class="note">${m.hp}/${m.maxHp} HP${m.wounds.length ? ` · ${m.wounds.length} ${m.wounds.length > 1 ? 'injuries' : 'injury'}` : ''}</span></span></li>`).join('')}</ul>
         <h3>What it pays</h3>
         <p>+${o.reward} Ichor to the stock, ${CAMPAIGN.debtPaidPerContract} marks off the debt; the days add about ${battleInterest(c)}${story ? '' : ` + ${CAMPAIGN.optionalInterest}`} marks of interest.</p>
       </section>

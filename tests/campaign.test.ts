@@ -382,7 +382,7 @@ describe('the expanded Act 1', () => {
     expect(c.flags.odileHelpedCoyle).toBeUndefined();
     expect(c.trust.barons).toBe(barons + 1);
     expect(c.flags.roadRace).toBeUndefined();
-    expect(c.ledger.some((e) => e.text.includes('Lanterns clear the Rib Hollow'))).toBe(true);
+    expect(c.ledger.some((e) => e.text.includes('Lanterns clear Rib Hollow'))).toBe(true);
   });
 
   it('the holdfast puts Wren on the field; struck down, she is carried off, not killed', () => {

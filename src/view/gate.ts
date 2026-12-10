@@ -7,6 +7,9 @@ import { ICONS } from './icons';
 import { SCENES } from './pixelScenes';
 import { EVENT_PORTRAIT, PORTRAITS, PORTRAIT_NAMES } from './portraits';
 import { debtCard } from './screens';
+import { gloss, glossPage } from './glossary';
+import { gateTip } from './tips';
+import { STORY_MEMBERS, type ChoiceEffect } from '../core/act1';
 import { limbMap } from './limbMap';
 import { ENEMIES, RULES, SQUAD } from '../core/data';
 import { MAPS, type BattleMap } from '../core/scenarios';
@@ -25,7 +28,7 @@ function memberCard(c: CampaignState, m: Member, going: boolean): string {
   const t = TRAITS[m.trait];
   const hpPct = Math.max(0, m.hp / m.maxHp) * 100;
   const wounds = m.wounds
-    .map((w) => `<div class="wound"><span><b>${WOUNDS[w].name}.</b> ${WOUNDS[w].effect}</span><button class="btn small" type="button" data-treat="${m.id}" data-wound="${w}" ${c.ichor >= CAMPAIGN.treatCost ? '' : 'disabled'}>Treat (${CAMPAIGN.treatCost} Ichor)</button></div>`)
+    .map((w) => `<div class="wound"><span><b>${WOUNDS[w].name}.</b> ${WOUNDS[w].effect}</span><button class="btn small" type="button" data-treat="${m.id}" data-wound="${w}" ${c.ichor >= CAMPAIGN.treatCost ? '' : 'disabled'}>Have it treated · ${CAMPAIGN.treatCost} Ichor</button></div>`)
     .join('');
   const many = c.members.length > CAMPAIGN.squadSize;
   const hurt = m.hp < m.maxHp || m.wounds.length > 0;
@@ -37,7 +40,7 @@ function memberCard(c: CampaignState, m: Member, going: boolean): string {
         <span class="hp" title="Health ${m.hp}/${m.maxHp}"><i style="width:${hpPct}%"></i></span>
         <span class="mini-dots">${pips(m.dread, RULES.maxDread, 'dread')}${pips(m.quieting, RULES.maxQuieting, 'quiet')}</span>
       </span>
-      ${hurt ? `<span class="flag" title="${m.wounds.length ? 'Wounded' : 'Hurt'}"></span>` : ''}
+      ${hurt ? `<span class="flag" title="${m.wounds.length ? 'Injured' : 'Hurt'}"></span>` : ''}
       ${many ? `<button class="pill ${going ? 'on' : ''}" type="button" data-squad="${m.id}" aria-pressed="${going}">${going ? 'In the squad' : 'At the gate'}</button>` : ''}
     </summary>
     <div class="member-body">
@@ -148,9 +151,9 @@ function contractCard(c: CampaignState, o: Contract): string {
   return `<article class="contract ${story ? 'story' : ''}">
     <span class="giver">${road ? `A road: ${esc(road.label)}` : story ? 'Story' : `Optional work for the ${FACTION_NAMES[o.giver]}`}</span>
     <h3>${esc(o.title)}</h3>
-    ${story ? `<p class="intro">${esc(story.intro)}</p>` : ''}
+    ${story ? `<p class="intro">${gloss(story.intro)}</p>` : ''}
     <div class="contract-map">${mapThumb(map, o)}<div><p><b>${esc(map.name)}${map.map[0].length !== 8 ? ` (${map.map[0].length}×${map.map.length})` : ''}.</b> ${esc(map.blurb)}</p>${enemyRow(o.enemies)}</div></div>
-    ${story ? `<p class="goal"><b>Goal:</b> ${esc(story.goal)}</p>` : ''}
+    ${story ? `<p class="goal"><b>Goal:</b> ${gloss(story.goal)}</p>` : ''}
     <div class="facts">${c.shadowed > 0 ? '<span><b>The inquisitor who follows you</b> joins the enemy</span>' : ''}<span>Reinforcements: <b>${o.spawnRounds.length}</b></span>${protectSummary(o)}<span>Pay: <span class="reward">+${o.reward} Ichor</span>, ${CAMPAIGN.debtPaidPerContract} marks off the debt, but ${battleInterest(c)}${story ? '' : ` + ${CAMPAIGN.optionalInterest}`} marks of interest for the time</span></div>
     ${goingLine(c)}
     <div class="go-row">
@@ -165,12 +168,12 @@ function titheCard(c: CampaignState): string {
   const canPay = c.ichor >= amount;
   return `<article class="tithe">
     <h3>The Tithe is due</h3>
-    <p>The Church's collector waits at the gate for ${amount} Ichor${c.titheDoubled ? ' (doubled, for the last one you deferred)' : ''}. No contract can be taken until it is settled. Ness watches from the foundling-house window.</p>
+    <p>${gloss(`The Church's collector waits at the gate for ${amount} Ichor${c.titheDoubled ? ' (doubled, for the last one you deferred)' : ''}. No contract can be taken until it is settled. Ness watches from the foundling-house window.`)}</p>
     <div class="choices">
       <button class="btn primary" type="button" data-tithe="ichor" ${canPay ? '' : 'disabled'}>Pay ${amount} Ichor${canPay ? '' : ` (you have ${c.ichor})`}</button>
       ${c.deferUsed ? '' : `<button class="btn" type="button" data-tithe="defer">Defer once: the next Tithe doubles and an inquisitor follows you for ${CAMPAIGN.shadowBattles} battles</button>`}
-      <p>Or pay in blood. The one you give is taken into Church service and not seen again.</p>
-      <div class="blood">${c.members.map((m) => `<button class="btn" type="button" data-blood="${m.id}">Give ${esc(m.name)}</button>`).join('')}</div>
+      <p>Or pay in blood. The one you give is taken into Church service and not seen again. The Church will not take the Faithless.</p>
+      <div class="blood">${c.members.map((m) => `<button class="btn" type="button" data-blood="${m.id}" ${m.trait === 'faithless' ? 'disabled title="The Church will not take the Faithless"' : ''}>Give ${esc(m.name)}</button>`).join('')}</div>
     </div>
   </article>`;
 }
@@ -182,29 +185,46 @@ function eventHeading(id: string, title: string): string {
   return `<div class="who-row scene-who"><img class="portrait face" src="${gridUrl(`face-${who}`, PORTRAITS[who])}" alt="${esc(PORTRAIT_NAMES[who])}" width="64" height="64"><div><h3>${esc(title)}</h3><p class="note">${esc(PORTRAIT_NAMES[who])}</p></div></div>`;
 }
 
+/**
+ * What a choice will certainly do, in a few words, worked out from its effect: Ichor, who joins or
+ * leaves, and anything the script notes. Trust is left to the Ledger, so choices stay judgements.
+ */
+function choiceNote(effect: ChoiceEffect, note?: string): string {
+  const bits: string[] = [];
+  if (effect.origin) bits.push(`The Church will say she owed about ${effect.origin.debt} marks`);
+  if (effect.ichor) bits.push(`+${effect.ichor} Ichor`);
+  if (effect.join) bits.push(`${STORY_MEMBERS[effect.join].name.split(' ')[0]} joins the company as a ${SQUAD[STORY_MEMBERS[effect.join].kind].name}`);
+  if (effect.leave) bits.push(`${STORY_MEMBERS[effect.leave].name.split(' ')[0]} leaves the company`);
+  if (note) bits.push(note);
+  return bits.length ? `<small>${esc(bits.join(' · '))}</small>` : '';
+}
+
 function eventCard(c: CampaignState): string {
   const id = currentEvent(c)!;
   const ev = EVENTS[id];
   const scene = SCENES[id];
+  const v = eventVars(c);
+  const clues = ev.clues?.(c.flags, v) ?? [];
   return `<article class="event">
     ${scene ? `<img class="scene" src="${gridUrl(`scene-${id}`, scene)}" alt="" width="448" height="224">` : ''}
     ${eventHeading(id, ev.title)}
-    ${ev.text(c.flags, eventVars(c)).map((p) => `<p>${esc(p)}</p>`).join('')}
-    <div class="choices">${ev.choices.map((ch, i) => (ch.when && !ch.when(c.flags) ? '' : `<button class="btn ${ev.choices.length === 1 ? 'primary' : ''}" type="button" data-choice="${i}">${esc(ch.label)}</button>`)).join('')}</div>
+    ${ev.text(c.flags, v).map((p) => `<p>${gloss(p)}</p>`).join('')}
+    ${clues.length ? `<div class="clues"><b>What you've noticed</b><ul>${clues.map((l) => `<li>${gloss(l)}</li>`).join('')}</ul></div>` : ''}
+    <div class="choices">${ev.choices.map((ch, i) => (ch.when && !ch.when(c.flags) ? '' : `<button class="btn choice ${ev.choices.length === 1 ? 'primary' : ''}" type="button" data-choice="${i}"><span>${esc(ch.label)}</span>${choiceNote(ch.effect, ch.note)}</button>`)).join('')}</div>
   </article>`;
 }
 
 function optionalSection(c: CampaignState): string {
-  return `<p class="lead">Two jobs are posted at the gate, one from each side of the Limb. Take one, or press on. Work pays, but the debt keeps growing while you do it.</p>
+  return `<p class="lead">${gloss(`Two jobs are posted at the gate, one from the Church and one from the Barons. Take one, or press on. Work pays Ichor and earns the giver's trust, but the extra days add ${CAMPAIGN.optionalInterest} marks of interest to the debt.`)}</p>
     ${c.offers.map((o) => contractCard(c, o)).join('')}
     <button class="btn" type="button" data-skip>Press on without taking work</button>`;
 }
 
 function branchSection(c: CampaignState): string {
   const b = BRANCHES[currentBranch(c)!];
-  const quiet = b.roads.map((r, i) => (r.story ? '' : `<button class="btn" type="button" data-road="${i}">${esc(r.label)}</button>`)).join('');
+  const quiet = b.roads.map((r, i) => (r.story ? '' : `<button class="btn choice" type="button" data-road="${i}"><span>${esc(r.label)}</span><small>No battle · can't be undone</small></button>`)).join('');
   const lead = typeof b.lead === 'function' ? b.lead(c.flags) : b.lead;
-  return `<p class="lead">${esc(lead)} The road you take can't be undone.</p>
+  return `<p class="lead">${gloss(lead)} Each road is a different battle. The one you take can't be undone, and the others happen without you.</p>
     ${c.offers.map((o) => contractCard(c, o)).join('')}
     ${quiet ? `<div class="choices">${quiet}</div>` : ''}`;
 }
@@ -286,6 +306,7 @@ function keepOpen(el: HTMLElement, render: () => void): void {
 }
 
 export function renderGate(el: HTMLElement, c: CampaignState, notice = ''): void {
+  glossPage();
   if (c.phase === 'over' || c.phase === 'complete') {
     const won = c.phase === 'complete';
     el.innerHTML = `<div class="gate-cols">
@@ -311,8 +332,10 @@ export function renderGate(el: HTMLElement, c: CampaignState, notice = ''): void
   const main = mainSection(c);
   const squad = new Set(fielded(c).map((m) => m.id));
   keepOpen(el, () => {
+    const tip = gateTip(c);
     el.innerHTML = `
     ${banner(c)}
+    ${tip ? `<aside class="tip-bar"><div><b>${esc(tip.title)}.</b> ${gloss(tip.text)}</div><button class="btn small" type="button" data-tip-ok="${tip.id}">Got it</button></aside>` : ''}
     <section class="map-box"><h2>The Limb <span class="note">where the Tally has been, and where it can go</span></h2>${limbMap(c)}</section>
     <section class="company-wrap"><h2>The company <span class="note">tap a name for more</span></h2>${squadBar(c, notice)}<div class="company">${c.members.map((m) => memberCard(c, m, squad.has(m.id))).join('')}${open ? recruitCard(c, open) : ''}</div></section>
     <div class="gate-cols">

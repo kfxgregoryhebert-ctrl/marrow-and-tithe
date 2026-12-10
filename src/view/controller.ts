@@ -231,7 +231,7 @@ export class Controller {
 
   private record(events: GameEvent[]) {
     for (const e of events) {
-      const line = describe(e, this.state);
+      const line = describe(e, this.state, this.names);
       if (line) this.addLog(line);
     }
   }

@@ -1,4 +1,5 @@
-// Traits (who a member was before the Tally) and wounds (what the Wound has done to them since).
+// Traits (who a member was before the Tally) and injuries (lasting harm from battle; `Wound` in the code,
+// "injury" on screen, so it is never confused with the Long Wound).
 // Traits come from the World Bible; effects are adapted to the systems the game has so far.
 import type { UnitMods } from './types';
 

@@ -1,12 +1,15 @@
 // Turns GameEvents into battle-log lines.
-import { unitById } from '../core/board';
+import { unitAt, unitById } from '../core/board';
 import { ABILITIES, unitName } from '../core/data';
 import type { BattleState, GameEvent } from '../core/types';
 
-export function describe(e: GameEvent, s: BattleState): string | null {
+/** `names` gives squad members' names by member id, so the log says "Sabe" rather than "Bone-Warden". */
+export function describe(e: GameEvent, s: BattleState, names: Record<number, string> = {}): string | null {
   const name = (id: number) => {
     const u = unitById(s, id);
-    return u ? unitName(u.kind) : 'Something';
+    if (!u) return 'Something';
+    if (u.memberId !== undefined && names[u.memberId]) return names[u.memberId].split(' ')[0];
+    return unitName(u.kind);
   };
   switch (e.type) {
     case 'ability':
@@ -26,21 +29,21 @@ export function describe(e: GameEvent, s: BattleState): string | null {
             ? `${name(e.unit)} is cut off by the Wound and flees.`
             : `${name(e.unit)} is slain.`;
     case 'bump':
-      return `${name(e.unit)} slams into something solid.`;
+      return `${name(e.unit)} is knocked into ${unitAt(s, e.into) ? 'someone' : 'a wall'}.`;
     case 'strikeCancelled':
       return `${name(e.by)} loses its strike.`;
     case 'strikeLands':
       return e.hit === null ? `${name(e.by)} strikes empty ground.` : `${name(e.by)} strikes ${name(e.hit)}.`;
     case 'crack':
-      return 'The ground cracks. The Sleeper will spasm next round.';
+      return 'The ground cracks (orange). Next round the Sleeper spasms and cracked ground becomes a pit.';
     case 'collapse':
-      return 'The Sleeper spasms!';
+      return 'The Sleeper spasms: cracked ground falls away.';
     case 'spawnMarked':
-      return 'Something claws at the flesh (dashed circle).';
+      return 'Reinforcements are coming: something claws at the flesh under a dashed circle. Stand on it to block it (you take 1).';
     case 'spawn':
       return `A ${name(e.unit)} claws free.`;
     case 'spawnBlocked':
-      return `${name(e.by)} blocks the wound.`;
+      return `${name(e.by)} stands on the dashed circle and blocks it.`;
     case 'quieting':
       if (e.byEnemy) return `${name(e.unit)} grows quieter (${e.level}/4).`;
       return e.level === 2 ? `${name(e.unit)} grows strong on ichor (+1 damage).` : null;
@@ -49,7 +52,7 @@ export function describe(e: GameEvent, s: BattleState): string | null {
     case 'round':
       return `Round ${e.round}.`;
     case 'ichorGain':
-      return `${name(e.unit)} bleeds out: +${e.amount} Ichor for the squad.`;
+      return `${name(e.unit)} falls: +${e.amount} battle Ichor.`;
     case 'valve':
       return 'A valve is shut. The chalk stops rising there.';
     case 'phase':
