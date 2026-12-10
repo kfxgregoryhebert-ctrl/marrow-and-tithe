@@ -417,3 +417,59 @@ details.member > summary { grid-template-columns: 36px minmax(0, 1fr) 64px auto 
 .brief-map { justify-items: center; }
 .brief-map p { justify-self: stretch; }
 .brief-map img.mapthumb { max-width: 260px; }
+
+/* ---- The map of the Limb ---- */
+.map-box { display: grid; gap: 8px; margin-top: 20px; }
+.map-box h2 .note { font: 400 14px 'Alegreya Sans', system-ui, sans-serif; color: var(--muted); margin-left: 8px; white-space: normal; }
+.limb { position: relative; margin: 0; border: 1px solid var(--line); border-radius: 10px; overflow: visible; background: #0b0706; }
+.limb-art { position: relative; }
+.limb-art > img { display: block; width: 100%; height: auto; image-rendering: pixelated; border-radius: 10px 10px 0 0; }
+.limb-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; aspect-ratio: auto; }
+.limb-lines polyline { fill: none; stroke: var(--ichor); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9)); }
+.limb-lines .taken { stroke-width: 3; }
+.limb-lines .next { stroke: #ffe08a; stroke-width: 2; stroke-dasharray: 4 5; vector-effect: non-scaling-stroke; opacity: 0.9; }
+.limb .marks { position: absolute; inset: 0; }
+.limb .mark { position: absolute; transform: translate(-50%, -50%); background: none; border: 0; padding: 6px; margin: 0; cursor: pointer; color: var(--ink); font: inherit; display: block; }
+.limb .mark > i { display: block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #120a08; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
+.limb .mark.visited > i { background: var(--ichor); }
+.limb .mark.next > i { background: #ffe08a; animation: markpulse 1.6s ease-in-out infinite; }
+.limb .mark.ahead > i { width: 9px; height: 9px; background: #6f5d54; border-color: #2a1b17; }
+.limb .mark.passed > i { width: 9px; height: 9px; background: #3b2b26; position: relative; }
+.limb .mark.passed > i::after { content: '×'; position: absolute; inset: -6px 0 0; text-align: center; font-size: 14px; line-height: 1; color: #a8978a; }
+.limb .mark.home > i { width: 16px; height: 16px; background: var(--ichor); border-radius: 3px; transform: rotate(45deg); }
+@keyframes markpulse { 0%, 100% { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 0 0 rgba(255, 224, 138, 0.7); } 50% { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 0 7px rgba(255, 224, 138, 0); } }
+.limb .mark .name { position: absolute; white-space: nowrap; font-size: 13px; font-weight: 600; line-height: 1; padding: 3px 6px; border-radius: 4px; background: rgba(11, 7, 6, 0.82); color: var(--ink); pointer-events: none; }
+.limb .mark.next .name { color: #ffe08a; }
+.limb .lbl-right .name { left: 100%; top: 50%; transform: translate(-2px, -50%); }
+.limb .lbl-left .name { right: 100%; top: 50%; transform: translate(2px, -50%); }
+.limb .lbl-above .name { bottom: 100%; left: 50%; transform: translate(-50%, 2px); }
+.limb .lbl-below .name { top: 100%; left: 50%; transform: translate(-50%, -2px); }
+.limb .mark .tip { display: none; position: absolute; z-index: 5; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); width: max-content; max-width: min(260px, 70vw); text-align: left; background: #1a1311; border: 1px solid #6a5249; border-radius: 8px; padding: 8px 10px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6); font-size: 13px; line-height: 1.4; color: var(--muted); white-space: normal; }
+.limb .mark .tip b { display: block; color: var(--ink); font-size: 14px; }
+.limb .mark .tip span { display: block; }
+.limb .mark .tip .was { color: var(--ichor); }
+.limb .mark .tip i { display: block; font-style: italic; margin-top: 2px; }
+.limb .mark:focus .tip, .limb .mark:hover .tip { display: block; }
+.limb .mark:focus .name, .limb .mark:hover .name { visibility: hidden; }
+.limb .mark:focus { outline: none; }
+.limb .mark:focus, .limb .mark:hover { z-index: 10; }
+.limb .mark:focus-visible > i { outline: 2px solid var(--ink); outline-offset: 2px; }
+.limb figcaption { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 6px 10px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
+.limb figcaption span { display: inline-flex; align-items: center; gap: 5px; }
+.limb figcaption .map-hint { margin-left: auto; font-style: italic; }
+.limb figcaption .k { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+.limb figcaption .k.visited { background: var(--ichor); }
+.limb figcaption .k.next { background: #ffe08a; box-shadow: 0 0 0 2px rgba(255, 224, 138, 0.35); }
+.limb figcaption .k.ahead { background: #6f5d54; }
+.limb figcaption .k.passed { background: #3b2b26; border: 1px solid #6f5d54; }
+@media (max-width: 600px) {
+  .limb .mark .name { font-size: 11px; padding: 2px 4px; }
+  .limb .nlbl-below .name { top: 100%; bottom: auto; left: 50%; right: auto; transform: translate(-50%, -2px); }
+  .limb .nlbl-above .name { bottom: 100%; top: auto; left: 50%; right: auto; transform: translate(-50%, 2px); }
+  .limb .nlbl-left .name { right: 100%; left: auto; top: 50%; bottom: auto; transform: translate(2px, -50%); }
+  .limb .nlbl-right .name { left: 100%; right: auto; top: 50%; bottom: auto; transform: translate(-2px, -50%); }
+  .limb .mark.visited:not(.home) .name { display: none; }
+}
+.limb .mark.edge-l .tip { left: 0; transform: none; }
+.limb .mark.edge-r .tip { left: auto; right: 0; transform: none; }
+.limb .mark.edge-b .tip { top: auto; bottom: calc(100% + 4px); }

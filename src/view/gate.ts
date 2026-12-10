@@ -6,7 +6,8 @@ import { Grid, gridUrl, spriteUrl } from './pixelArt';
 import { ICONS } from './icons';
 import { SCENES } from './pixelScenes';
 import { EVENT_PORTRAIT, PORTRAITS, PORTRAIT_NAMES } from './portraits';
-import { debtCard, routeMap } from './screens';
+import { debtCard } from './screens';
+import { limbMap } from './limbMap';
 import { ENEMIES, RULES, SQUAD } from '../core/data';
 import { MAPS, type BattleMap } from '../core/scenarios';
 import type { EnemyKind, SquadKind } from '../core/types';
@@ -229,7 +230,6 @@ function banner(c: CampaignState): string {
     <div class="chapter-text">
       <p class="kicker">Act 1, The Debt · Chapter ${ch.index} of ${ch.total}</p>
       <h2>${esc(ch.title)}</h2>
-      ${routeMap(c)}
       <div class="purse">
         <span class="chip ichor"><img src="${ICONS.ichor()}" alt="" width="18" height="18"><b>${c.ichor}</b> Ichor</span>
         <span class="chip"><b>${c.debt}</b> marks owed</span>
@@ -313,6 +313,7 @@ export function renderGate(el: HTMLElement, c: CampaignState, notice = ''): void
   keepOpen(el, () => {
     el.innerHTML = `
     ${banner(c)}
+    <section class="map-box"><h2>The Limb <span class="note">where the Tally has been, and where it can go</span></h2>${limbMap(c)}</section>
     <section class="company-wrap"><h2>The company <span class="note">tap a name for more</span></h2>${squadBar(c, notice)}<div class="company">${c.members.map((m) => memberCard(c, m, squad.has(m.id))).join('')}${open ? recruitCard(c, open) : ''}</div></section>
     <div class="gate-cols">
       <section class="now"><h2>${esc(main.title)}</h2><div class="offers">${main.body}</div></section>

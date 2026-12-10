@@ -7,6 +7,7 @@ import { RULES, SQUAD } from './data';
 import { MAPS, type BattleMap } from './scenarios';
 import { TRAITS, WOUNDS, mergeMods, type TraitId, type WoundId } from './traits';
 import type { BattleState, EnemyKind, Objective, SquadKind } from './types';
+import { placeOfMap, type TrailStop } from './atlas';
 
 export type { Faction } from './act1';
 
@@ -157,6 +158,8 @@ export interface CampaignState {
   report?: Report | null;
   /** The debt after each thing that moved it. */
   debtHistory?: DebtPoint[];
+  /** Every battle fought, in order, for the map of the Limb. Missing in saves from before it was kept. */
+  trail?: TrailStop[];
   phase: CampaignPhase;
   rng: number;
   nextId: number;
@@ -353,6 +356,7 @@ export function newCampaign(seed: number): CampaignState {
     offers: [],
     active: null,
     ledger: [],
+    trail: [],
     phase: 'gate',
     rng: (Math.abs(Math.floor(seed)) % 2147483646) + 1,
     nextId: 1,
@@ -775,6 +779,7 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
     ichor: { before: ichorBefore, after: ichorBefore },
     lines: [],
   };
+  if (c.trail) c.trail.push({ place: placeOfMap(contract.mapId), title: contract.title, day: c.day, story: contract.story });
   const finish = () => {
     report.lines = c.ledger.slice(0, c.ledger.length - ledgerBefore).reverse().map((e) => e.text);
     report.ichor.after = c.ichor;

@@ -6,6 +6,7 @@ import { ENEMIES, RULES, SQUAD } from '../core/data';
 import { MAPS } from '../core/scenarios';
 import type { EnemyKind } from '../core/types';
 import { spriteUrl } from './pixelArt';
+import { limbMap } from './limbMap';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -177,7 +178,7 @@ export function renderReport(el: HTMLElement, c: CampaignState): void {
     </div>
     <section class="card-box onward">
       <h3>The road</h3>
-      ${routeMap(c)}
+      ${limbMap(c)}
       <p class="next">${esc(nextLine(c))}</p>
       <button class="btn primary big" type="button" data-onward>${c.phase === 'over' ? 'Read the end' : c.phase === 'complete' ? 'Continue' : 'Back to Lantern Gate'}</button>
     </section>
