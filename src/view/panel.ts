@@ -59,7 +59,7 @@ function render(ctl: Controller): void {
 
   const pips = (n: number, on: number, cls: string) => Array.from({ length: n }, (_, i) => `<span class="${cls} ${i < on ? 'on' : ''}"></span>`).join('');
   $('status').innerHTML =
-    `<span class="stat">Round <b>${s.round}</b></span>` +
+    `<span class="stat">Round <b>${s.round}</b>${s.round > RULES.lastRound - 5 && s.objective.type !== 'survive' ? ` <b style="color:var(--crack)">of ${RULES.lastRound}</b>` : ''}</span>` +
     `<span class="stat">Ichor <span class="pips">${pips(RULES.ichorPool, s.ichor, 'pip')}</span></span>` +
     `<span class="stat">Spasm <span class="pips">${pips(s.spasmInterval, s.spasmInterval - s.spasmIn, 'seg')}</span>${s.spasmIn === 1 ? ' <b style="color:var(--crack)">next</b>' : ''}</span>` +
     `<span class="stat">Enemies <b>${enemiesRemaining(s)}</b></span>` +
@@ -125,6 +125,8 @@ function render(ctl: Controller): void {
     end.innerHTML =
       s.phase === 'won'
         ? `<div><h2>The field is quiet</h2><p>Won in ${s.round} rounds with ${alive} standing and ${s.ichor} Ichor left unspent.</p><button class="btn primary" type="button" data-return>Return to Lantern Gate</button></div>`
-        : `<div><h2>The company is gone</h2><p>Fell on round ${s.round}.</p><button class="btn primary" type="button" data-return>Read the Ledger</button></div>`;
+        : alive
+          ? `<div><h2>The Wound takes the field</h2><p>After ${RULES.lastRound} rounds the ground gives way beneath the fight. The company is lost with it.</p><button class="btn primary" type="button" data-return>Read the Ledger</button></div>`
+          : `<div><h2>The company is gone</h2><p>Fell on round ${s.round}.</p><button class="btn primary" type="button" data-return>Read the Ledger</button></div>`;
   }
 }

@@ -22,6 +22,8 @@ export const RULES = {
   mendHeal: 5,
   mendDread: 2,
   drainHeal: 2,
+  /** A battle still being fought after this round is lost: the Wound takes the field. Stops stalemates. */
+  lastRound: 20,
 } as const;
 
 export interface UnitDef {

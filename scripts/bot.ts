@@ -1,0 +1,217 @@
+// A simple greedy player for balance runs. It is not clever: each step it tries every
+// single action (and every move followed by an action) for every unit, scores the
+// resulting board, and takes the best, until nothing improves. Then it ends the turn.
+// Run with: npx vite-node scripts/bot.ts [games]
+import { ACT_1, STORY, type StoryId } from '../src/core/act1';
+import { abilityTargets, cloneState, createBattle, endTurn, moveTargets, performAbility, performMove } from '../src/core/battle';
+import { dist, living } from '../src/core/board';
+import {
+  choose,
+  currentStep,
+  finishBattle,
+  newCampaign,
+  deferTithe,
+  payTitheBlood,
+  recruit,
+  tonic,
+  tonicCost,
+  CAMPAIGN,
+  payTitheIchor,
+  skipOptional,
+  takeContract,
+  tithe,
+  type CampaignState,
+} from '../src/core/campaign';
+import { SQUAD } from '../src/core/data';
+import type { AbilityId, BattleState, SquadKind } from '../src/core/types';
+
+function score(s: BattleState): number {
+  if (s.phase === 'won') return 1e6;
+  if (s.phase === 'lost') return -1e6;
+  let v = 0;
+  const enemies = living(s, 'enemy');
+  for (const u of s.units) {
+    if (u.side === 'enemy') v += u.dead ? 40 : -4 * u.hp;
+    if (u.side === 'squad') {
+      v += u.dead ? -80 : 3 * u.hp - 5 * u.quieting - 2 * u.dread;
+      if (!u.dead) {
+        // Standing in a telegraphed strike is bad.
+        for (const k of s.strikes) {
+          const tiles = [k.target, ...(k.area ?? [])];
+          if (tiles.some((p) => p.x === u.x && p.y === u.y)) v -= 3 * k.damage;
+        }
+        // Close the distance.
+        if (enemies.length) v -= 0.5 * Math.min(...enemies.map((e) => dist(e, u)));
+      }
+    }
+    if (u.side === 'neutral') {
+      v += u.dead ? -35 : 2 * u.hp;
+      if (!u.dead) for (const k of s.strikes) if (k.target.x === u.x && k.target.y === u.y) v -= 3 * k.damage;
+    }
+  }
+  return v + 1.5 * s.ichor;
+}
+
+type Plan = (s: BattleState) => void;
+
+function bestAction(s: BattleState): { plan: Plan; value: number } | null {
+  let best: { plan: Plan; value: number } | null = null;
+  const consider = (plan: Plan) => {
+    const t = cloneState(s);
+    plan(t);
+    const value = score(t);
+    if (!best || value > best.value) best = { plan, value };
+  };
+  for (const u of living(s, 'squad')) {
+    if (u.ap <= 0) continue;
+    const abilities = SQUAD[u.kind as SquadKind].abilities as AbilityId[];
+    for (const a of abilities) for (const p of abilityTargets(s, u.id, a)) consider((t) => performAbility(t, u.id, a, p));
+    for (const to of moveTargets(s, u.id)) {
+      consider((t) => performMove(t, u.id, to));
+      if (u.ap < 2) continue;
+      const after = cloneState(s);
+      performMove(after, u.id, to);
+      for (const a of abilities)
+        for (const p of abilityTargets(after, u.id, a))
+          consider((t) => {
+            performMove(t, u.id, to);
+            performAbility(t, u.id, a, p);
+          });
+    }
+  }
+  return best;
+}
+
+/** Play a battle to the end. Returns rounds taken (or -1 if it never ended). */
+export function playBattle(s: BattleState, maxRounds = 30): number {
+  while (s.phase === 'player' && s.round <= maxRounds) {
+    for (let guard = 0; guard < 20; guard++) {
+      const now = score(s);
+      const b = bestAction(s);
+      if (!b || b.value <= now) break;
+      b.plan(s);
+      if (s.phase !== 'player') break;
+    }
+    if (s.phase === 'player') endTurn(s);
+  }
+  return s.phase === 'player' ? -1 : s.round;
+}
+
+/** A whole Act 1 run: first choice at events, skip optional work, pay the Tithe however possible. */
+export function playCampaign(seed: number) {
+  const c = newCampaign(seed);
+  const battles: { id: string; won: boolean; rounds: number; lost: number }[] = [];
+  for (let guard = 0; guard < 40 && c.phase !== 'over' && c.phase !== 'complete'; guard++) {
+    const st = currentStep(c);
+    if (!st) break;
+    shop(c);
+    if (st.kind === 'event') choose(c, 0);
+    else if (st.kind === 'optional') {
+      if (c.members.length < 3) skipOptional(c);
+      else run(c, 'optional', c.offers[0].id, battles);
+    } else if (st.kind === 'tithe') {
+      if (c.ichor >= tithe(c)) payTitheIchor(c);
+      else if (c.members.length > 2) payTitheBlood(c, [...c.members].reverse().find((m) => m.trait !== 'faithless')?.id ?? -1);
+      else if (!deferTithe(c)) {
+        if (c.members.length > 1) payTitheBlood(c, [...c.members].reverse().find((m) => m.trait !== 'faithless')?.id ?? -1);
+        else break;
+      }
+    } else run(c, st.id, c.offers[0].id, battles);
+  }
+  return { phase: c.phase, members: c.members.length, ichor: c.ichor, step: currentStep(c), tithe: tithe(c), battles };
+}
+
+/** Between battles: refill the roster, then patch up the worst hurt, keeping enough for the Tithe. */
+function shop(c: CampaignState) {
+  if (c.phase !== 'gate') return;
+  const reserve = currentStep(c)?.kind === 'tithe' ? tithe(c) : 0;
+  while (c.members.length < CAMPAIGN.rosterSize && c.candidates.length && c.ichor - CAMPAIGN.recruitCost >= Math.min(reserve, 2)) {
+    if (!recruit(c, c.candidates[0].id)) break;
+  }
+  for (const m of [...c.members].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)) {
+    if (m.hp / m.maxHp < 0.6 && c.ichor - tonicCost(m) >= reserve) tonic(c, m.id);
+  }
+}
+
+function run(c: CampaignState, id: string, offer: number, battles: { id: string; won: boolean; rounds: number; lost: number }[]) {
+  const t = takeContract(c, offer);
+  if (!t) throw new Error(`could not take ${id} at step ${c.step}`);
+  const b = createBattle(t.scenario, t.seed, t.options).state;
+  const before = living(b, 'squad').length;
+  const rounds = playBattle(b);
+  if (rounds < 0) {
+    if (process.env.BOT_DUMP) dump(b);
+    throw new Error(`battle ${id} never ended (seed ${t.seed})`);
+  }
+  battles.push({ id, won: b.phase === 'won', rounds, lost: before - living(b, 'squad').length });
+  finishBattle(c, b);
+}
+
+export function dump(b: BattleState) {
+  console.log(b.phase, 'round', b.round, 'ichor', b.ichor);
+  for (const u of b.units) if (!u.dead) console.log(' ', u.kind, u.x, u.y, 'hp', u.hp, 'dread', u.dread, 'q', u.quieting);
+  console.log(b.tiles.map((r, y) => r.map((t, x) => { const u = b.units.find((v) => !v.dead && v.x === x && v.y === y); return u ? u.kind[0].toUpperCase() : t === 'wall' ? '#' : t === 'pit' ? 'O' : '.'; }).join('')).join('\n'));
+}
+
+/** Each story battle on its own, fresh squad, many seeds. */
+function storyRates(games: number) {
+  const ids = ACT_1.filter((s) => s.kind === 'story').map((s) => (s as { id: StoryId }).id);
+  for (const id of ids) {
+    let won = 0;
+    let rounds = 0;
+    let lost = 0;
+    for (let g = 0; g < games; g++) {
+      const c = newCampaign(1000 + g);
+      // Walk to the step with winning shortcuts, so the squad arrives fresh.
+      for (let guard = 0; guard < 30; guard++) {
+        const st = currentStep(c)!;
+        if (st.kind === 'story' && st.id === id) break;
+        if (st.kind === 'event') choose(c, 0);
+        else if (st.kind === 'optional') skipOptional(c);
+        else if (st.kind === 'tithe') {
+          c.ichor += 20;
+          payTitheIchor(c);
+        } else {
+          const t = takeContract(c, c.offers[0].id)!;
+          const b = createBattle(t.scenario, t.seed, t.options).state;
+          for (const u of b.units) if (u.side === 'enemy') u.dead = true;
+          b.spawns = [];
+          b.phase = 'won';
+          finishBattle(c, b);
+        }
+      }
+      const t = takeContract(c, c.offers[0].id)!;
+      const b = createBattle(t.scenario, t.seed, t.options).state;
+      const before = living(b, 'squad').length;
+      const r = playBattle(b);
+      if (r < 0) console.log(`  ${id}: seed ${t.seed} never ended`);
+      if (b.phase === 'won') won++;
+      rounds += r;
+      lost += before - living(b, 'squad').length;
+    }
+    console.log(`${id.padEnd(8)} win ${((100 * won) / games).toFixed(0)}%  avg rounds ${(rounds / games).toFixed(1)}  avg squad lost ${(lost / games).toFixed(2)}  (par ${STORY[id].par ?? '-'})`);
+  }
+}
+
+if (process.env.BOT_RUN !== "0") main();
+function main() {
+const games = Number(process.argv[2] ?? 40);
+console.log(`Story battles, fresh squad, ${games} seeds each:`);
+storyRates(games);
+console.log(`\nFull Act 1 runs, ${games} seeds:`);
+const outcomes: Record<string, number> = {};
+let errors = 0;
+let ends = 0;
+for (let g = 0; g < games; g++) {
+  try {
+    const r = playCampaign(5000 + g);
+    const key = r.phase === 'complete' ? 'completed' : r.phase === 'over' ? 'company lost' : `stopped at ${r.phase}`;
+    outcomes[key] = (outcomes[key] ?? 0) + 1;
+    if (r.phase === 'complete') ends += r.members;
+  } catch (e) {
+    errors++;
+    console.log(`  seed ${5000 + g}: ${(e as Error).message}`);
+  }
+}
+console.log(outcomes, `errors ${errors}`, outcomes.completed ? `avg members at the end ${(ends / outcomes.completed).toFixed(1)}` : '');
+}

@@ -16,7 +16,8 @@ export type EnemyKind = 'husk' | 'spitter' | 'penitent' | 'inquisitor' | 'pikema
 export type NeutralKind = 'tapper';
 export type UnitKind = SquadKind | EnemyKind | NeutralKind;
 
-export type DeathCause = 'slain' | 'fell' | 'quiet';
+/** 'fled': an enemy cut off by the Wound gives up the fight (no Dread either way). */
+export type DeathCause = 'slain' | 'fell' | 'quiet' | 'fled';
 
 /** Lasting changes to a squad unit from its trait and wounds. All optional; numbers add. */
 export interface UnitMods {

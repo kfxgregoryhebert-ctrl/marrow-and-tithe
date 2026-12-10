@@ -1,7 +1,7 @@
 // The battle state machine: set-up, player actions and the enemy phase.
 // Every function that changes the state returns the events it caused, in order.
 import { ABILITY_IMPL } from './abilities';
-import { hasPos, isOpen, living, random, reachable, samePos, unitAt, unitById } from './board';
+import { hasPos, inBounds, isOpen, key, living, neighbours, random, reachable, samePos, unitAt, unitById } from './board';
 import { ABILITIES, ENEMIES, RULES, SQUAD, sideOf, unitHp } from './data';
 import { addQuieting, damage, kill, type Ctx } from './effects';
 import { planEnemies } from './enemyAI';
@@ -199,6 +199,10 @@ export function endTurn(s: BattleState): GameEvent[] {
   // 4. Enemies move and declare their next strikes.
   planEnemies(c);
 
+  // 4b. Enemies the Wound has cut off from the whole squad flee, so a battle can't stall.
+  strandedFlee(c);
+  if (checkEnd(c)) return c.events;
+
   // 5. Cracks appear one full round before the Spasm.
   if (s.spasmIn === 1) crackTiles(c);
 
@@ -210,17 +214,65 @@ export function endTurn(s: BattleState): GameEvent[] {
     c.events.push({ type: 'phase', phase: 'won' });
     return c.events;
   }
+  if (s.round > RULES.lastRound) {
+    s.phase = 'lost';
+    c.events.push({ type: 'phase', phase: 'lost' });
+    return c.events;
+  }
   if (s.spawnRounds.includes(s.round)) markSpawn(c);
   for (const u of living(s, 'squad')) u.ap = u.dread >= RULES.shakenAt ? RULES.shakenActions : RULES.actionsPerRound;
   checkEnd(c);
   return c.events;
 }
 
+/** Floor tiles (cracked ones too) reachable on foot from `from`, ignoring who stands where. */
+function walkRegion(s: BattleState, from: Pos): Set<string> {
+  const seen = new Set<string>([key(from)]);
+  const queue: Pos[] = [from];
+  while (queue.length) {
+    const p = queue.shift()!;
+    for (const n of neighbours(p)) {
+      const t = inBounds(s, n) ? s.tiles[n.y][n.x] : 'wall';
+      if ((t === 'floor' || t === 'crack') && !seen.has(key(n))) {
+        seen.add(key(n));
+        queue.push(n);
+      }
+    }
+  }
+  return seen;
+}
+
+/**
+ * An enemy (never the boss) that can't walk to any tile beside a living squad member,
+ * and that no squad member can walk to, has been cut off by the Spasms. It flees.
+ */
+export function strandedFlee(c: Ctx): void {
+  const s = c.s;
+  const squad = living(s, 'squad');
+  if (!squad.length) return;
+  const reach = new Set<string>();
+  for (const u of squad) for (const k of walkRegion(s, u)) reach.add(k);
+  for (const u of squad) for (const n of neighbours(u)) reach.add(key(n));
+  const boss = bossOf(s);
+  for (const e of living(s, 'enemy')) {
+    if (e === boss) continue;
+    const region = walkRegion(s, e);
+    if ([...region].some((k) => reach.has(k))) continue;
+    e.dead = true;
+    e.deathCause = 'fled';
+    s.strikes = s.strikes.filter((k) => k.by !== e.id);
+    c.events.push({ type: 'death', unit: e.id, cause: 'fled' });
+  }
+}
+
 function crackTiles(c: Ctx): void {
   const s = c.s;
   const candidates: Pos[] = [];
+  // The ground around a boss holds, so the squad can always get to it.
+  const boss = bossOf(s);
+  const nearBoss = (p: Pos) => !!boss && !boss.dead && Math.abs(p.x - boss.x) + Math.abs(p.y - boss.y) <= 1;
   for (let y = 0; y < s.height; y++)
-    for (let x = 0; x < s.width; x++) if (s.tiles[y][x] === 'floor' && !unitAt(s, { x, y })) candidates.push({ x, y });
+    for (let x = 0; x < s.width; x++) if (s.tiles[y][x] === 'floor' && !unitAt(s, { x, y }) && !nearBoss({ x, y })) candidates.push({ x, y });
   const picked: Pos[] = [];
   for (let i = 0; i < RULES.cracksPerSpasm && candidates.length; i++) {
     const p = candidates.splice(Math.floor(random(s) * candidates.length), 1)[0];

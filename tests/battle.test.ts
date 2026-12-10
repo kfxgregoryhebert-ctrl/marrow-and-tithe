@@ -315,3 +315,45 @@ describe('smarter enemies', () => {
     expect(s.phase).toBe('player');
   });
 });
+
+describe('stalemates', () => {
+  it('an enemy cut off from the whole squad by pits flees', () => {
+    const { state: s } = createBattle(
+      { name: 't', map: ['..O..', '..O..', '..O..'], squad: [{ kind: 'warden', x: 0, y: 1 }], enemies: [{ kind: 'husk', x: 4, y: 1 }, { kind: 'husk', x: 1, y: 0 }], spawnRounds: [] },
+      1,
+    );
+    const events = endTurn(s);
+    const fled = s.units.find((u) => u.kind === 'husk' && u.x === 4)!;
+    expect(fled.dead).toBe(true);
+    expect(fled.deathCause).toBe('fled');
+    expect(events.some((e) => e.type === 'death' && e.cause === 'fled')).toBe(true);
+    expect(s.units.find((u) => u.kind === 'husk' && u.x !== 4)!.dead).toBe(false);
+  });
+
+  it('a battle still going after the last round is lost', () => {
+    const { state: s } = createBattle(
+      { name: 't', map: ['...O...'], squad: [{ kind: 'leech', x: 0, y: 0 }], enemies: [{ kind: 'husk', x: 6, y: 0 }], spawnRounds: [] },
+      1,
+    );
+    s.round = RULES.lastRound;
+    // The husk across the pit would flee, so keep one that can still walk over: a boss never flees.
+    s.objective = { type: 'boss' };
+    s.units.find((u) => u.kind === 'husk')!.kind = 'chalkMother';
+    endTurn(s);
+    expect(s.phase).toBe('lost');
+  });
+});
+
+describe('the ground around a boss', () => {
+  it('never cracks', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const { state: s } = createBattle(
+        { name: 't', map: ['.....', '.....', '.....'], squad: [{ kind: 'warden', x: 0, y: 0 }], enemies: [{ kind: 'chalkMother', x: 2, y: 1 }], spawnRounds: [], objective: { type: 'boss' }, spasmInterval: 2 },
+        seed,
+      );
+      endTurn(s);
+      const boss = s.units.find((u) => u.kind === 'chalkMother')!;
+      for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) expect(s.tiles[boss.y + dy]?.[boss.x + dx]).not.toBe('crack');
+    }
+  });
+});
