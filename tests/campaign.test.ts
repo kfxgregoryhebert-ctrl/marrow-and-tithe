@@ -10,6 +10,16 @@ import {
   finishBattle,
   makeOffers,
   newCampaign,
+  skipSetup,
+  sign,
+  pickStarters,
+  currentSetup,
+  treatCost,
+  jobRate,
+  relicHp,
+  recruitCost,
+  debtPaid,
+  battleFor,
   payTitheBlood,
   payTitheIchor,
   recruit,
@@ -29,6 +39,26 @@ import {
 } from '../src/core/campaign';
 import type { BattleState } from '../src/core/types';
 
+/** A new company past the signing (suggested name, Hard), standing at its mother's trade, as before the opening existed. */
+function fresh(seed: number): CampaignState {
+  const c = newCampaign(seed);
+  skipSetup(c);
+  return c;
+}
+
+/** Walk the opening's lasting choices without keeping their effects, so the numbers stay the plain ones. */
+function plainOpening(c: CampaignState): boolean {
+  const st = currentStep(c);
+  if (st?.kind === 'setup') return skipSetup(c);
+  if (st?.kind === 'event' && (st.id === 'background' || st.id === 'keepsake')) {
+    choose(c, 0);
+    delete c.background;
+    delete c.keepsake;
+    return true;
+  }
+  return false;
+}
+
 /** Start the first contract on offer and return its battle, as the game would. */
 function startBattle(c: CampaignState): BattleState {
   const t = takeContract(c, c.offers[0].id)!;
@@ -46,9 +76,10 @@ function win(b: BattleState, rounds = 3): BattleState {
 
 /** Play forward until the given step kind is current: first choice in events, skip the optional pair, pay the Tithe. */
 function advanceTo(c: CampaignState, kind: string, id?: string): void {
-  for (let guard = 0; guard < 30; guard++) {
+  for (let guard = 0; guard < 40; guard++) {
     const st = currentStep(c)!;
     if (st.kind === kind && (!id || ('id' in st && st.id === id))) return;
+    if (plainOpening(c)) continue;
     if (st.kind === 'event') choose(c, st.id === 'origin' ? 1 : 0); // a refinery hand's child: no trust either way
     else if (st.kind === 'optional') skipOptional(c);
     else if (st.kind === 'tithe') {
@@ -61,7 +92,7 @@ function advanceTo(c: CampaignState, kind: string, id?: string): void {
 
 describe('the after-action report', () => {
   it('sets out the pay, the debt statement and the Ledger lines of the battle just fought', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'story', 'ledges');
     const b = startBattle(c);
     b.units.filter((u) => u.kind === 'tapper')[0].dead = true;
@@ -83,7 +114,7 @@ describe('the after-action report', () => {
   });
 
   it('the debt history starts at signing and follows every battle and Tithe', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'tithe');
     const h = c.debtHistory!;
     expect(h[0].why).toBe('Signed');
@@ -96,7 +127,7 @@ describe('the after-action report', () => {
   });
 
   it('the story can quote the interest rates the debt runs at', () => {
-    const v = eventVars(newCampaign(7));
+    const v = eventVars(fresh(7));
     expect(v.jobRate).toBe(Math.round(CAMPAIGN.battleInterest * 100));
     expect(v.titheRate).toBe(Math.round(CAMPAIGN.debtInterest * 100));
     expect(v.paid).toBe(CAMPAIGN.debtPaidPerContract);
@@ -105,7 +136,7 @@ describe('the after-action report', () => {
 
 describe('a new company', () => {
   it('starts with three members, the starting Ichor and debt, at the arrival event', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     expect(c.members).toHaveLength(3);
     expect(c.ichor).toBe(CAMPAIGN.startingIchor);
     expect(currentEvent(c)).toBe('origin');
@@ -115,11 +146,11 @@ describe('a new company', () => {
 
 describe('the Act 1 script', () => {
   it('runs arrival, two story battles, the skim, optional work, the Chalk Mother, her fate, the Tithe, the Spasm and the end', () => {
-    expect(ACT_1.map((s) => ('id' in s ? s.id : s.kind))).toEqual(['origin', 'arrival', 'ledges', 'foundling', 'tamAsk', 'morning', 'skim', 'deserter', 'lanternRoad', 'optional', 'fouled', 'lanternsFirst', 'shrineWay', 'mother', 'motherFate', 'leak', 'brannocFate', 'tithe', 'pennLedger', 'optional', 'barrels', 'spasm', 'actEnd']);
+    expect(ACT_1.map((s) => ('id' in s ? s.id : s.kind))).toEqual(['signing', 'origin', 'background', 'squad', 'keepsake', 'arrival', 'ledges', 'foundling', 'tamAsk', 'morning', 'skim', 'deserter', 'lanternRoad', 'optional', 'fouled', 'lanternsFirst', 'shrineWay', 'mother', 'motherFate', 'leak', 'brannocFate', 'tithe', 'pennLedger', 'optional', 'barrels', 'spasm', 'actEnd']);
   });
 
   it('story battles pay but do not move trust', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'story', 'ledges');
     const ichor = c.ichor;
     finishBattle(c, win(startBattle(c)));
@@ -128,7 +159,7 @@ describe('the Act 1 script', () => {
   });
 
   it("the first contract puts two of Coyle's tappers on the field; each one lost costs 1 Ichor of the pay", () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'story', 'ledges');
     const b = startBattle(c);
     const tappers = b.units.filter((u) => u.kind === 'tapper');
@@ -141,13 +172,13 @@ describe('the Act 1 script', () => {
   });
 
   it('beating the Lanterns to the shrine within par pays the bonus; losing the race does not', () => {
-    const fast = newCampaign(7);
+    const fast = fresh(7);
     advanceTo(fast, 'branch');
     const a = fast.ichor;
     finishBattle(fast, win(startBattle(fast), STORY.race.par));
     expect(fast.ichor).toBe(a + STORY.race.reward + STORY.race.parBonus!);
 
-    const slow = newCampaign(7);
+    const slow = fresh(7);
     advanceTo(slow, 'branch');
     const b = slow.ichor;
     finishBattle(slow, win(startBattle(slow), STORY.race.par! + 1));
@@ -156,12 +187,12 @@ describe('the Act 1 script', () => {
 
   it("Coyle's skim: reporting him helps the Church; his share helps the Barons and pays 2 Ichor", () => {
     // The race road, taken on the way, gives the Church +1 first.
-    const a = newCampaign(7);
+    const a = fresh(7);
     advanceTo(a, 'event', 'skim');
     choose(a, 0);
     expect([a.trust.church, a.trust.barons]).toEqual([2, -1]);
 
-    const b = newCampaign(7);
+    const b = fresh(7);
     advanceTo(b, 'event', 'skim');
     const ichor = b.ichor;
     choose(b, 1);
@@ -171,7 +202,7 @@ describe('the Act 1 script', () => {
   });
 
   it('an optional contract moves trust with its giver and costs interest; it can be skipped', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'optional');
     expect(c.offers.map((o) => o.giver)).toEqual(['church', 'barons']);
     const debt = c.debt;
@@ -183,14 +214,14 @@ describe('the Act 1 script', () => {
     expect(c.debt).toBe(withTime - CAMPAIGN.debtPaidPerContract + Math.round(withTime * CAMPAIGN.battleInterest));
     expect(currentStep(c)).toMatchObject({ kind: 'story', id: 'fouled' });
 
-    const d = newCampaign(7);
+    const d = fresh(7);
     advanceTo(d, 'optional');
     skipOptional(d);
     expect(currentStep(d)).toMatchObject({ kind: 'story', id: 'fouled' });
   });
 
   it('the Chalk Mother battle is a boss fight; sparing her wins the Pilgrims', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'story', 'mother');
     const b = startBattle(c);
     expect(b.objective).toEqual({ type: 'boss' });
@@ -203,7 +234,7 @@ describe('the Act 1 script', () => {
   });
 
   it('the great Spasm is a survival battle with a faster Spasm', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'story', 'spasm');
     const b = startBattle(c);
     expect(b.objective).toEqual({ type: 'survive', rounds: 6 });
@@ -211,7 +242,7 @@ describe('the Act 1 script', () => {
   });
 
   it('the act ends after the last event', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'event', 'actEnd');
     choose(c, 0);
     expect(c.phase).toBe('complete');
@@ -220,7 +251,7 @@ describe('the Act 1 script', () => {
 
 describe('battles carry over', () => {
   it('the squad enters battle with its current HP, Dread and Quieting, and at most 5 Ichor', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'story', 'ledges');
     c.members[0].hp = 5;
     c.members[0].quieting = 2;
@@ -233,7 +264,7 @@ describe('battles carry over', () => {
   });
 
   it('battle Ichor never touches the stock, and the company rests after a win', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'story', 'ledges');
     const b = startBattle(c);
     b.ichor -= 2;
@@ -246,7 +277,7 @@ describe('battles carry over', () => {
   });
 
   it('a fallen member is struck from the Ledger and leaves a relic for the next recruit', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'story', 'ledges');
     const b = startBattle(c);
     const dead = b.units.find((u) => u.side === 'squad')!;
@@ -262,7 +293,7 @@ describe('battles carry over', () => {
   });
 
   it('losing a battle ends the campaign', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'story', 'ledges');
     const b = startBattle(c);
     let guard = 0;
@@ -274,7 +305,7 @@ describe('battles carry over', () => {
 
 describe('the Tithe', () => {
   function atTithe(): CampaignState {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'tithe');
     return c;
   }
@@ -317,7 +348,7 @@ describe('the Tithe', () => {
 
 describe('the Ichor economy', () => {
   it('optional contracts pay within the reward range', () => {
-    const c = newCampaign(11);
+    const c = fresh(11);
     for (let i = 0; i < 20; i++) {
       makeOffers(c);
       for (const o of c.offers) {
@@ -338,7 +369,7 @@ describe('the Ichor economy', () => {
   });
 
   it('an Ichor tonic heals fully but adds Quieting', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     const m = c.members[0];
     m.hp = 1;
     expect(tonic(c, m.id)).toBe(true);
@@ -347,14 +378,14 @@ describe('the Ichor economy', () => {
   });
 
   it('cannot recruit past a full roster', () => {
-    const full = newCampaign(7);
+    const full = fresh(7);
     expect(recruit(full, full.candidates[0].id)).toBe(false);
   });
 });
 
 describe('the expanded Act 1', () => {
   it('Tam asks to join only if he lived through the first contract', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'story', 'ledges');
     const b = startBattle(c);
     b.units.filter((u) => u.kind === 'tapper')[1].dead = true; // Tam is the second tapper listed
@@ -363,7 +394,7 @@ describe('the expanded Act 1', () => {
     choose(c, 0); // the foundling house
     expect(currentStep(c)?.kind).toBe('branch');
 
-    const d = newCampaign(7);
+    const d = fresh(7);
     advanceTo(d, 'event', 'tamAsk');
     choose(d, 0);
     const tam = d.members.find((m) => m.story === 'tam')!;
@@ -373,7 +404,7 @@ describe('the expanded Act 1', () => {
   });
 
   it('a branch offers one battle per road; taking one sets its flag, moves trust and logs the road not taken', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'branch');
     expect(c.offers.map((o) => o.story)).toEqual(['race', 'holdfast']);
     const barons = c.trust.barons;
@@ -386,7 +417,7 @@ describe('the expanded Act 1', () => {
   });
 
   it('the holdfast puts Wren on the field; struck down, she is carried off, not killed', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'branch');
     const t = takeContract(c, c.offers[1].id)!;
     const { state: b } = createBattle(t.scenario, t.seed, t.options);
@@ -403,7 +434,7 @@ describe('the expanded Act 1', () => {
   });
 
   it('only three members go into battle; a member taken out stays at the gate', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'event', 'tamAsk');
     choose(c, 0);
     expect(fielded(c)).toHaveLength(3);
@@ -415,7 +446,7 @@ describe('the expanded Act 1', () => {
   });
 
   it('Brannoc can join as a named Bone-Warden', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'event', 'deserter');
     choose(c, 0);
     const b = c.members.find((m) => m.story === 'brannoc')!;
@@ -425,7 +456,7 @@ describe('the expanded Act 1', () => {
 
 describe('choosing the squad', () => {
   it('a newcomer waits at the gate when the squad is full', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'event', 'tamAsk');
     choose(c, 0);
     const tam = c.members.find((m) => m.story === 'tam')!;
@@ -434,7 +465,7 @@ describe('choosing the squad', () => {
   });
 
   it('a full squad refuses a member until someone is taken out; nobody is swapped behind your back', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'event', 'tamAsk');
     choose(c, 0);
     const tam = c.members.find((m) => m.story === 'tam')!;
@@ -447,7 +478,7 @@ describe('choosing the squad', () => {
   });
 
   it('a squad can go in short, and filling it takes those waiting in roster order', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'event', 'tamAsk');
     choose(c, 0);
     toggleSquad(c, c.members[0].id);
@@ -458,13 +489,13 @@ describe('choosing the squad', () => {
   });
 
   it('with three members or fewer, everyone goes', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     toggleSquad(c, c.members[0].id);
     expect(fielded(c)).toHaveLength(3);
   });
 
   it('an old save (held back by roster order) becomes the same squad, by toggle', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'event', 'tamAsk');
     choose(c, 0);
     for (const m of c.members) delete m.inSquad;
@@ -476,25 +507,25 @@ describe('choosing the squad', () => {
 
 describe('Act 1, stage 2', () => {
   it('the Lantern road is fought only if Brannoc joined', () => {
-    const a = newCampaign(7);
+    const a = fresh(7);
     advanceTo(a, 'event', 'deserter');
     choose(a, 1); // turn him away
     expect(currentStep(a)?.kind).toBe('optional');
 
-    const b = newCampaign(7);
+    const b = fresh(7);
     advanceTo(b, 'event', 'deserter');
     choose(b, 0);
     expect(currentStep(b)).toMatchObject({ kind: 'story', id: 'lanternRoad' });
   });
 
   it('the second branch offers three roads to the Mother', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'branch', 'shrineWay');
     expect(c.offers.map((o) => o.story)).toEqual(['lines', 'joint', 'deep']);
   });
 
   it('breaking a Quieted pilgrim costs Pilgrim trust once, and no pay', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'branch', 'shrineWay');
     const t = takeContract(c, c.offers[2].id)!;
     const b = createBattle(t.scenario, t.seed, t.options).state;
@@ -562,12 +593,12 @@ describe('Act 1, stage 3: the leak and the paper', () => {
   });
 
   it("Penn's ledger: keeping the paper is the first charter seal; exposing him loses it", () => {
-    const a = newCampaign(7);
+    const a = fresh(7);
     advanceTo(a, 'event', 'pennLedger');
     choose(a, 0);
     expect(charterLines(a)[0]).toMatch(/lost/);
 
-    const b = newCampaign(7);
+    const b = fresh(7);
     advanceTo(b, 'event', 'pennLedger');
     choose(b, 1);
     expect(charterLines(b)[0]).toMatch(/held/);
@@ -575,7 +606,7 @@ describe('Act 1, stage 3: the leak and the paper', () => {
   });
 
   it('making Penn rewrite the paper halves the interest at later Tithes', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'event', 'pennLedger');
     choose(c, 1);
     c.titheDue = true;
@@ -586,7 +617,7 @@ describe('Act 1, stage 3: the leak and the paper', () => {
   });
 
   it('losing the company enters Ness into Church service', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'story', 'ledges');
     const b = startBattle(c);
     for (const u of b.units) if (u.side === 'squad') u.dead = true;
@@ -599,7 +630,7 @@ describe('Act 1, stage 3: the leak and the paper', () => {
 
 describe('the debt', () => {
   it('is built never to be paid: through Act 1 it ends higher than it started', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     choose(c, 1); // a refinery hand's child: about 300 marks
     const start = c.debt;
     advanceTo(c, 'event', 'pennLedger');
@@ -609,7 +640,7 @@ describe('the debt', () => {
 
 describe('Act 1, stage 4: the barrels and the Spasm', () => {
   it('the third branch: two battles and a road with none', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'branch', 'barrels');
     expect(c.offers.map((o) => o.story)).toEqual(['flight', 'seizure']);
     expect(chooseRoad(c, 2)).toBe(true);
@@ -618,7 +649,7 @@ describe('Act 1, stage 4: the barrels and the Spasm', () => {
   });
 
   it("Wren's flight is fought on a 10-wide board, against the Church", () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     advanceTo(c, 'branch', 'barrels');
     const church = c.trust.church;
     const t = takeContract(c, c.offers[0].id)!;
@@ -630,7 +661,7 @@ describe('Act 1, stage 4: the barrels and the Spasm', () => {
   });
 
   it('the Spasm: the Lanterns hold the high shelf unless the informer was turned', () => {
-    const a = newCampaign(7);
+    const a = fresh(7);
     advanceTo(a, 'story', 'spasm');
     expect(a.offers[0].enemies.filter((k) => k === 'hireling')).toHaveLength(a.flags.brannocTurned || a.flags.leakStopped ? 0 : 2);
     a.flags.brannocTurned = true;
@@ -641,7 +672,7 @@ describe('Act 1, stage 4: the barrels and the Spasm', () => {
 describe('chapters', () => {
   it('the act has five chapters, and the company moves through them in order', async () => {
     const { chapterOf } = await import('../src/core/campaign');
-    const c = newCampaign(7);
+    const c = fresh(7);
     expect(chapterOf(c)).toEqual({ index: 1, total: 5, title: 'The first contract' });
     advanceTo(c, 'branch', 'morning');
     expect(chapterOf(c).index).toBe(2);
@@ -650,15 +681,120 @@ describe('chapters', () => {
   });
 });
 
+describe('the opening', () => {
+  /** Through the signing with a name and a difficulty, to the mother's trade. */
+  function signed(name: string, d: 'gentle' | 'hard' | 'cruel' = 'hard'): CampaignState {
+    const c = newCampaign(5);
+    expect(currentSetup(c)).toBe('signing');
+    expect(sign(c, name, d)).toBe(true);
+    return c;
+  }
+  /** Make the opening's choices by index, then stand at the arrival. */
+  function opened(c: CampaignState, trade: number, background: number, keepsake: number, pickSecond = false): CampaignState {
+    choose(c, trade);
+    choose(c, background);
+    const ids = c.starters!.filter((_m, i) => (pickSecond ? i % 2 === 1 : i % 2 === 0)).map((m) => m.id);
+    expect(pickStarters(c, ids)).toBe(true);
+    choose(c, keepsake);
+    expect(currentEvent(c)).toBe('arrival');
+    return c;
+  }
+
+  it('writes the founder\'s name into the Ledger, and the Ledger uses it from then on', () => {
+    const c = signed('  Ada   <b>Quill</b> ');
+    expect(c.founder).toBe('Ada bQuill/b');
+    const c2 = signed('Ada Quill');
+    opened(c2, 0, 0, 0);
+    expect(c2.ledger.some((e) => e.text.startsWith("Ada Quill's mother tapped"))).toBe(true);
+    expect(c2.ledger.every((e) => !/the founder/i.test(e.text))).toBe(true);
+    expect(eventVars(c2).founder).toBe('Ada Quill');
+    const blank = newCampaign(5);
+    const suggested = blank.founder;
+    sign(blank, '   ', 'hard');
+    expect(blank.founder).toBe(suggested);
+  });
+
+  it('offers two debtors of each class with different traits, and signs the three chosen', () => {
+    const c = signed('Ada Quill');
+    choose(c, 0);
+    choose(c, 0);
+    expect(c.starters).toHaveLength(6);
+    for (const k of ['warden', 'leech', 'tithe'] as const) {
+      const two = c.starters!.filter((m) => m.kind === k);
+      expect(two).toHaveLength(2);
+      expect(two[0].trait).not.toBe(two[1].trait);
+    }
+    const second = c.starters!.filter((_, i) => i % 2 === 1);
+    pickStarters(c, second.map((m) => m.id));
+    expect(c.members.map((m) => m.name)).toEqual(second.map((m) => m.name));
+    expect(c.members.every((m) => m.inSquad)).toBe(true);
+    expect(c.starters).toBeUndefined();
+  });
+
+  it('a background changes the gate: treating, recruits, keepsakes of the dead and interest', () => {
+    const bone = opened(signed('A B'), 1, 0, 0);
+    expect(treatCost(bone)).toBe(2);
+    const clerk = opened(signed('A B'), 1, 1, 0);
+    expect(jobRate(clerk)).toBeCloseTo(0.02);
+    const grave = opened(signed('A B'), 1, 2, 0);
+    expect(relicHp(grave)).toBe(3);
+    const church = signed('A B').trust.church;
+    const des = opened(signed('A B'), 1, 3, 0);
+    expect(recruitCost(des)).toBe(1);
+    expect(des.trust.church).toBe(church - 1);
+  });
+
+  it('a keepsake changes every battle, or the debt', () => {
+    const knife = opened(signed('A B'), 1, 0, 0);
+    choose(knife, 0);
+    const k = battleFor(knife, knife.offers[0]);
+    expect(k.options.members!.every((m) => (m.mods?.ichorDamage ?? 0) >= 1)).toBe(true);
+    const lamp = opened(signed('A B'), 1, 0, 1);
+    expect(battleFor(lamp, (choose(lamp, 0), lamp.offers[0])).options.ichor).toBe(RULES.battleIchorStart + 1);
+    const beads = opened(signed('A B'), 1, 0, 2);
+    choose(beads, 0);
+    expect(battleFor(beads, beads.offers[0]).options.members!.every((m) => m.mods?.quietWard === 1)).toBe(true);
+    const book = opened(signed('A B'), 1, 0, 3);
+    expect(debtPaid(book)).toBe(12);
+  });
+
+  it('how hard the Limb is changes the enemies, the reinforcements, the battle Ichor and the Tithe', () => {
+    const at = (d: 'gentle' | 'hard' | 'cruel') => {
+      const c = opened(signed('A B', d), 1, 0, 3);
+      choose(c, 0);
+      return c;
+    };
+    const [g, h, x] = [at('gentle'), at('hard'), at('cruel')];
+    const o = (c: CampaignState) => c.offers[0];
+    expect(o(g).enemies.length).toBe(o(h).enemies.length - 1);
+    expect(o(x).enemies.length).toBe(o(h).enemies.length + 1);
+    expect(o(g).spawnRounds.length).toBe(o(h).spawnRounds.length - 1);
+    expect(o(x).spawnRounds.length).toBe(o(h).spawnRounds.length + 1);
+    expect(battleFor(g, o(g)).options.ichor).toBe(RULES.battleIchorStart + 1);
+    expect([tithe(g), tithe(h), tithe(x)]).toEqual([CAMPAIGN.firstTithe - 3, CAMPAIGN.firstTithe, CAMPAIGN.firstTithe + 3]);
+    // The boss is never the enemy Gentle takes away.
+    const boss = STORY.mother.enemies;
+    expect(boss[0]).toBe('chalkMother');
+  });
+
+  it('the smuggler\'s child is followed by an inquisitor into the first battle', () => {
+    const c = opened(signed('A B'), 4, 0, 3);
+    choose(c, 0);
+    expect(battleFor(c, c.offers[0]).scenario.enemies.some((e) => e.kind === 'inquisitor')).toBe(true);
+  });
+});
+
 describe("the founder's background", () => {
   it('sets the debt within 20 of its base, the true figure, and a small edge', () => {
-    for (const [i, base, truth] of [[0, 220, 30], [1, 300, 40], [2, 380, 50]] as const) {
-      const c = newCampaign(11 + i);
+    for (const [i, base, truth] of [[0, 220, 30], [1, 300, 40], [2, 380, 50], [3, 260, 30], [4, 340, 40]] as const) {
+      const c = fresh(11 + i);
       const before = { ...c.trust, ichor: c.ichor };
       choose(c, i);
       expect(Math.abs(c.debt - base)).toBeLessThanOrEqual(20);
       expect(c.trueDebt).toBe(truth);
-      expect(currentEvent(c)).toBe('arrival');
+      expect(currentEvent(c)).toBe('background');
+      if (i === 3) expect(c.trust.pilgrims).toBe(before.pilgrims + 1);
+      if (i === 4) expect([c.ichor, c.trust.church, c.shadowed]).toEqual([before.ichor + 2, before.church - 1, 1]);
       if (i === 0) expect(c.trust.barons).toBe(before.barons + 1);
       if (i === 1) expect(c.ichor).toBe(before.ichor + 1);
       if (i === 2) expect(c.trust.church).toBe(before.church + 1);
@@ -666,7 +802,7 @@ describe("the founder's background", () => {
   });
 
   it("Penn's paper shows the true figure", () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     choose(c, 2);
     advanceTo(c, 'event', 'pennLedger');
     choose(c, 2);

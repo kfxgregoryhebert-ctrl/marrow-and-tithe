@@ -726,6 +726,11 @@ export class BattleScene extends Phaser.Scene {
         case 'ability':
           await this.playAbility(e);
           break;
+        case 'warded': {
+          const t = this.tokens.get(e.unit);
+          if (t) this.floatText(t.root.x, t.root.y - 30, 'The beads hold', '#e6d8fb');
+          break;
+        }
         case 'ichorGain': {
           // The dead bleed: a gold drop rises toward the squad's purse.
           const t = this.tokens.get(e.unit);

@@ -10,6 +10,8 @@ import {
   currentStep,
   finishBattle,
   newCampaign,
+  sign,
+  pickStarters,
   deferTithe,
   payTitheBlood,
   recruit,
@@ -140,14 +142,24 @@ export function playBattle(s: BattleState, maxRounds = 30): number {
 }
 
 /** A whole Act 1 run: first choice at events, skip optional work, pay the Tithe however possible. */
-export function playCampaign(seed: number) {
+const DIFF = (process.env.BOT_DIFF ?? 'hard') as 'gentle' | 'hard' | 'cruel';
+
+/** A new company signed at the bot's difficulty, with the suggested name. */
+function fresh(seed: number) {
   const c = newCampaign(seed);
+  sign(c, c.founder!, DIFF);
+  return c;
+}
+
+export function playCampaign(seed: number) {
+  const c = fresh(seed);
   const battles: { id: string; won: boolean; rounds: number; lost: number }[] = [];
   for (let guard = 0; guard < 80 && c.phase !== 'over' && c.phase !== 'complete'; guard++) {
     const st = currentStep(c);
     if (!st) break;
     shop(c);
-    if (st.kind === 'event') {
+    if (st.kind === 'setup') pickStarters(c, c.starters!.filter(() => rand(c) < 0.5).map((m) => m.id));
+    else if (st.kind === 'event') {
       const open = EVENTS[st.id].choices.map((ch, i) => (ch.when && !ch.when(c.flags) ? -1 : i)).filter((i) => i >= 0);
       choose(c, open[Math.floor(rand(c) * open.length)]);
     }
@@ -212,14 +224,19 @@ function storyRates(games: number) {
     let neutralsLost = 0;
     const causes: Record<string, number> = {};
     for (let g = 0; g < games; g++) {
-      const c = newCampaign(1000 + g);
+      const c = fresh(1000 + g);
       // Walk to the step with winning shortcuts, so the squad arrives fresh.
       for (let guard = 0; guard < 80; guard++) {
         const st = currentStep(c)!;
         if (st.kind === 'story' && st.id === id) break;
         if (st.kind === 'branch' && c.offers.some((o) => o.story === id)) break;
-        if (st.kind === 'event') choose(c, 0);
-        else if (st.kind === 'optional') skipOptional(c);
+        if (st.kind === 'setup') pickStarters(c, []);
+        else if (st.kind === 'event') {
+          choose(c, 0);
+          // The opening's lasting helps are left out, so the rates compare with earlier builds.
+          delete c.background;
+          delete c.keepsake;
+        } else if (st.kind === 'optional') skipOptional(c);
         else if (st.kind === 'tithe') {
           c.ichor += 20;
           payTitheIchor(c);

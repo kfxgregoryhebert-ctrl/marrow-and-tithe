@@ -2,8 +2,29 @@ import { describe, expect, it } from 'vitest';
 import { STORY, type StoryId } from '../src/core/act1';
 import { MAP_H, MAP_PLACE, MAP_W, PLACES, placeOfStory, placeStates, trailOf } from '../src/core/atlas';
 import { createBattle } from '../src/core/battle';
-import { choose, currentStep, finishBattle, newCampaign, payTitheIchor, skipOptional, takeContract, type CampaignState } from '../src/core/campaign';
+import { choose, currentStep, finishBattle, newCampaign,
+  skipSetup, payTitheIchor, skipOptional, takeContract, type CampaignState } from '../src/core/campaign';
 import { MAPS } from '../src/core/scenarios';
+
+/** A new company past the signing (suggested name, Hard), standing at its mother's trade, as before the opening existed. */
+function fresh(seed: number): CampaignState {
+  const c = newCampaign(seed);
+  skipSetup(c);
+  return c;
+}
+
+/** Walk the opening's lasting choices without keeping their effects, so the numbers stay the plain ones. */
+function plainOpening(c: CampaignState): boolean {
+  const st = currentStep(c);
+  if (st?.kind === 'setup') return skipSetup(c);
+  if (st?.kind === 'event' && (st.id === 'background' || st.id === 'keepsake')) {
+    choose(c, 0);
+    delete c.background;
+    delete c.keepsake;
+    return true;
+  }
+  return false;
+}
 
 function winNext(c: CampaignState, offer = 0) {
   const t = takeContract(c, c.offers[offer].id)!;
@@ -18,6 +39,7 @@ function walkTo(c: CampaignState, kind: string) {
   for (let i = 0; i < 40; i++) {
     const st = currentStep(c)!;
     if (st.kind === kind) return;
+    if (plainOpening(c)) continue;
     if (st.kind === 'event') choose(c, st.id === 'origin' ? 1 : 0);
     else if (st.kind === 'optional') skipOptional(c);
     else if (st.kind === 'tithe') {
@@ -40,7 +62,7 @@ describe('the map of the Limb', () => {
   });
 
   it('records each battle on the trail, and marks where the company may go next', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     walkTo(c, 'story');
     expect(placeStates(c).ledges).toBe('next');
     winNext(c);
@@ -54,7 +76,7 @@ describe('the map of the Limb', () => {
   });
 
   it('a road not taken is marked as passed by', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     walkTo(c, 'branch');
     winNext(c);
     walkTo(c, 'branch'); // the way to the shrine
@@ -65,7 +87,7 @@ describe('the map of the Limb', () => {
   });
 
   it('a save from before the trail was kept works it out from the script', () => {
-    const c = newCampaign(7);
+    const c = fresh(7);
     walkTo(c, 'branch');
     winNext(c, c.offers.findIndex((o) => o.story === 'holdfast'));
     delete c.trail;

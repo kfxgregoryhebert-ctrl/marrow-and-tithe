@@ -5,6 +5,7 @@ import {
   currentStep,
   finishBattle,
   newCampaign,
+  skipSetup,
   payTitheBlood,
   recruit,
   skipOptional,
@@ -16,6 +17,26 @@ import {
 } from '../src/core/campaign';
 import { RULES } from '../src/core/data';
 import type { BattleState, UnitMods } from '../src/core/types';
+
+/** A new company past the signing (suggested name, Hard), standing at its mother's trade, as before the opening existed. */
+function fresh(seed: number): CampaignState {
+  const c = newCampaign(seed);
+  skipSetup(c);
+  return c;
+}
+
+/** Walk the opening's lasting choices without keeping their effects, so the numbers stay the plain ones. */
+function plainOpening(c: CampaignState): boolean {
+  const st = currentStep(c);
+  if (st?.kind === 'setup') return skipSetup(c);
+  if (st?.kind === 'event' && (st.id === 'background' || st.id === 'keepsake')) {
+    choose(c, 0);
+    delete c.background;
+    delete c.keepsake;
+    return true;
+  }
+  return false;
+}
 
 
 /** A one-row battle: a squad unit of `kind` with `mods`, and enemies placed by the picture. */
@@ -50,6 +71,21 @@ describe('trait and wound modifiers in battle', () => {
     expect(enemy(s).dead).toBe(true); // 4 + 1 against 4 HP
   });
 
+  it('Pilgrim beads shrug off the first Quieting an enemy gives, and only the first', () => {
+    const s = duel('UH......', 'warden', { quietWard: 1 });
+    const u = unit(s);
+    const e = enemy(s);
+    const chant = () => {
+      s.strikes = [{ by: e.id, from: { x: e.x, y: e.y }, target: { x: u.x, y: u.y }, damage: 0, quieting: 1 }];
+      return endTurn(s);
+    };
+    const first = chant();
+    expect(first.some((ev) => ev.type === 'warded')).toBe(true);
+    expect(u.quieting).toBe(0);
+    chant();
+    expect(u.quieting).toBe(1);
+  });
+
   it('a Tithe Orphan deals +1 to Inquisitors', () => {
     const s = duel('UI......', 'warden', { vsInquisitor: 1 });
     performAbility(s, unit(s).id, 'strike', { x: 1, y: 0 });
@@ -74,10 +110,11 @@ describe('trait and wound modifiers in battle', () => {
 describe('traits and wounds in the company', () => {
   /** Reach the first story battle with every member given a trait. */
   function atLedges(trait?: CampaignState['members'][number]['trait']): CampaignState {
-    const c = newCampaign(3);
+    const c = fresh(3);
+    choose(c, 1); // the mother's trade
+    while (plainOpening(c));
     if (trait) for (const m of c.members) m.trait = trait;
-    choose(c, 1); // the founder's background
-    choose(c, 0);
+    choose(c, 0); // the signing
     return c;
   }
   function battleOf(c: CampaignState): BattleState {
@@ -93,7 +130,7 @@ describe('traits and wounds in the company', () => {
   }
 
   it('every member has a trait, and three candidates wait at the gate', () => {
-    const c = newCampaign(3);
+    const c = fresh(3);
     expect(c.members.every((m) => m.trait)).toBe(true);
     expect(c.candidates).toHaveLength(CAMPAIGN.candidates);
   });
@@ -133,15 +170,16 @@ describe('traits and wounds in the company', () => {
   });
 
   it('a Refinery Hand signs on at Quieting 1, and nobody else does', () => {
-    const everyone = Array.from({ length: 30 }, (_, i) => newCampaign(i + 1)).flatMap((c) => [...c.members, ...c.candidates]);
+    const everyone = Array.from({ length: 30 }, (_, i) => fresh(i + 1)).flatMap((c) => [...c.members, ...c.candidates]);
     expect(everyone.some((m) => m.trait === 'refinery')).toBe(true);
     for (const m of everyone) expect(m.quieting).toBe(m.trait === 'refinery' ? 1 : 0);
   });
 
   it('the Church will not take the Faithless as Tithe; a Tithe Orphan takes it hard', () => {
-    const c = newCampaign(3);
-    for (let g = 0; g < 20 && currentStep(c)?.kind !== 'tithe'; g++) {
+    const c = fresh(3);
+    for (let g = 0; g < 30 && currentStep(c)?.kind !== 'tithe'; g++) {
       const st = currentStep(c)!;
+      if (plainOpening(c)) continue;
       if (st.kind === 'event') choose(c, st.id === 'origin' ? 1 : 0);
       else if (st.kind === 'optional') skipOptional(c);
       else finishBattle(c, win(battleOf(c)));
@@ -157,7 +195,7 @@ describe('traits and wounds in the company', () => {
   });
 
   it('Ichor tonics cost the Gutter-Born more', () => {
-    const c = newCampaign(3);
+    const c = fresh(3);
     const m = c.members[0];
     m.trait = 'gutter';
     m.hp = 1;
@@ -176,7 +214,7 @@ describe('traits and wounds in the company', () => {
   });
 
   it('recruiting signs the chosen candidate', () => {
-    const c = newCampaign(3);
+    const c = fresh(3);
     c.members.pop();
     const pickId = c.candidates[1].id;
     expect(recruit(c, pickId)).toBe(true);

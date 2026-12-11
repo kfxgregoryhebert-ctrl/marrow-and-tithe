@@ -18,6 +18,7 @@ When a rule changes, change `src/core/data.ts` (or the core logic), add or updat
   - `data.ts` numbers and unit/ability definitions · `battle.ts` set-up, player actions, enemy phase · `abilities.ts` targeting and effects · `effects.ts` damage, death, push, drag · `enemyAI.ts` enemy choices · `board.ts` grid helpers and the seeded RNG · `scenarios.ts` maps.
   - `act1.ts` Act 1's script: the order of beats, story battles, events and their choices, and all their words. Writers can edit it without touching rules.
   - `traits.ts` traits (from the World Bible) and lasting wounds, as unit modifiers.
+  - `opening.ts` the opening's lasting choices: the founder's backgrounds, the mother's keepsakes, how hard the Limb is (Gentle, Hard, Cruel), and the suggested founder names. The mother's trades and the opening's words are in `act1.ts`.
   - `atlas.ts` the map of the Limb: where each Act 1 place lies (the World Bible's "The map of the Limb"), which battle map is which place, and the road the company has taken.
   - `campaign.ts` the company between battles: roster, Ichor stock, debt, the Tithe, contracts, relics, recruits, Ledger. Its numbers are in `CAMPAIGN` at the top.
 - `src/audio.ts` — all sound, generated with the Web Audio API (no sound files), plus per-player settings (sound on/off, guide done) in `localStorage`.

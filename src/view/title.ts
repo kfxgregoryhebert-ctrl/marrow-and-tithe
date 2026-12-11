@@ -36,6 +36,6 @@ export function renderTitle(el: HTMLElement, saved: CampaignState | null, soundO
     </div>
     <section class="title-about">
       <p><b>How it plays.</b> Lead a squad of three debtors through turn-based battles on small grids. Every enemy shows its next strike a turn ahead: step aside, shove it into a pit, or take the hit. Between battles, rest at Lantern Gate, sign new recruits, and pay the Church's Tithe: in Ichor, or in blood.</p>
-      <p><b>This build</b> is Act 1, The Debt, in full: your daughter is the Church's surety, the road splits three times, and someone in the company is talking. Build 0.8. The pixel art and generated sound are works in progress.</p>
+      <p><b>This build</b> is Act 1, The Debt, in full. Name your founder, choose who your mother was, who you were and who signs on first, and how hard the Limb should be. Your daughter is the Church's surety, the road splits three times, and someone in the company is talking. Build 0.9. The pixel art and generated sound are works in progress.</p>
     </section>`;
 }

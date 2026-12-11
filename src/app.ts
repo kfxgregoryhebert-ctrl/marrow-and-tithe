@@ -1,6 +1,6 @@
 // The app: one company (campaign) moving between Lantern Gate and battles.
 // Saves to the browser after every change so a reload picks up where you left off.
-import { dismissReport, choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, recruit, skipOptional, takeContract, tonic, type CampaignState } from './core/campaign';
+import { dismissReport, pickStarters, sign, choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, recruit, skipOptional, takeContract, tonic, type CampaignState } from './core/campaign';
 import type { BattleState } from './core/types';
 import { TRAITS, WOUNDS, type WoundId } from './core/traits';
 import type { Controller } from './view/controller';
@@ -9,6 +9,7 @@ import { renderBriefing, renderReport } from './view/screens';
 import { MAPS } from './core/scenarios';
 import { renderTitle } from './view/title';
 import { Guide } from './view/guide';
+import { FOUNDER_NAMES, type Difficulty } from './core/opening';
 import { battleTip, markTip } from './view/tips';
 import { glossaryList } from './view/glossary';
 import { loadSettings, saveSettings, sound } from './audio';
@@ -202,7 +203,7 @@ export class App {
   private renderGatePage() {
     document.body.dataset.screen = 'gate';
     document.body.classList.remove('info-open');
-    $('where').textContent = 'Lantern Gate · build 0.8';
+    $('where').textContent = 'Lantern Gate · build 0.9';
     $('status').innerHTML = gateStatus(this.campaign);
     const c = this.campaign;
     const brief = this.briefing !== null ? c.offers.find((o) => o.id === this.briefing) : undefined;
@@ -220,7 +221,7 @@ export class App {
     document.body.dataset.screen = 'battle';
     document.body.classList.remove('info-open');
     document.body.removeAttribute('data-fit');
-    $('where').textContent = `${this.battleName} · build 0.8`;
+    $('where').textContent = `${this.battleName} · build 0.9`;
     this.ctl.names = Object.fromEntries(this.campaign.members.map((m) => [m.id, m.name]));
     this.ctl.about = Object.fromEntries(
       this.campaign.members.map((m) => [m.id, [`${TRAITS[m.trait].name}: ${TRAITS[m.trait].effect}`, ...m.wounds.map((w) => `${WOUNDS[w].name}: ${WOUNDS[w].effect}`)].join(' ')]),
@@ -248,6 +249,41 @@ export class App {
     if (!t || t.disabled) return;
     const c = this.campaign;
     const d = t.dataset;
+    // The opening's pages: picks that only change the page until the player commits.
+    if (d.diff) {
+      for (const b of $('gate').querySelectorAll<HTMLElement>('[data-diff]')) {
+        b.classList.toggle('on', b === t);
+        b.setAttribute('aria-checked', String(b === t));
+      }
+      return;
+    }
+    if (d.starter) {
+      for (const b of $('gate').querySelectorAll<HTMLElement>(`[data-kind="${d.kind}"]`)) {
+        b.classList.toggle('on', b === t);
+        b.setAttribute('aria-pressed', String(b === t));
+      }
+      return;
+    }
+    if (d.suggest !== undefined) {
+      const input = document.getElementById('founder-name') as HTMLInputElement;
+      const others = FOUNDER_NAMES.filter((n) => n !== input.value);
+      input.value = others[Math.floor(Math.random() * others.length)];
+      return;
+    }
+    if (d.sign !== undefined) {
+      const name = (document.getElementById('founder-name') as HTMLInputElement).value;
+      const diff = ($('gate').querySelector<HTMLElement>('[data-diff].on')?.dataset.diff ?? 'hard') as Difficulty;
+      sign(c, name, diff);
+      sound.play('page');
+      this.showGate(t);
+      return;
+    }
+    if (d.starters !== undefined) {
+      pickStarters(c, [...$('gate').querySelectorAll<HTMLElement>('[data-starter].on')].map((b) => Number(b.dataset.starter)));
+      sound.play('page');
+      this.showGate(t);
+      return;
+    }
     // A phone shows one part of a fitted page at a time: switch parts without rebuilding the page.
     if (d.paneTab !== undefined) {
       const screen = t.closest('.screen')!;

@@ -1,7 +1,7 @@
 // The pages between battles that tell the story in order: the after-action report, the briefing
 // before a fight, a story scene on its own page, the route through the act, and the debt's chart.
 import { ACT_1, BRANCHES, EVENTS, STORY, type Step } from '../core/act1';
-import { CAMPAIGN, battleInterest, canTakeContract, chapterOf, currentStep, fielded, storyDef, tithe, type CampaignState, type Contract } from '../core/campaign';
+import { CAMPAIGN, battleIchor, debtPaid, jobRate, battleInterest, canTakeContract, chapterOf, currentStep, fielded, storyDef, tithe, type CampaignState, type Contract } from '../core/campaign';
 import { ENEMIES, RULES, SQUAD } from '../core/data';
 import { MAPS } from '../core/scenarios';
 import type { EnemyKind } from '../core/types';
@@ -27,6 +27,8 @@ function nodeOf(st: Step): { kind: NodeKind; label: string } {
       return { kind: 'tithe', label: 'The Tithe' };
     case 'event':
       return { kind: 'scene', label: EVENTS[st.id].title };
+    case 'setup':
+      return { kind: 'scene', label: 'The opening' };
   }
 }
 
@@ -76,6 +78,8 @@ export function nextLine(c: CampaignState): string {
       return 'Work is posted at the gate. Take one job, or press on.';
     case 'tithe':
       return 'The Tithe falls due.';
+    case 'setup':
+      return 'The Ledger is still being opened.';
   }
 }
 
@@ -107,11 +111,11 @@ export function debtChart(c: CampaignState): string {
 /** Why the debt doesn't fall, in numbers, for the gate's side column. */
 export function debtCard(c: CampaignState): string {
   const per = battleInterest(c);
-  const net = per - CAMPAIGN.debtPaidPerContract;
+  const net = per - debtPaid(c);
   return `<section class="card-box debt">
     <h3>The debt: ${c.debt} marks</h3>
     ${debtChart(c)}
-    <p>Each job takes <b>${CAMPAIGN.debtPaidPerContract}</b> marks off. Interest adds <b>${Math.round(CAMPAIGN.battleInterest * 100 * (c.flags.pennRewrote ? 0.5 : 1))} in the hundred</b> for the days worked (${per} marks now) and <b>${Math.round(CAMPAIGN.debtInterest * 100 * (c.flags.pennRewrote ? 0.5 : 1))} in the hundred</b> at every Tithe. Optional work costs ${CAMPAIGN.optionalInterest} more for the time.</p>
+    <p>Each job takes <b>${debtPaid(c)}</b> marks off. Interest adds <b>${Math.round(jobRate(c) * 100)} in the hundred</b> for the days worked (${per} marks now) and <b>${Math.round(CAMPAIGN.debtInterest * 100 * (c.flags.pennRewrote ? 0.5 : 1))} in the hundred</b> at every Tithe. Optional work costs ${CAMPAIGN.optionalInterest} more for the time.</p>
     <p class="hint-line">${net >= 0 ? `Each job now leaves the debt ${net === 0 ? 'where it was' : `${net} mark${net === 1 ? '' : 's'} higher`}.` : `Each job brings it down by about ${-net} mark${net === -1 ? '' : 's'}, until the next Tithe.`} At this rate it is never paid.</p>
   </section>`;
 }
@@ -227,7 +231,7 @@ export function renderBriefing(el: HTMLElement, c: CampaignState, o: Contract, m
         ${!story && o.neutrals?.filter((n) => !n.noPay).length ? `<p><b>Protect:</b> ${esc(o.neutrals.filter((n) => !n.noPay).map((n) => n.name.split(',')[0]).join(', '))}. Each one lost costs 1 Ichor of the pay.</p>` : ''}
         <h3>Against you</h3>
         <ul class="brief-foes">${[...counts].map(([k, n]) => `<li><img src="${spriteUrl(k)}" alt="" width="36" height="36"><span><b>${esc(ENEMIES[k].name)}${n > 1 ? ` ×${n}` : ''}.</b> ${esc(ENEMIES[k].blurb)}</span></li>`).join('')}</ul>
-        <p class="small">${o.spawnRounds.length ? `Reinforcements: ${o.spawnRounds.length}, arriving from round ${Math.min(...o.spawnRounds)}.` : 'No reinforcements.'} The battle starts with ${RULES.battleIchorStart} Ichor of its own, +1 for each kill.</p>`,
+        <p class="small">${o.spawnRounds.length ? `Reinforcements: ${o.spawnRounds.length}, arriving from round ${Math.min(...o.spawnRounds)}.` : 'No reinforcements.'} The battle starts with ${battleIchor(c)} Ichor of its own, +1 for each kill.</p>`,
     },
     {
       tab: 1,
@@ -243,7 +247,7 @@ export function renderBriefing(el: HTMLElement, c: CampaignState, o: Contract, m
       html: `<h3>Going</h3>
         <ul class="report-squad">${squad.map((m) => `<li><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}</b><span class="note">${SQUAD[m.kind].name}</span></span><span class="cond">${hpBar(m.hp, m.maxHp)}<span class="note">${m.hp}/${m.maxHp} HP${m.wounds.length ? ` · ${m.wounds.length} ${m.wounds.length > 1 ? 'injuries' : 'injury'}` : ''}</span></span></li>`).join('')}</ul>
         <h3>What it pays</h3>
-        <p>+${o.reward} Ichor to the stock, ${CAMPAIGN.debtPaidPerContract} marks off the debt; the days add about ${battleInterest(c)}${story ? '' : ` + ${CAMPAIGN.optionalInterest}`} marks of interest.</p>`,
+        <p>+${o.reward} Ichor to the stock, ${debtPaid(c)} marks off the debt; the days add about ${battleInterest(c)}${story ? '' : ` + ${CAMPAIGN.optionalInterest}`} marks of interest.</p>`,
     },
   ];
   const note = c.titheDue ? `<p class="squad-warn">The Tithe of ${tithe(c)} Ichor must be settled first.</p>` : road ? '<p class="small">Taking this road can\'t be undone: the other contract goes to someone else.</p>' : '<span></span>';

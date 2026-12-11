@@ -51,6 +51,8 @@ export function describe(e: GameEvent, s: BattleState, names: Record<number, str
       return `${name(e.unit)} does not budge.`;
     case 'round':
       return `Round ${e.round}.`;
+    case 'warded':
+      return `${name(e.unit)}'s Pilgrim beads take the Quieting instead.`;
     case 'ichorGain':
       return `${name(e.unit)} falls: +${e.amount} battle Ichor.`;
     case 'valve':

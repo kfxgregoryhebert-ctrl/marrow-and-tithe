@@ -1,7 +1,7 @@
 // One-time tips: a short explanation the first time the player meets something new, at the gate or
 // in a battle. Each is shown once, until dismissed, and remembered with the player's settings.
 import type { CampaignState } from '../core/campaign';
-import { CAMPAIGN, currentStep, tithe } from '../core/campaign';
+import { CAMPAIGN, currentStep, recruitCost, tithe, treatCost } from '../core/campaign';
 import type { BattleState } from '../core/types';
 import { loadSettings, saveSettings } from '../audio';
 
@@ -26,11 +26,11 @@ export function gateTip(c: CampaignState): Tip | null {
   const st = currentStep(c);
   const list: (Tip | false)[] = [
     c.titheDue && { id: 'tithe', title: 'The Tithe', text: `The Church wants ${tithe(c)} Ichor from the company's stock. You can pay it, give one member to the Church instead, or put it off once: then it doubles and an inquisitor joins the next ${CAMPAIGN.shadowBattles} battles against you. Nothing else can happen until it is settled.` },
-    c.members.some((m) => m.wounds.length > 0) && { id: 'injury', title: 'Injuries', text: `A member who ends a battle badly hurt comes back injured. An injury lasts until a Church physician treats it for ${CAMPAIGN.treatCost} Ichor: open the member's card under The company.` },
+    c.members.some((m) => m.wounds.length > 0) && { id: 'injury', title: 'Injuries', text: `A member who ends a battle badly hurt comes back injured. An injury lasts until a Church physician treats it for ${treatCost(c)} Ichor: open the member's card under The company.` },
     st?.kind === 'branch' && { id: 'road', title: 'A choice of roads', text: 'Each road is a different battle with different people in it. The road you take can\'t be undone, and the others happen without you. Look down a road to see its battle before you choose.' },
     st?.kind === 'optional' && { id: 'optional', title: 'Optional work', text: `These jobs pay Ichor and earn the giver's trust, but the extra days add ${CAMPAIGN.optionalInterest} marks of interest. Ichor buys tonics, recruits and the Tithe, so a job is worth it when the stock is low. You can press on without one.` },
     c.members.length > CAMPAIGN.squadSize && { id: 'squad', title: 'More members than places', text: `Only ${CAMPAIGN.squadSize} go into a battle. Choose who with the "In the squad" switch on each member. Those who stay at the gate rest like everyone else.` },
-    c.members.length < CAMPAIGN.rosterSize && c.candidates.length > 0 && c.ichor >= CAMPAIGN.recruitCost && { id: 'recruit', title: 'An empty place', text: `The company has room for someone new. Open "An empty place" under The company to sign a recruit for ${CAMPAIGN.recruitCost} Ichor. Each comes with a trait that helps and hurts.` },
+    c.members.length < CAMPAIGN.rosterSize && c.candidates.length > 0 && c.ichor >= recruitCost(c) && { id: 'recruit', title: 'An empty place', text: `The company has room for someone new. Open "An empty place" under The company to sign a recruit for ${recruitCost(c)} Ichor. Each comes with a trait that helps and hurts.` },
   ];
   return (list.filter(Boolean) as Tip[]).find((t) => !tipSeen(t.id)) ?? null;
 }

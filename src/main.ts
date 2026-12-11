@@ -99,6 +99,8 @@ document.getElementById('help-close')!.addEventListener('click', () => help(fals
 document.getElementById('help-back')!.addEventListener('click', () => help(false));
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') help(false);
+  // Enter in the founder's name writes it in.
+  if (e.key === 'Enter' && (e.target as HTMLElement).id === 'founder-name') document.querySelector<HTMLButtonElement>('[data-sign]')?.click();
 });
 // On a phone in battle the header's links fold into a Menu button.
 const header = document.querySelector('.wrap > header')!;

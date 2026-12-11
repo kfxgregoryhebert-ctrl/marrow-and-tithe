@@ -1,12 +1,13 @@
 // Act 1, "The Debt": the order of beats, the story battles and the choices, from the Story Outline.
 // Words live here so writers can change them without touching the rules in campaign.ts.
+import { BACKGROUNDS, KEEPSAKES, type BackgroundId, type KeepsakeId } from './opening';
 import type { TraitId } from './traits';
 import type { EnemyKind, NeutralKind, Objective, SquadKind } from './types';
 
 export type Faction = 'church' | 'barons' | 'pilgrims' | 'gutter';
 
 export type StoryId = 'ledges' | 'race' | 'holdfast' | 'lanternRoad' | 'fouled' | 'lines' | 'joint' | 'deep' | 'mother' | 'flight' | 'seizure' | 'spasm';
-export type EventId = 'origin' | 'arrival' | 'foundling' | 'tamAsk' | 'skim' | 'deserter' | 'lanternsFirst' | 'motherFate' | 'leak' | 'brannocFate' | 'pennLedger' | 'actEnd';
+export type EventId = 'origin' | 'background' | 'keepsake' | 'arrival' | 'foundling' | 'tamAsk' | 'skim' | 'deserter' | 'lanternsFirst' | 'motherFate' | 'leak' | 'brannocFate' | 'pennLedger' | 'actEnd';
 export type BranchId = 'morning' | 'shrineWay' | 'barrels';
 /** Named people who can join the company in the story. */
 export type StoryMemberId = 'tam' | 'brannoc';
@@ -14,7 +15,10 @@ export type StoryMemberId = 'tam' | 'brannoc';
 export type Flags = Record<string, boolean>;
 
 /** A step can be skipped when its condition on the company's flags is false. */
-export type Step = ({ kind: 'event'; id: EventId } | { kind: 'story'; id: StoryId } | { kind: 'branch'; id: BranchId } | { kind: 'optional' } | { kind: 'tithe' }) & {
+/** Opening pages that ask for more than a choice: the founder's name and how hard the Limb is; the first three members. */
+export type SetupId = 'signing' | 'squad';
+
+export type Step = ({ kind: 'event'; id: EventId } | { kind: 'setup'; id: SetupId } | { kind: 'story'; id: StoryId } | { kind: 'branch'; id: BranchId } | { kind: 'optional' } | { kind: 'tithe' }) & {
   when?: (f: Flags) => boolean;
   /** Set on the first step of each chapter: its title, shown at Lantern Gate. */
   chapter?: string;
@@ -22,7 +26,11 @@ export type Step = ({ kind: 'event'; id: EventId } | { kind: 'story'; id: StoryI
 
 /** Act 1 in order. Optional contracts can be skipped; a branch takes exactly one road. */
 export const ACT_1: Step[] = [
-  { kind: 'event', id: 'origin', chapter: 'The first contract' },
+  { kind: 'setup', id: 'signing', chapter: 'The first contract' },
+  { kind: 'event', id: 'origin' },
+  { kind: 'event', id: 'background' },
+  { kind: 'setup', id: 'squad' },
+  { kind: 'event', id: 'keepsake' },
   { kind: 'event', id: 'arrival' },
   { kind: 'story', id: 'ledges' },
   { kind: 'event', id: 'foundling' },
@@ -304,6 +312,12 @@ export interface ChoiceEffect {
   join?: StoryMemberId;
   /** The founder's mother's trade: sets the debt the Church claims (give or take 20) and what it really was. */
   origin?: { debt: number; trueDebt: number };
+  /** The founder's own trade before the debt: a lasting help at the gate. */
+  background?: BackgroundId;
+  /** What the founder kept of their mother's: a lasting help in battle. */
+  keepsake?: KeepsakeId;
+  /** An inquisitor follows the company for this many battles. */
+  shadow?: number;
   /** A named person leaves the company. */
   leave?: StoryMemberId;
   /** The leaving is struck through in the Ledger (taken, not walked away). */
@@ -321,6 +335,9 @@ export interface EventVars {
   /** Interest per job and at each Tithe, in the hundred. */
   jobRate: number;
   titheRate: number;
+  /** The founder's name as the player wrote it, and the first word of it. */
+  founder: string;
+  first: string;
 }
 
 export interface StoryEvent {
@@ -344,14 +361,39 @@ export const EVENTS: Record<EventId, StoryEvent> = {
       { label: 'She tapped the ledges for Baron Coyle', effect: { origin: { debt: 220, trueDebt: 30 }, trust: { barons: 1 }, flag: 'originTapper', ledger: 'The founder\'s mother tapped Coyle\'s ledges for thirty years. The Barons remember her.' } },
       { label: 'She worked the Church\'s refinery', effect: { origin: { debt: 300, trueDebt: 40 }, ichor: 1, flag: 'originRefinery', ledger: 'The founder\'s mother worked the refinery until her hands went white. She left a little Ichor put by.' } },
       { label: 'She kept the Tithe-house lamps', effect: { origin: { debt: 380, trueDebt: 50 }, trust: { church: 1 }, flag: 'originServant', ledger: 'The founder\'s mother kept the Tithe-house lamps. The Church remembers her, and lent her more than she could ever pay.' } },
+      { label: 'She mended robes for the Pilgrims', effect: { origin: { debt: 260, trueDebt: 30 }, trust: { pilgrims: 1 }, flag: 'originPilgrim', ledger: 'The founder\'s mother mended Pilgrim robes, and never took the chalk herself. The Pilgrims remember her kindly.' } },
+      { label: 'She ran untithed Ichor past the gate', note: 'An inquisitor joins your first battle', effect: { origin: { debt: 340, trueDebt: 40 }, ichor: 2, trust: { church: -1 }, shadow: 1, flag: 'originSmuggler', ledger: 'The founder\'s mother ran untithed Ichor past Lantern Gate for twenty years. The Church never proved it. It has not forgotten either.' } },
     ],
+  },
+  background: {
+    title: 'What you were',
+    text: () => [
+      'Before the debt was yours you had a trade of your own. It won\'t pay the Church, but it will be some use to a company.',
+    ],
+    choices: (Object.keys(BACKGROUNDS) as BackgroundId[]).map((id) => ({
+      label: BACKGROUNDS[id].label,
+      note: BACKGROUNDS[id].effect,
+      effect: { background: id, ledger: BACKGROUNDS[id].ledger, ...(id === 'deserter' ? { trust: { church: -1 } } : {}) },
+    })),
+  },
+  keepsake: {
+    title: 'What you kept of hers',
+    text: (f) => [
+      'Everything else of hers went to the Church\'s clerks to be weighed against the debt. You kept one thing back, and you carry it into the Wound.',
+      f.originSmuggler ? 'The clerks went through her things twice. They did not find the false bottom in the lamp, and you did not mention it.' : '',
+    ].filter(Boolean),
+    choices: (Object.keys(KEEPSAKES) as KeepsakeId[]).map((id) => ({
+      label: KEEPSAKES[id].label,
+      note: KEEPSAKES[id].effect,
+      effect: { keepsake: id, ledger: KEEPSAKES[id].ledger },
+    })),
   },
   arrival: {
     title: 'Lantern Gate',
     text: (_f, v) => [
       `At the mouth of the Long Wound the Church keeps its Tithe-house, lit day and night with Ichor lamps. The Church's books say your mother died owing ${v.debt} marks, and the debt is yours now. The clerk does not look up.`,
       'There is a way to keep your daughter out of Church service: sign the debt over to a company, and pay it in labour. Dangerous work, in the wounds no one else will take. The Church asks one thing more, a surety. Ness will live in the foundling house here at the gate for as long as the contract runs. If the company fails, she is the Church\'s.',
-      `Brother Mattias Penn copies the debt into a fresh Ledger. He writes a figure, scrapes it out with his thumbnail, and writes ${v.debt} over it. "The interest," he says, before you can ask. "${v.jobRate} in the hundred for every job, ${v.titheRate} at every Tithe. The Church takes ${v.paid} marks off for each job done." He does not say what that comes to. You work it out on the walk to the foundling house: the interest eats nearly all of it.`,
+      `Brother Mattias Penn copies the debt into a fresh Ledger under your name, ${v.founder}. He writes a figure, scrapes it out with his thumbnail, and writes ${v.debt} over it. "The interest," he says, before you can ask. "${v.jobRate} in the hundred for every job, ${v.titheRate} at every Tithe. The Church takes ${v.paid} marks off for each job done." He does not say what that comes to. You work it out on the walk to the foundling house: the interest eats nearly all of it.`,
       'You call the company the Tally, after the scratches the clerks make for every debtor on their books.',
       'Ness is nine. She holds your hand all the way to the foundling-house door, and lets go of it herself.',
     ],
@@ -396,6 +438,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
       f.roadHoldfast
         ? 'In the holdfast cellar, behind casks that are not wine, you saw them: barrels of Ichor with no Church seal. Untithed, hidden, worth a fortune. Coyle saw you see them. When the Pilgrims are gone he comes to find you with a purse in his hand.'
         : 'Behind the tapping ledges you find barrels of Ichor with no Church seal: untithed, hidden, worth a fortune. Baron Harrow Coyle finds you finding them.',
+      ...(f.originSmuggler ? ['You know these barrels. Your mother ran ones like them past the gate, under sacking, in the Church\'s own carts.'] : []),
       'He offers you a share to keep quiet. When you press him, he says it is not for him. His daughter Wren is Quieting, and the Church\'s physicians want Ichor for every month they hold it back.',
       f.roadHoldfast
         ? f.wrenTaken
@@ -411,8 +454,9 @@ export const EVENTS: Record<EventId, StoryEvent> = {
   },
   lanternsFirst: {
     title: 'The Lanterns were there first',
-    text: (f) => [
+    text: (f, v) => [
       'Ser Odile\'s people were at the fouled line an hour before you, though the Church posted the contract to the Tally alone. They took nothing and fought no one. They were watching.',
+      `One of them left a message with the tappers, for "${v.founder}, of the Tally": good hunting. Nobody outside the company has used your name since Penn wrote it down.`,
       'On every valve wheel someone has scratched the same seven words: rest now, the heart is tired too. It is the Chalk Mother\'s hymn.',
       f.brannocJoined ? 'Brannoc says Odile always did like to know where her rivals sleep. He says it lightly, and doesn\'t look at you.' : '',
       f.tamJoined ? 'Tam was gone half the night before you marched. He came back with his hands smelling of Ichor and nothing to say about it.' : '',
@@ -475,9 +519,10 @@ export const EVENTS: Record<EventId, StoryEvent> = {
       f.sawCorrection ? `The day you signed, Penn scraped out a figure and wrote ${v.debt} over it.` : '',
       `Every job takes ${v.paid} marks off the debt, and the interest puts most of them back.`,
     ].filter(Boolean),
-    text: (_f, v) => [
+    text: (f, v) => [
       'With the Tithe settled, the Ledger shows the interest has already eaten more than the Tally has earned. No company could pay this. You go to Penn after dark.',
       `His own copy is in a locked drawer. On the night your mother died, the debt was ${v.trueDebt} marks. Every line after that is in his hand.`,
+      ...(f.originServant ? ['"Your mother lit this lamp every night for nineteen years," he says, before anything else. "I liked her."'] : f.originRefinery ? ['"Your mother\'s hands were white to the wrist when she came to sign for the last loan," he says. "I gave it to her anyway. I gave everyone everything."'] : []),
       '"Agnes has three years left," he says. "Every company I bind to a debt it can\'t pay takes a month off her service. Yours is the twentieth. I\'m sorry about your girl. I am."',
       'He tells you one more thing, because he owes you that much. A company that answers to no one can hold a Free Company charter, and the Church cannot call in a chartered company\'s people. Not its members. Not their children. With a charter, Ness walks out of the foundling house.',
       'A charter needs three seals. The first is the true paper: proof of what your mother really owed. It is in your hand.',
@@ -492,6 +537,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
     title: 'The Chalk Mother kneels',
     text: (f) => [
       'She is on her knees at the altar, chalk creeping up her throat, smiling at you. "You hear it too," she says. "The heart is slowing. We are only going ahead of everyone."',
+      ...(f.originPilgrim ? ['She looks at your sleeve, where your mother\'s stitching still holds. "She mended my robe once," she says. "She would not take the chalk. I never held it against her."'] : []),
       f.roadJoint ? 'The Church paid for her death. Ser Odile\'s people are still fighting on the west flank. No one is watching.' : 'The Church paid for her death. No one is watching.',
     ],
     choices: [

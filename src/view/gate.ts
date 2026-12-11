@@ -1,6 +1,6 @@
 // Lantern Gate: the company, the contracts on offer, the Tithe and the Ledger. Plain DOM.
 import { BRANCHES, EVENTS } from '../core/act1';
-import { CAMPAIGN, FACTION_NAMES, battleInterest, canTakeContract, chapterOf, eventVars, charterSeals, storyDef, currentBranch, nessLine, currentEvent, currentStep, fielded, recapLines, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
+import { treatCost, recruitCost, relicHp, currentSetup, CAMPAIGN, FACTION_NAMES, battleInterest, canTakeContract, chapterOf, eventVars, charterSeals, storyDef, currentBranch, nessLine, currentEvent, currentStep, fielded, recapLines, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
 import { TRAITS, WOUNDS } from '../core/traits';
 import { Grid, gridUrl, spriteUrl } from './pixelArt';
 import { ICONS } from './icons';
@@ -9,7 +9,8 @@ import { EVENT_PORTRAIT, PORTRAITS, PORTRAIT_NAMES } from './portraits';
 import { debtCard, fitScreen } from './screens';
 import { gloss, glossPage } from './glossary';
 import { gateTip } from './tips';
-import { STORY_MEMBERS, type ChoiceEffect } from '../core/act1';
+import { ACT_1, STORY_MEMBERS, type ChoiceEffect } from '../core/act1';
+import { BACKGROUNDS, DIFFICULTIES, KEEPSAKES, NAME_MAX, type Difficulty } from '../core/opening';
 import { limbMap } from './limbMap';
 import { ENEMIES, RULES, SQUAD } from '../core/data';
 import { MAPS, type BattleMap } from '../core/scenarios';
@@ -28,7 +29,7 @@ function memberCard(c: CampaignState, m: Member, going: boolean): string {
   const t = TRAITS[m.trait];
   const hpPct = Math.max(0, m.hp / m.maxHp) * 100;
   const wounds = m.wounds
-    .map((w) => `<div class="wound"><span><b>${WOUNDS[w].name}.</b> ${WOUNDS[w].effect}</span><button class="btn small" type="button" data-treat="${m.id}" data-wound="${w}" ${c.ichor >= CAMPAIGN.treatCost ? '' : 'disabled'}>Have it treated · ${CAMPAIGN.treatCost} Ichor</button></div>`)
+    .map((w) => `<div class="wound"><span><b>${WOUNDS[w].name}.</b> ${WOUNDS[w].effect}</span><button class="btn small" type="button" data-treat="${m.id}" data-wound="${w}" ${c.ichor >= treatCost(c) ? '' : 'disabled'}>Have it treated · ${treatCost(c)} Ichor</button></div>`)
     .join('');
   const many = c.members.length > CAMPAIGN.squadSize;
   const hurt = m.hp < m.maxHp || m.wounds.length > 0;
@@ -50,7 +51,7 @@ function memberCard(c: CampaignState, m: Member, going: boolean): string {
         <span class="lbl">Quieting</span>${pips(m.quieting, RULES.maxQuieting, 'quiet')}<span class="num"></span>
       </div>
       <p class="trait"><b>${esc(t.name)}.</b> ${esc(t.origin)} ${esc(t.effect)}</p>
-      <p class="trait">${m.battles} battle${m.battles === 1 ? '' : 's'} with the Tally.${m.relic ? ` Carries the ${esc(m.relic)} (+${CAMPAIGN.relicHp} HP).` : ''}</p>
+      <p class="trait">${m.battles} battle${m.battles === 1 ? '' : 's'} with the Tally.${m.relic ? ` Carries the ${esc(m.relic)} (+${relicHp(c)} HP).` : ''}</p>
       ${wounds}
       ${m.hp < m.maxHp ? `<div class="member-acts"><button class="btn small" type="button" data-tonic="${m.id}" ${canTonic ? '' : 'disabled'}>Tonic: full heal, +1 Quieting · ${cost} Ichor</button></div>` : ''}
     </div>
@@ -58,14 +59,14 @@ function memberCard(c: CampaignState, m: Member, going: boolean): string {
 }
 
 function recruitCard(c: CampaignState, open: number): string {
-  const can = c.ichor >= CAMPAIGN.recruitCost;
+  const can = c.ichor >= recruitCost(c);
   const relic = c.relics[0];
   return `<details class="member slot" data-key="recruits">
-    <summary><span class="portrait small empty"></span><span class="who"><b>${open === 1 ? 'An empty place' : `${open} empty places`}</b><span class="note">${c.candidates.length} waiting · ${CAMPAIGN.recruitCost} Ichor to sign</span></span></summary>
+    <summary><span class="portrait small empty"></span><span class="who"><b>${open === 1 ? 'An empty place' : `${open} empty places`}</b><span class="note">${c.candidates.length} waiting · ${recruitCost(c)} Ichor to sign</span></span></summary>
     <div class="member-body">
       <p class="trait">Desperate souls wait at the gate.${relic ? ` The next to sign carries the ${esc(relic)}.` : ''}</p>
       <div class="recruits">${c.candidates
-        .map((m) => `<div class="candidate"><div class="who-row"><img class="portrait small" src="${spriteUrl(m.kind)}" alt="" width="36" height="36"><div><b>${esc(m.name)}</b>, ${SQUAD[m.kind].name}</div></div><p class="trait"><b>${TRAITS[m.trait].name}.</b> ${esc(TRAITS[m.trait].origin)} ${esc(TRAITS[m.trait].effect)}</p><button class="btn small" type="button" data-recruit="${m.id}" ${can ? '' : 'disabled'}>Sign ${esc(m.name.split(' ')[0])} · ${CAMPAIGN.recruitCost} Ichor</button></div>`)
+        .map((m) => `<div class="candidate"><div class="who-row"><img class="portrait small" src="${spriteUrl(m.kind)}" alt="" width="36" height="36"><div><b>${esc(m.name)}</b>, ${SQUAD[m.kind].name}</div></div><p class="trait"><b>${TRAITS[m.trait].name}.</b> ${esc(TRAITS[m.trait].origin)} ${esc(TRAITS[m.trait].effect)}</p><button class="btn small" type="button" data-recruit="${m.id}" ${can ? '' : 'disabled'}>Sign ${esc(m.name.split(' ')[0])} · ${recruitCost(c)} Ichor</button></div>`)
         .join('')}${c.candidates.length ? '' : '<p>No one else is waiting today.</p>'}</div>
     </div>
   </details>`;
@@ -214,6 +215,70 @@ function eventCard(c: CampaignState): string {
   </article>`;
 }
 
+/** The founder, and the lasting helps chosen in the opening. */
+function founderLine(c: CampaignState): string {
+  if (!c.founder && !c.background && !c.keepsake) return '';
+  const bits = [
+    c.background ? `<span><b>${esc(BACKGROUNDS[c.background].name)}.</b> ${esc(BACKGROUNDS[c.background].effect)}</span>` : '',
+    c.keepsake ? `<span><b>${esc(KEEPSAKES[c.keepsake].name)}.</b> ${esc(KEEPSAKES[c.keepsake].effect)}</span>` : '',
+    c.difficulty && c.difficulty !== 'hard' ? `<span><b>${DIFFICULTIES[c.difficulty].name}.</b> ${esc(DIFFICULTIES[c.difficulty].effect)}</span>` : '',
+  ].filter(Boolean);
+  return `<div class="founder-line"><p><b>${esc(c.founder ?? 'The founder')}</b>, founder of the Tally.</p>${bits.length ? `<p class="helps">${bits.join('')}</p>` : ''}</div>`;
+}
+
+const ARRIVAL = ACT_1.findIndex((st) => st.kind === 'event' && st.id === 'arrival');
+
+/** Still opening the Ledger: the pages before the arrival at Lantern Gate. */
+function inOpening(c: CampaignState): boolean {
+  return c.step < ARRIVAL;
+}
+
+/** The Ledger's first page as it fills in during the opening: everything written so far, oldest first. */
+function ledgerSoFar(c: CampaignState): string {
+  const lines = [...c.ledger].reverse().map((e) => `<li>${esc(e.text)}</li>`);
+  return `<h3>The Ledger, first page</h3>
+    <ol class="first-page">${lines.join('') || '<li class="blank">A clean page.</li>'}</ol>`;
+}
+
+/** The opening's kicker: where in the opening the player is. */
+function openingHead(c: CampaignState, title: string | null): string {
+  return `<p class="kicker">Before the Ledger is signed · ${c.step + 1} of ${ARRIVAL}</p>${title ? `<h2>${esc(title)}</h2>` : ''}`;
+}
+
+/** The signing: the founder's name, and how hard the Limb is. */
+function signingPage(c: CampaignState): string {
+  const d = c.difficulty ?? 'hard';
+  const body = `<p>Brother Mattias Penn opens a fresh Ledger, dips his pen and waits. "The name the debt goes under," he says. "Yours, now."</p>
+    <label class="name-field"><span>Your name</span><input id="founder-name" type="text" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" value="${esc(c.founder ?? '')}"></label>
+    <p class="small">The Ledger, Penn, Odile and Ness will call you by it. <button class="link" type="button" data-suggest>Suggest another</button></p>
+    <h3>How hard is the Limb?</h3>
+    <p class="small">This is your choice, not the founder's. It can't be changed later in this company.</p>
+    <div class="diffs" role="radiogroup">${(Object.keys(DIFFICULTIES) as Difficulty[])
+      .map((k) => `<button type="button" class="diff ${k === d ? 'on' : ''}" role="radio" aria-checked="${k === d}" data-diff="${k}"><b>${DIFFICULTIES[k].name}</b><span>${esc(DIFFICULTIES[k].blurb)}</span><small>${esc(DIFFICULTIES[k].effect)}</small></button>`)
+      .join('')}</div>`;
+  const foot = `<span></span><button class="btn primary big" type="button" data-sign>Write it in</button>`;
+  return fitScreen('scene-fit opening single', openingHead(c, 'The Ledger'), [], [{ tab: 0, area: 'auto', cls: 'event', html: body }], foot);
+}
+
+/** The first three: two debtors of each class wait; the player picks one of each. */
+function squadPage(c: CampaignState): string {
+  const starters = c.starters ?? [];
+  const rows = (['warden', 'leech', 'tithe'] as SquadKind[])
+    .map((k) => {
+      const two = starters.filter((m) => m.kind === k);
+      return `<fieldset class="starter-row"><legend>${SQUAD[k].name} <span class="note">${esc(SQUAD[k].role)}</span></legend>${two
+        .map((m, i) => `<button type="button" class="starter ${i === 0 ? 'on' : ''}" aria-pressed="${i === 0}" data-starter="${m.id}" data-kind="${k}"><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span><b>${esc(m.name)}</b><span class="note">${m.maxHp} HP</span><span class="trait-line"><b>${esc(TRAITS[m.trait].name)}.</b> ${esc(TRAITS[m.trait].effect)}</span></span></button>`)
+        .join('')}</fieldset>`;
+    })
+    .join('');
+  const body = `<p>Word goes round the Rib Quarter that a company is forming under the name ${esc(c.founder ?? 'in the Ledger')}. By morning six debtors are waiting at your door. You can take three: one of each.</p>${rows}`;
+  const foot = `<span></span><button class="btn primary big" type="button" data-starters>Sign these three</button>`;
+  return fitScreen('scene-fit opening', openingHead(c, 'Your first three'), ['The choice', 'The Ledger so far'], [
+    { tab: 0, area: 'main', cls: 'event', html: body },
+    { tab: 1, area: 'side', cls: 'so-far', html: ledgerSoFar(c) },
+  ], foot);
+}
+
 /** A story scene on a page of its own that fits the window: the scene scrolls if it must, the choices stay in view. */
 function scenePage(c: CampaignState): string {
   const id = currentEvent(c)!;
@@ -228,6 +293,11 @@ function scenePage(c: CampaignState): string {
     ${ev.text(c.flags, v).map((p) => `<p>${gloss(p)}</p>`).join('')}
     ${clues.length ? `<div class="clues"><b>What you've noticed</b><ul>${clues.map((l) => `<li>${gloss(l)}</li>`).join('')}</ul></div>` : ''}`;
   const foot = `<div class="choices">${ev.choices.map((x, i) => (x.when && !x.when(c.flags) ? '' : `<button class="btn choice ${ev.choices.length === 1 ? 'primary' : ''}" type="button" data-choice="${i}"><span>${esc(x.label)}</span>${choiceNote(x.effect, x.note)}</button>`)).join('')}</div>`;
+  if (inOpening(c))
+    return fitScreen('scene-fit opening', openingHead(c, id === 'origin' ? null : ev.title), ['The choice', 'The Ledger so far'], [
+      { tab: 0, area: 'main', cls: 'event', html: body.replace(eventHeading(id, ev.title), id === 'origin' ? eventHeading(id, ev.title) : '') + foot },
+      { tab: 1, area: 'side', cls: 'so-far', html: ledgerSoFar(c) },
+    ], '');
   return fitScreen('scene-fit', head, [], [{ tab: 0, area: 'auto', cls: 'event', html: body }], foot);
 }
 
@@ -339,6 +409,12 @@ export function renderGate(el: HTMLElement, c: CampaignState, notice = ''): void
     el.innerHTML = fitScreen('final-fit', head, ['The roads', 'Standing', 'The Ledger'], panes, '<span></span><button class="btn primary big" type="button" data-new>Found a new company</button>');
     return;
   }
+  // The opening's own pages: the signing and the first three.
+  const setup = currentSetup(c);
+  if (setup) {
+    el.innerHTML = setup === 'signing' ? signingPage(c) : squadPage(c);
+    return;
+  }
   // A story scene gets the page to itself, so the story never hides among the gate's business.
   if (currentEvent(c) && !c.titheDue) {
     el.innerHTML = scenePage(c);
@@ -353,7 +429,7 @@ export function renderGate(el: HTMLElement, c: CampaignState, notice = ''): void
     ${banner(c)}
     ${tip ? `<aside class="tip-bar"><div><b>${esc(tip.title)}.</b> ${gloss(tip.text)}</div><button class="btn small" type="button" data-tip-ok="${tip.id}">Got it</button></aside>` : ''}
     <section class="map-box"><h2>The Limb <span class="note">where the Tally has been, and where it can go</span></h2>${limbMap(c)}</section>
-    <section class="company-wrap"><h2>The company <span class="note">tap a name for more</span></h2>${squadBar(c, notice)}<div class="company">${c.members.map((m) => memberCard(c, m, squad.has(m.id))).join('')}${open ? recruitCard(c, open) : ''}</div></section>
+    <section class="company-wrap"><h2>The company <span class="note">tap a name for more</span></h2>${founderLine(c)}${squadBar(c, notice)}<div class="company">${c.members.map((m) => memberCard(c, m, squad.has(m.id))).join('')}${open ? recruitCard(c, open) : ''}</div></section>
     <div class="gate-cols">
       <section class="now"><h2>${esc(main.title)}</h2><div class="offers">${main.body}</div></section>
       <div class="side">${workingToward(c)}${debtCard(c)}${standing(c)}</div>

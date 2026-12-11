@@ -185,7 +185,13 @@ export function endTurn(s: BattleState): GameEvent[] {
       if (!v) continue;
       const ward = by.kind === 'inquisitor' ? v.mods?.inquisitorWard ?? 0 : 0;
       damage(c, v, Math.max(0, st.damage - ward));
-      if (st.quieting && !v.dead) addQuieting(c, v, st.quieting, true);
+      if (st.quieting && !v.dead) {
+        // Pilgrim beads: the first Quieting from an enemy in a battle slides off.
+        if (v.mods?.quietWard && !v.wardUsed) {
+          v.wardUsed = true;
+          c.events.push({ type: 'warded', unit: v.id });
+        } else addQuieting(c, v, st.quieting, true);
+      }
     }
   }
   s.strikes = [];

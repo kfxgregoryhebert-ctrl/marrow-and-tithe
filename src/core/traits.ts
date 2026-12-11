@@ -74,7 +74,7 @@ export function mergeMods(...list: (UnitMods | undefined)[]): UnitMods {
   const out: UnitMods = {};
   for (const m of list) {
     if (!m) continue;
-    for (const k of ['damage', 'ichorDamage', 'vsInquisitor', 'move', 'inquisitorWard'] as const) if (m[k]) out[k] = (out[k] ?? 0) + m[k]!;
+    for (const k of ['damage', 'ichorDamage', 'vsInquisitor', 'move', 'inquisitorWard', 'quietWard'] as const) if (m[k]) out[k] = (out[k] ?? 0) + m[k]!;
     if (m.fearless) out.fearless = true;
   }
   return out;

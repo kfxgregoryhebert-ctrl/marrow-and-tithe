@@ -34,10 +34,14 @@ export interface UnitMods {
   inquisitorWard?: number;
   /** No Dread from allies or protected people falling. */
   fearless?: boolean;
+  /** The first Quieting an enemy gives this unit in a battle is shrugged off (Pilgrim beads). */
+  quietWard?: number;
 }
 
 export interface Unit {
   id: number;
+  /** The beads' ward has been used up this battle. */
+  wardUsed?: boolean;
   kind: UnitKind;
   side: Side;
   x: number;
@@ -149,6 +153,7 @@ export type GameEvent =
   | { type: 'quieting'; unit: number; level: number; byEnemy?: boolean }
   | { type: 'unmoved'; unit: number }
   | { type: 'valve'; at: Pos }
+  | { type: 'warded'; unit: number }
   | { type: 'ichorGain'; unit: number; amount: number }
   | { type: 'enemyMove'; unit: number; from: Pos; to: Pos }
   | { type: 'round'; round: number }

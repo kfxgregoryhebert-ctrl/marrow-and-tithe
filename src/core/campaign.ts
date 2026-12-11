@@ -8,6 +8,8 @@ import { MAPS, type BattleMap } from './scenarios';
 import { TRAITS, WOUNDS, mergeMods, type TraitId, type WoundId } from './traits';
 import type { BattleState, EnemyKind, Objective, SquadKind } from './types';
 import { placeOfMap, type TrailStop } from './atlas';
+import { FOUNDER_NAMES, cleanName, type BackgroundId, type Difficulty, type KeepsakeId } from './opening';
+import type { SetupId } from './act1';
 
 export type { Faction } from './act1';
 
@@ -160,12 +162,64 @@ export interface CampaignState {
   debtHistory?: DebtPoint[];
   /** Every battle fought, in order, for the map of the Limb. Missing in saves from before it was kept. */
   trail?: TrailStop[];
+  /** The founder's name, written into the Ledger at the signing. Old saves have none. */
+  founder?: string;
+  /** How hard the Limb is. Old saves are Hard. */
+  difficulty?: Difficulty;
+  /** The founder's own trade, and what they kept of their mother's. */
+  background?: BackgroundId;
+  keepsake?: KeepsakeId;
+  /** The two debtors of each class to choose the first three from, at the start. */
+  starters?: Member[];
   phase: CampaignPhase;
   rng: number;
   nextId: number;
 }
 
 // ---- Randomness ------------------------------------------------------------
+
+/** The founder's name, or "the founder" for a save from before names. */
+export function founderName(c: CampaignState): string {
+  return c.founder ?? 'the founder';
+}
+
+export function firstName(c: CampaignState): string {
+  return c.founder ? c.founder.split(' ')[0] : 'you';
+}
+
+/** Ledger text speaks of "the founder"; once the founder has a name, the Ledger uses it. */
+function named(c: CampaignState, text: string): string {
+  if (!c.founder) return text;
+  return text.replace(/\bThe founder\b/g, c.founder).replace(/\bthe founder\b/g, c.founder);
+}
+
+// ---- What the opening's choices change -----------------------------------------
+
+export const treatCost = (c: CampaignState): number => (c.background === 'bonesetter' ? 2 : CAMPAIGN.treatCost);
+export const recruitCost = (c: CampaignState): number => (c.background === 'deserter' ? 1 : CAMPAIGN.recruitCost);
+export const relicHp = (c: CampaignState): number => (c.background === 'gravedigger' ? 3 : CAMPAIGN.relicHp);
+export const debtPaid = (c: CampaignState): number => (c.keepsake === 'book' ? 12 : CAMPAIGN.debtPaidPerContract);
+/** Interest per battle, as a fraction: the clerk's 2 in the hundred or the usual 3, halved again if Penn rewrote the paper. */
+export const jobRate = (c: CampaignState): number => (c.background === 'clerk' ? 0.02 : CAMPAIGN.battleInterest) * (c.flags.pennRewrote ? 0.5 : 1);
+/** Ichor every battle starts with. */
+export const battleIchor = (c: CampaignState): number => RULES.battleIchorStart + (c.keepsake === 'lamp' ? 1 : 0) + (c.difficulty === 'gentle' ? 1 : 0);
+/** How much the difficulty moves the Tithe. */
+const TITHE_SHIFT: Record<Difficulty, number> = { gentle: -3, hard: 0, cruel: 3 };
+
+/** A contract as hard as the company chose: Gentle drops an enemy and a reinforcement, Cruel adds one of each. */
+function tune(c: CampaignState, o: Contract): Contract {
+  const d = c.difficulty ?? 'hard';
+  if (d === 'gentle') {
+    let i = o.enemies.length - 1;
+    while (i >= 0 && o.enemies[i] === 'chalkMother') i--;
+    if (i >= 0 && o.enemies.length > 2) o.enemies.splice(i, 1);
+    if (o.spawnRounds.length > 1) o.spawnRounds = o.spawnRounds.slice(0, -1);
+  } else if (d === 'cruel') {
+    o.enemies.push(o.spawnKinds?.[0] ?? 'husk');
+    if (o.spawnRounds.length) o.spawnRounds = [o.spawnRounds[0], ...o.spawnRounds].sort((a, b) => a - b);
+  }
+  return o;
+}
 
 export function rand(c: CampaignState): number {
   c.rng = (c.rng * 16807) % 2147483647;
@@ -225,7 +279,7 @@ export function trustWords(c: CampaignState, f: ShownFaction): string {
 export function nessLine(c: CampaignState): string {
   const f = c.flags;
   if (c.phase === 'over') return 'Ness has been taken into Church service.';
-  if (f.pennExposed || f.pennRewrote || f.pennSpared) return 'Ness was never coming home by paying. The Tally needs another way: a Free Company charter.';
+  if (f.pennExposed || f.pennRewrote || f.pennSpared) return `Ness was never coming home by paying. The Tally needs another way: a Free Company charter. On the foundling-house wall she has drawn ${firstName(c)} holding a key.`;
   if (c.deferUsed) return 'An inquisitor has asked after Ness by name.';
   if (f.metAgnes) return 'Ness is at the foundling house. Agnes Penn keeps her, and Ness draws the company in chalk on the wall.';
   return 'Ness is at the foundling house at Lantern Gate, surety for the contract.';
@@ -260,8 +314,10 @@ export function eventVars(c: CampaignState) {
   return {
     debt: c.debt,
     trueDebt: c.trueDebt ?? 40,
-    paid: CAMPAIGN.debtPaidPerContract,
-    jobRate: Math.round(CAMPAIGN.battleInterest * 100),
+    paid: debtPaid(c),
+    jobRate: Math.round(jobRate(c) * 100),
+    founder: c.founder ?? 'the founder',
+    first: firstName(c),
     titheRate: Math.round(CAMPAIGN.debtInterest * 100),
   };
 }
@@ -281,7 +337,7 @@ export function recapLines(c: CampaignState): string[] {
   const f = c.flags;
   const pick = (...pairs: [boolean | undefined, string][]) => pairs.find(([ok]) => ok)?.[1] ?? '';
   return [
-    `${f.originTapper ? 'The founder, a ledge-tapper\'s child,' : f.originServant ? 'The founder, child of a Tithe-house servant,' : 'The founder, child of a refinery hand,'} signed the family debt over to the Tally. Ness was held at Lantern Gate as surety.`,
+    `${f.originTapper ? 'The founder, a ledge-tapper\'s child,' : f.originServant ? 'The founder, child of a Tithe-house servant,' : f.originPilgrim ? 'The founder, child of a Pilgrims\' seamstress,' : f.originSmuggler ? 'The founder, a smuggler\'s child,' : 'The founder, child of a refinery hand,'} signed the family debt over to the Tally. Ness was held at Lantern Gate as surety.`,
     pick([f.tamDied, 'Tam Coyle died on the ledges in the first contract.'], [f.accusedTam, 'Tam Coyle joined the Tally, and was wrongly accused of the leak.'], [f.tamJoined, 'Tam Coyle joined the Tally.'], [f.tamSentHome, 'Tam Coyle was sent home to his uncle.']),
     pick([f.roadRace, 'The Tally raced Vell\'s Lanterns to Rib Hollow.'], [f.wrenTaken, 'The Tally defended Coyle\'s holdfast, and the Pilgrims carried Wren off.'], [f.roadHoldfast, 'The Tally defended Coyle\'s holdfast and kept Wren safe.']),
     pick([f.reportedCoyle, 'Coyle\'s untithed barrels were reported to the Church.'], [f.tookBribe, 'The Tally took Coyle\'s share and kept his secret.']),
@@ -291,7 +347,9 @@ export function recapLines(c: CampaignState): string[] {
     pick([f.paidInBlood, 'The first Tithe was paid in blood.'], [c.deferUsed, 'The first Tithe was deferred.'], [true, 'The first Tithe was paid in Ichor.']),
     pick([f.pennExposed, 'Penn was exposed to the Church, and the true paper went with him.'], [f.pennRewrote, 'Penn was made to halve the interest. The founder kept the true paper.'], [f.pennSpared, 'The founder took Penn\'s true paper and left him be.']),
     pick([f.wrenSeized, 'The inquisitors took Wren off the Limb road.'], [f.roadFlight, 'The Tally got Wren out of the Limb, against the Church.'], [f.roadSeizure, 'The Tally seized Coyle\'s barrels for the Church.'], [f.roadStayOut, 'The Tally stayed out of the fight over Coyle\'s barrels.']),
-  ].filter(Boolean);
+  ]
+    .filter(Boolean)
+    .map((l) => named(c, l));
 }
 
 export const FACTION_NAMES: Record<Faction, string> = { church: 'Church of the Marrow', barons: 'Hollow Barons', pilgrims: 'Quiet Pilgrims', gutter: 'Gutter Folk' };
@@ -302,7 +360,7 @@ function newMember(c: CampaignState, kind: SquadKind): Member {
   const hp = SQUAD[kind].hp;
   const trait = pick(c, Object.keys(TRAITS) as TraitId[]);
   // First names stay unique among the company and the candidates, so buttons and the Ledger are unambiguous.
-  const taken = new Set([...c.members, ...(c.candidates ?? [])].map((m) => m.name.split(' ')[0]));
+  const taken = new Set([...c.members, ...(c.candidates ?? []), ...(c.starters ?? []), ...(c.founder ? [{ name: c.founder }] : [])].map((m) => m.name.split(' ')[0]));
   const free = FIRST.filter((f) => !taken.has(f));
   const first = pick(c, free.length ? free : FIRST);
   return { id: c.nextId++, name: `${first} ${pick(c, LAST)}`, kind, hp, maxHp: hp, dread: 0, quieting: trait === 'refinery' ? 1 : 0, relic: null, battles: 0, trait, wounds: [] };
@@ -313,8 +371,8 @@ function join(c: CampaignState, m: Member) {
   const relic = c.relics.shift();
   if (relic) {
     m.relic = relic;
-    m.maxHp += CAMPAIGN.relicHp;
-    m.hp += CAMPAIGN.relicHp;
+    m.maxHp += relicHp(c);
+    m.hp += relicHp(c);
   }
   // A newcomer takes an empty place in the squad if there is one; otherwise waits at the gate.
   normalizeSquad(c);
@@ -329,7 +387,7 @@ export function refreshCandidates(c: CampaignState): void {
 }
 
 function log(c: CampaignState, text: string, struck = false) {
-  c.ledger.unshift({ day: c.day, text, struck });
+  c.ledger.unshift({ day: c.day, text: named(c, text), struck });
 }
 
 function addTrust(c: CampaignState, f: Faction, n: number) {
@@ -361,7 +419,18 @@ export function newCampaign(seed: number): CampaignState {
     rng: (Math.abs(Math.floor(seed)) % 2147483646) + 1,
     nextId: 1,
   };
-  for (const kind of ['warden', 'leech', 'tithe'] as SquadKind[]) join(c, newMember(c, kind));
+  // Two debtors of each class wait at the gate; the first of each signs on until the player chooses.
+  c.difficulty = 'hard';
+  c.founder = pick(c, FOUNDER_NAMES);
+  c.starters = [];
+  for (const kind of ['warden', 'leech', 'tithe'] as SquadKind[]) {
+    const a = newMember(c, kind);
+    c.starters.push(a);
+    let b = newMember(c, kind);
+    for (let i = 0; i < 6 && b.trait === a.trait; i++) b = { ...newMember(c, kind), id: b.id };
+    c.starters.push(b);
+  }
+  for (const kind of ['warden', 'leech', 'tithe'] as SquadKind[]) join(c, { ...c.starters.find((m) => m.kind === kind)! });
   // Which clue points at the informer is drawn per company, so replays differ.
   c.flags[rand(c) < 0.5 ? 'clueWick' : 'clueLetter'] = true;
   refreshCandidates(c);
@@ -373,6 +442,45 @@ export function newCampaign(seed: number): CampaignState {
 
 export function currentStep(c: CampaignState): Step | undefined {
   return ACT_1[c.step];
+}
+
+/** The opening page that asks for more than a choice, if the company is on one. */
+export function currentSetup(c: CampaignState): SetupId | null {
+  const st = currentStep(c);
+  return c.phase === 'gate' && st?.kind === 'setup' ? st.id : null;
+}
+
+/** The signing: the founder's name and how hard the Limb is. */
+export function sign(c: CampaignState, name: string, difficulty: Difficulty): boolean {
+  if (currentSetup(c) !== 'signing') return false;
+  c.founder = cleanName(name) ?? c.founder ?? FOUNDER_NAMES[0];
+  c.difficulty = difficulty;
+  c.titheAmount = CAMPAIGN.firstTithe + TITHE_SHIFT[difficulty];
+  log(c, `${c.founder} opens a fresh Ledger at Lantern Gate.`);
+  advance(c);
+  return true;
+}
+
+/** The first three: one chosen debtor of each class, from the two waiting. */
+export function pickStarters(c: CampaignState, ids: number[]): boolean {
+  if (currentSetup(c) !== 'squad' || !c.starters) return false;
+  const chosen = (['warden', 'leech', 'tithe'] as SquadKind[]).map((k) => c.starters!.find((m) => m.kind === k && ids.includes(m.id)) ?? c.starters!.find((m) => m.kind === k)!);
+  c.members = [];
+  for (const m of chosen) {
+    join(c, { ...m });
+    log(c, `${m.name} signs the Ledger as a ${SQUAD[m.kind].name}. ${TRAITS[m.trait].name}: ${TRAITS[m.trait].origin}`);
+  }
+  c.starters = undefined;
+  advance(c);
+  return true;
+}
+
+/** Finish an opening page as it stands (the suggested name and Hard, or the first debtor of each class). */
+export function skipSetup(c: CampaignState): boolean {
+  const id = currentSetup(c);
+  if (id === 'signing') return sign(c, c.founder ?? FOUNDER_NAMES[0], c.difficulty ?? 'hard');
+  if (id === 'squad') return pickStarters(c, []);
+  return false;
 }
 
 export function currentEvent(c: CampaignState): EventId | null {
@@ -388,7 +496,7 @@ export function storyDef(c: CampaignState, id: StoryId) {
 
 function storyContract(c: CampaignState, id: StoryId): Contract {
   const b = storyDef(c, id);
-  return { id: c.nextId++, title: b.title, giver: b.giver, mapId: b.mapId, enemies: [...b.enemies], neutrals: b.neutrals, reward: b.reward, spawnRounds: b.spawnRounds, spawnKinds: b.spawnKinds, objective: b.objective, spasmInterval: b.spasmInterval, story: id };
+  return tune(c, { id: c.nextId++, title: b.title, giver: b.giver, mapId: b.mapId, enemies: [...b.enemies], neutrals: b.neutrals, reward: b.reward, spawnRounds: [...b.spawnRounds], spawnKinds: b.spawnKinds, objective: b.objective, spasmInterval: b.spasmInterval, story: id });
 }
 
 /** Set up whatever the current step needs: a story contract, a branch's roads, an optional pair, or the Tithe. */
@@ -425,6 +533,9 @@ export function choose(c: CampaignState, index: number): boolean {
   for (const [f, n] of Object.entries(e.trust ?? {})) addTrust(c, f as Faction, n);
   if (e.ichor) c.ichor += e.ichor;
   if (e.flag) c.flags[e.flag] = true;
+  if (e.background) c.background = e.background;
+  if (e.keepsake) c.keepsake = e.keepsake;
+  if (e.shadow) c.shadowed = Math.max(c.shadowed, e.shadow);
   log(c, e.ledger);
   if (e.join) joinStoryMember(c, e.join);
   if (e.origin) {
@@ -545,7 +656,7 @@ export function makeOffers(c: CampaignState): void {
   const maps = MAPS.filter((m) => !m.storyOnly);
   c.offers = givers.map((giver) => {
     const pool: EnemyKind[] = giver === 'barons' ? ['pikeman', 'pikeman', 'husk', 'inquisitor'] : ['husk', 'spitter', 'chanter', 'penitent'];
-    return {
+    return tune(c, {
       id: c.nextId++,
       title: pick(c, OPTIONAL_TITLES[giver]),
       giver,
@@ -554,7 +665,7 @@ export function makeOffers(c: CampaignState): void {
       reward: CAMPAIGN.rewardMin + Math.floor(rand(c) * (CAMPAIGN.rewardMax - CAMPAIGN.rewardMin + 1)),
       spawnRounds: [2, 4],
       spawnKinds: giver === 'barons' ? ['pikeman', 'husk'] : ['husk', 'chanter'],
-    };
+    });
   });
 }
 
@@ -596,8 +707,8 @@ export function tonic(c: CampaignState, memberId: number): boolean {
 /** Sign one of the candidates waiting at the gate. */
 export function recruit(c: CampaignState, candidateId: number): boolean {
   const m = c.candidates.find((x) => x.id === candidateId);
-  if (!m || c.members.length >= CAMPAIGN.rosterSize || c.ichor < CAMPAIGN.recruitCost) return false;
-  c.ichor -= CAMPAIGN.recruitCost;
+  if (!m || c.members.length >= CAMPAIGN.rosterSize || c.ichor < recruitCost(c)) return false;
+  c.ichor -= recruitCost(c);
   c.candidates = c.candidates.filter((x) => x.id !== candidateId);
   join(c, m);
   log(c, `${m.name} signs the Ledger as a ${SQUAD[m.kind].name}. ${TRAITS[m.trait].name}: ${TRAITS[m.trait].origin}${m.relic ? ` Carries the ${m.relic}.` : ''}`);
@@ -607,8 +718,8 @@ export function recruit(c: CampaignState, candidateId: number): boolean {
 /** A Church physician at the gate sets one wound, for Ichor. */
 export function treatWound(c: CampaignState, memberId: number, wound: WoundId): boolean {
   const m = c.members.find((x) => x.id === memberId);
-  if (!m || !m.wounds.includes(wound) || c.ichor < CAMPAIGN.treatCost) return false;
-  c.ichor -= CAMPAIGN.treatCost;
+  if (!m || !m.wounds.includes(wound) || c.ichor < treatCost(c)) return false;
+  c.ichor -= treatCost(c);
   m.wounds = m.wounds.filter((w) => w !== wound);
   if (WOUNDS[wound].maxHp) m.maxHp -= WOUNDS[wound].maxHp!;
   log(c, `A Church physician treats ${m.name}'s ${WOUNDS[wound].name.toLowerCase()}.`);
@@ -641,7 +752,7 @@ function loseMember(c: CampaignState, m: Member, text: string, keepsake = true) 
 
 /** The interest the debt gathers while the Tally works one battle. Halved once Penn rewrites the paper. */
 export function battleInterest(c: CampaignState): number {
-  return Math.round(c.debt * CAMPAIGN.battleInterest * (c.flags.pennRewrote ? 0.5 : 1));
+  return Math.round(c.debt * jobRate(c));
 }
 
 // ---- The Tithe -------------------------------------------------------------
@@ -724,7 +835,7 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
     },
     options: {
       // Battle Ichor is the battle's own: it starts the same every fight and never touches the stock.
-      ichor: RULES.battleIchorStart,
+      ichor: battleIchor(c),
       members: members.map((m) => {
         c.battleDread ??= {};
         // Trait and wounds become modifiers; some change the squad's starting Dread or actions.
@@ -739,7 +850,7 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
           maxHp: m.maxHp,
           dread: m.dread + executioners + woundDread,
           quieting: m.quieting,
-          mods: mergeMods(TRAITS[m.trait].mods, ...m.wounds.map((w) => WOUNDS[w].mods)),
+          mods: mergeMods(TRAITS[m.trait].mods, ...m.wounds.map((w) => WOUNDS[w].mods), c.keepsake === 'knife' ? { ichorDamage: 1 } : undefined, c.keepsake === 'beads' ? { quietWard: 1 } : undefined),
           apDelta: m.trait === 'drunkard' ? (rand(c) < 0.5 ? -1 : 1) : 0,
         };
       }),
@@ -844,7 +955,7 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
         log(c, 'The Tally clears Rib Hollow before Vell\'s Lanterns. Ser Odile Vell salutes, and pays for the drinks.');
       } else log(c, 'Vell\'s Lanterns clear Rib Hollow first. The Church pays them in full and the Tally the usual rate.');
     }
-    log(c, `${story.title}: done. +${reward} Ichor, ${CAMPAIGN.debtPaidPerContract} marks off the debt, and ${battleInterest(c)} marks of interest on it.`);
+    log(c, `${story.title}: done. +${reward} Ichor, ${debtPaid(c)} marks off the debt, and ${battleInterest(c)} marks of interest on it.`);
   } else {
     addTrust(c, contract.giver, 1);
     c.debt += CAMPAIGN.optionalInterest;
@@ -853,10 +964,10 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
   }
   c.ichor += reward;
   report.pay.total = reward;
-  report.debt.paid = CAMPAIGN.debtPaidPerContract;
+  report.debt.paid = debtPaid(c);
   report.debt.interest = battleInterest(c);
   if (!c.debtHistory?.length) c.debtHistory = [{ day: c.day - 2, debt: debtBefore, why: 'Before' }];
-  c.debt = Math.max(0, c.debt - CAMPAIGN.debtPaidPerContract + report.debt.interest);
+  c.debt = Math.max(0, c.debt - debtPaid(c) + report.debt.interest);
   noteDebt(c, contract.title);
   if (c.shadowed > 0) c.shadowed--;
 
@@ -875,7 +986,7 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
 
 /** With no one left and nothing to hire with, the company is finished. */
 function checkStranded(c: CampaignState) {
-  if (c.phase === 'gate' && !c.members.length && c.ichor < CAMPAIGN.recruitCost) {
+  if (c.phase === 'gate' && !c.members.length && c.ichor < recruitCost(c)) {
     c.phase = 'over';
     log(c, 'No one is left to sign, and nothing is left to pay them with. The Tally is finished.', true);
   }
