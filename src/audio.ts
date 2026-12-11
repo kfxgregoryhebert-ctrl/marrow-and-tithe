@@ -16,6 +16,8 @@ export interface Settings {
   speed: 'normal' | 'fast' | 'slow';
   /** First-time tips already shown and dismissed. */
   tips?: string[];
+  /** Classes opened by the story in any company on this browser: offered among the first three of later companies. */
+  classes?: string[];
 }
 
 export function loadSettings(): Settings {

@@ -12,7 +12,7 @@ import { gateTip } from './tips';
 import { ACT_1, STORY_MEMBERS, type ChoiceEffect } from '../core/act1';
 import { BACKGROUNDS, DIFFICULTIES, KEEPSAKES, NAME_MAX, type Difficulty } from '../core/opening';
 import { limbMap } from './limbMap';
-import { ENEMIES, RULES, SQUAD } from '../core/data';
+import { BASE_CLASSES, ENEMIES, RULES, SQUAD } from '../core/data';
 import { MAPS, type BattleMap } from '../core/scenarios';
 import type { EnemyKind, SquadKind } from '../core/types';
 
@@ -264,15 +264,22 @@ function signingPage(c: CampaignState): string {
 /** The first three: two debtors of each class wait; the player picks one of each. */
 function squadPage(c: CampaignState): string {
   const starters = c.starters ?? [];
-  const rows = (['warden', 'leech', 'tithe'] as SquadKind[])
+  const kinds = [...new Set(starters.map((m) => m.kind))];
+  const extra = kinds.some((k) => !BASE_CLASSES.includes(k));
+  const rows = kinds
     .map((k) => {
       const two = starters.filter((m) => m.kind === k);
-      return `<fieldset class="starter-row"><legend>${SQUAD[k].name} <span class="note">${esc(SQUAD[k].role)}</span></legend>${two
-        .map((m, i) => `<button type="button" class="starter ${i === 0 ? 'on' : ''}" aria-pressed="${i === 0}" data-starter="${m.id}" data-kind="${k}"><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span><b>${esc(m.name)}</b><span class="note">${m.maxHp} HP</span><span class="trait-line"><b>${esc(TRAITS[m.trait].name)}.</b> ${esc(TRAITS[m.trait].effect)}</span></span></button>`)
+      const on = (i: number) => BASE_CLASSES.includes(k) && i === 0;
+      const known = !BASE_CLASSES.includes(k) ? ' <span class="tag-new">From an earlier company</span>' : '';
+      return `<fieldset class="starter-row"><legend>${SQUAD[k].name}${known} <span class="note">${esc(SQUAD[k].role)}</span></legend>${two
+        .map((m, i) => `<button type="button" class="starter ${on(i) ? 'on' : ''}" aria-pressed="${on(i)}" data-starter="${m.id}" data-kind="${k}"><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span><b>${esc(m.name)}</b><span class="note">${m.maxHp} HP</span><span class="trait-line"><b>${esc(TRAITS[m.trait].name)}.</b> ${esc(TRAITS[m.trait].effect)}</span></span></button>`)
         .join('')}</fieldset>`;
     })
     .join('');
-  const body = `<p>Word goes round the Rib Quarter that a company is forming under the name ${esc(c.founder ?? 'in the Ledger')}. By morning six debtors are waiting at your door. You can take three: one of each.</p>${rows}`;
+  const how = extra
+    ? `By morning ${starters.length} debtors are waiting at your door, some of a kind the Tally has met before. You can take three, no two of the same kind. Tap a chosen one to let them go.`
+    : 'By morning six debtors are waiting at your door. You can take three: one of each.';
+  const body = `<p>Word goes round the Rib Quarter that a company is forming under the name ${esc(c.founder ?? 'in the Ledger')}. ${how}</p><p class="note" data-starter-note aria-live="polite"></p>${rows}`;
   const foot = `<span></span><button class="btn primary big" type="button" data-starters>Sign these three</button>`;
   return fitScreen('scene-fit opening', openingHead(c, 'Your first three'), ['The choice', 'The Ledger so far'], [
     { tab: 0, area: 'main', cls: 'event', html: body },

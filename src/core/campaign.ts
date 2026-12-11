@@ -415,7 +415,11 @@ function addTrust(c: CampaignState, f: Faction, n: number) {
   c.trust[f] = Math.max(-CAMPAIGN.maxTrust, Math.min(CAMPAIGN.maxTrust, c.trust[f] + n));
 }
 
-export function newCampaign(seed: number): CampaignState {
+/**
+ * A new company. `known` lists classes the player has opened in earlier companies (kept outside the
+ * rules, with the player's settings): two debtors of each wait among the first three to choose from.
+ */
+export function newCampaign(seed: number, known: SquadKind[] = []): CampaignState {
   const c: CampaignState = {
     day: 1,
     step: 0,
@@ -444,14 +448,15 @@ export function newCampaign(seed: number): CampaignState {
   c.difficulty = 'hard';
   c.founder = pick(c, FOUNDER_NAMES);
   c.starters = [];
-  for (const kind of ['warden', 'leech', 'tithe'] as SquadKind[]) {
+  const extra = CLASS_UNLOCKS.map((u) => u.kind).filter((k) => known.includes(k));
+  for (const kind of [...BASE_CLASSES, ...extra]) {
     const a = newMember(c, kind);
     c.starters.push(a);
     let b = newMember(c, kind);
     for (let i = 0; i < 6 && b.trait === a.trait; i++) b = { ...newMember(c, kind), id: b.id };
     c.starters.push(b);
   }
-  for (const kind of ['warden', 'leech', 'tithe'] as SquadKind[]) join(c, { ...c.starters.find((m) => m.kind === kind)! });
+  for (const kind of BASE_CLASSES) join(c, { ...c.starters.find((m) => m.kind === kind)! });
   // Which clue points at the informer is drawn per company, so replays differ.
   c.flags[rand(c) < 0.5 ? 'clueWick' : 'clueLetter'] = true;
   refreshCandidates(c);
@@ -485,7 +490,16 @@ export function sign(c: CampaignState, name: string, difficulty: Difficulty): bo
 /** The first three: one chosen debtor of each class, from the two waiting. */
 export function pickStarters(c: CampaignState, ids: number[]): boolean {
   if (currentSetup(c) !== 'squad' || !c.starters) return false;
-  const chosen = (['warden', 'leech', 'tithe'] as SquadKind[]).map((k) => c.starters!.find((m) => m.kind === k && ids.includes(m.id)) ?? c.starters!.find((m) => m.kind === k)!);
+  // Any three debtors, no two of the same class; places left open go to the first of each first class.
+  const chosen: Member[] = [];
+  for (const id of ids) {
+    const m = c.starters.find((x) => x.id === id);
+    if (m && chosen.length < CAMPAIGN.squadSize && !chosen.some((x) => x.kind === m.kind)) chosen.push(m);
+  }
+  for (const k of BASE_CLASSES) {
+    if (chosen.length >= CAMPAIGN.squadSize) break;
+    if (!chosen.some((x) => x.kind === k)) chosen.push(c.starters.find((m) => m.kind === k)!);
+  }
   c.members = [];
   for (const m of chosen) {
     join(c, { ...m });

@@ -872,3 +872,33 @@ describe('classes opened by the story', () => {
     expect(c.unlocked).toEqual(['binder', 'lamplighter']);
   });
 });
+
+describe('classes remembered from earlier companies', () => {
+  it('offers two debtors of each remembered class among the first three, but signs the first three classes by default', () => {
+    const c = newCampaign(9, ['lamplighter', 'gunner']);
+    expect([...new Set(c.starters!.map((m) => m.kind))]).toEqual(['warden', 'leech', 'tithe', 'gunner', 'lamplighter']);
+    const d = newCampaign(9, ['lamplighter', 'gunner']);
+    for (let i = 0; i < 5 && d.starters; i++) {
+      if (currentSetup(d)) skipSetup(d);
+      else choose(d, 0);
+    }
+    expect(d.members.map((m) => m.kind)).toEqual(['warden', 'leech', 'tithe']);
+  });
+
+  it('lets the player sign any three, no two of a class, and fills empty places from the first classes', () => {
+    const c = newCampaign(9, ['gunner', 'binder', 'lamplighter']);
+    for (let i = 0; i < 5 && currentSetup(c) !== 'squad'; i++) {
+      if (currentSetup(c)) skipSetup(c);
+      else choose(c, 0);
+    }
+    const s = c.starters!;
+    const pick = (k: string, n = 0) => s.filter((m) => m.kind === k)[n].id;
+    pickStarters(c, [pick('gunner'), pick('gunner', 1), pick('binder')]);
+    expect(c.members.map((m) => m.kind)).toEqual(['gunner', 'binder', 'warden']);
+  });
+
+  it('a remembered class is not open for recruiting until the story opens it again', () => {
+    const c = newCampaign(9, ['gunner']);
+    expect(openClasses(c)).toEqual(['warden', 'leech', 'tithe']);
+  });
+});

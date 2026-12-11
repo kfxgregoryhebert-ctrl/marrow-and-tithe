@@ -1,7 +1,7 @@
 // The app: one company (campaign) moving between Lantern Gate and battles.
 // Saves to the browser after every change so a reload picks up where you left off.
 import { dismissReport, pickStarters, sign, choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, recruit, skipOptional, takeContract, tonic, type CampaignState } from './core/campaign';
-import type { BattleState } from './core/types';
+import type { BattleState, SquadKind } from './core/types';
 import { TRAITS, WOUNDS, type WoundId } from './core/traits';
 import type { Controller } from './view/controller';
 import { gateStatus, mapThumb, renderGate } from './view/gate';
@@ -73,7 +73,7 @@ export class App {
         return;
       }
       if (saved.campaign.phase === 'battle') saved.campaign.phase = 'gate';
-    } else this.campaign = newCampaign(Date.now() % 2147483646);
+    } else this.campaign = newCampaign(Date.now() % 2147483646, knownClasses());
     this.showGate();
   }
 
@@ -91,6 +91,7 @@ export class App {
   }
 
   private save() {
+    rememberClasses(this.campaign);
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(this.snapshot()));
     } catch {
@@ -138,7 +139,7 @@ export class App {
   }
 
   private startNew() {
-    this.campaign = newCampaign(Date.now() % 2147483646);
+    this.campaign = newCampaign(Date.now() % 2147483646, knownClasses());
     sound.play('page');
     this.showGate();
   }
@@ -258,10 +259,32 @@ export class App {
       return;
     }
     if (d.starter) {
-      for (const b of $('gate').querySelectorAll<HTMLElement>(`[data-kind="${d.kind}"]`)) {
-        b.classList.toggle('on', b === t);
-        b.setAttribute('aria-pressed', String(b === t));
+      // One debtor per class, three in all. Tapping a chosen one lets them go.
+      const gate = $('gate');
+      const set = (b: HTMLElement, on: boolean) => {
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', String(on));
+      };
+      if (t.classList.contains('on')) set(t, false);
+      else {
+        const row = [...gate.querySelectorAll<HTMLElement>(`[data-kind="${d.kind}"]`)];
+        const swapping = row.some((b) => b.classList.contains('on'));
+        const count = gate.querySelectorAll('[data-starter].on').length;
+        if (!swapping && count >= 3) {
+          const note = gate.querySelector<HTMLElement>('[data-starter-note]');
+          if (note) note.textContent = 'Three are chosen already. Tap one of them to let them go first.';
+          return;
+        }
+        for (const b of row) set(b, b === t);
       }
+      const n = gate.querySelectorAll('[data-starter].on').length;
+      const go = gate.querySelector<HTMLButtonElement>('[data-starters]');
+      if (go) {
+        go.disabled = n !== 3;
+        go.textContent = n === 3 ? 'Sign these three' : `Choose ${3 - n} more`;
+      }
+      const note = gate.querySelector<HTMLElement>('[data-starter-note]');
+      if (note) note.textContent = '';
       return;
     }
     if (d.suggest !== undefined) {
@@ -349,7 +372,21 @@ export class App {
       e.preventDefault(); // the toggle sits in a row that would otherwise open or close
       if (toggleSquad(c, Number(d.squad)) === 'full') this.gateNotice = 'The squad is full: take someone out first.';
     } else if (d.fill !== undefined) fillSquad(c);
-    else if (d.new !== undefined) this.campaign = newCampaign(Date.now() % 2147483646);
+    else if (d.new !== undefined) this.campaign = newCampaign(Date.now() % 2147483646, knownClasses());
     this.showGate(t);
   }
+}
+
+/** Classes opened by the story in any company on this browser. */
+function knownClasses(): SquadKind[] {
+  return (loadSettings().classes ?? []) as SquadKind[];
+}
+
+/** Note the classes this company has opened, so later companies can start with them. */
+function rememberClasses(c: CampaignState): void {
+  const s = loadSettings();
+  const add = (c.unlocked ?? []).filter((k) => !(s.classes ?? []).includes(k));
+  if (!add.length) return;
+  s.classes = [...(s.classes ?? []), ...add];
+  saveSettings(s);
 }
