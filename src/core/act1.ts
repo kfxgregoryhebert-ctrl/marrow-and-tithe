@@ -55,6 +55,40 @@ export const ACT_1: Step[] = [
   { kind: 'event', id: 'actEnd' },
 ];
 
+/**
+ * Classes beyond the first three join through the story. After every story choice, each class not yet
+ * open is checked: when its condition holds, one of them waits at the gate to be signed, and the Ledger says why.
+ */
+export interface ClassUnlock {
+  kind: SquadKind;
+  when: (f: Flags) => boolean;
+  /** The Ledger line. `name` is the recruit waiting at the gate. */
+  ledger: (f: Flags, name: string) => string;
+}
+
+export const CLASS_UNLOCKS: ClassUnlock[] = [
+  {
+    kind: 'gunner',
+    when: (f) => !!(f.roadHoldfast || f.tookBribe),
+    ledger: (f, name) =>
+      f.roadHoldfast
+        ? `${name}, who worked a bolt-gun on Coyle's holdfast wall, comes down to Lantern Gate to sign with the Tally. Scaffold-Gunners can now be signed at the gate.`
+        : `Coyle sends ${name}, one of his scaffold-gunners, to the gate: to watch the Tally's back, and his secret. Scaffold-Gunners can now be signed at the gate.`,
+  },
+  {
+    kind: 'binder',
+    when: (f) => !!f.motherSpared,
+    ledger: (_f, name) =>
+      `${name}, a Pilgrim who turned back from the chalk, waits at the gate. The Mother sent her, she says, to carry what the Tally cannot. Chalk-Binders can now be signed at the gate.`,
+  },
+  {
+    kind: 'lamplighter',
+    when: (f) => !!(f.leakStopped || f.accusedBrannoc || f.accusedTam || f.leakIgnored || (f.brannocDead && (f.motherKilled || f.motherSpared))),
+    ledger: (_f, name) =>
+      `${name}, one of Ser Odile's lamplighters, is sick of being paid to spy. She comes to the gate with her lamp still lit and asks to sign. Lamplighters can now be signed at the gate.`,
+  },
+];
+
 export interface StoryMember {
   name: string;
   kind: SquadKind;
@@ -449,7 +483,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
     ].filter(Boolean),
     choices: [
       { label: 'Report him to the Church', effect: { trust: { church: 1, barons: -1 }, flag: 'reportedCoyle', ledger: 'The Tally reports Baron Coyle\'s untithed barrels to the Church.' } },
-      { label: 'Take his share and say nothing', effect: { trust: { barons: 1, church: -1 }, ichor: 2, flag: 'tookBribe', ledger: 'The Tally takes Coyle\'s share and keeps his secret.' } },
+      { label: 'Take his share and say nothing', note: 'Coyle will owe you a gunner', effect: { trust: { barons: 1, church: -1 }, ichor: 2, flag: 'tookBribe', ledger: 'The Tally takes Coyle\'s share and keeps his secret.' } },
     ],
   },
   lanternsFirst: {
@@ -542,7 +576,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
     ],
     choices: [
       { label: 'Kill her', effect: { trust: { pilgrims: -1 }, flag: 'motherKilled', ledger: 'The Chalk Mother dies at her altar by the Tally\'s hand.' } },
-      { label: 'Let her walk into the deep Wound', note: 'The Church is told she is dead.', effect: { trust: { pilgrims: 2 }, flag: 'motherSpared', ledger: 'The Tally lets the Chalk Mother walk down into the deep Wound. The Church is told she is dead.' } },
+      { label: 'Let her walk into the deep Wound', note: 'The Church is told she is dead. One of her Pilgrims may follow you.', effect: { trust: { pilgrims: 2 }, flag: 'motherSpared', ledger: 'The Tally lets the Chalk Mother walk down into the deep Wound. The Church is told she is dead.' } },
     ],
   },
   actEnd: {

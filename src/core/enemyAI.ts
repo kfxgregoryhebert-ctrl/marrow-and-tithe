@@ -121,7 +121,9 @@ export function planEnemies(c: Ctx): void {
   for (const e of living(c.s, 'enemy')) {
     const def = ENEMIES[e.kind as EnemyKind];
     let options: Pos[] = [{ x: e.x, y: e.y }, ...reachable(c.s, e)].filter((p) => tileAt(c.s, p) !== 'crack');
-    if (!options.length) options = [{ x: e.x, y: e.y }];
+    if (!options.length || e.hushed) options = [{ x: e.x, y: e.y }];
+    // A Hush holds for one enemy phase.
+    e.hushed = false;
     const cover = def.damage && def.reach !== 'chant' && def.reach !== 'benediction' ? escapeTiles(c) : [];
 
     let best: { score: number; at: Pos; target?: Pos } | null = null;

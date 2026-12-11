@@ -488,7 +488,78 @@ function wren(): Grid {
   return g.outline();
 }
 
-export const UNIT_SPRITES: Record<string, () => Grid> = { warden, leech, tithe, husk, spitter, penitent, inquisitor, pikeman, chanter, chalkMother, tapper, wren, hireling, statue, churchPike, cart, barrel };
+function gunner(): Grid {
+  const g = new Grid(24, 24);
+  // A tapper in a short leather jerkin and wrapped legs, built for scaffolds.
+  g.rect(9, 18, 2, 4, 'l').rect(13, 18, 2, 4, 'l');
+  g.rect(8, 10, 8, 9, 'L');
+  // A round leather cap with ear flaps.
+  g.ellipse(12, 7, 2.6, 2.6, 'S');
+  g.ellipse(12, 5, 3.4, 2, 'l');
+  // The bolt-gun: a long iron barrel on a bone stock, braced on the shoulder.
+  g.rect(3, 9, 15, 2, 'i');
+  g.rect(13, 10, 5, 3, 'b');
+  // Rope coiled over the other shoulder.
+  g.ellipse(9, 13, 2.2, 2.2, 'B');
+  g.shade();
+  g.line(3, 9, 17, 9, 'I', true);
+  g.set(2, 9, 'n', true).set(2, 10, 'n', true);
+  g.set(11, 7, 'k', true).set(13, 7, 'k', true);
+  g.line(8, 15, 15, 15, 'x', true);
+  // A powder horn and a bolt in the belt.
+  g.rect(14, 15, 2, 3, 'B', true).set(15, 18, 'd', true);
+  g.set(9, 13, 'd', true).set(10, 12, 'd', true);
+  g.set(5, 10, 'G', true);
+  return g.outline();
+}
+
+function binder(): Grid {
+  const g = new Grid(24, 24);
+  // A Pilgrim's robe, turned back: chalk at the hem, rust cord tied tight above it.
+  for (let y = 9; y <= 21; y++) {
+    const half = 3.2 + (y - 9) * 0.35;
+    g.rect(Math.round(12 - half), y, Math.round(half * 2), 1, 'c');
+  }
+  g.rect(9, 21, 2, 2, 'e').rect(13, 21, 2, 2, 'e');
+  // A hood thrown back, a shaved head.
+  g.ellipse(12, 8.5, 4.2, 2.4, 'e');
+  g.ellipse(12, 6.5, 2.6, 2.8, 'S');
+  // Hands out, chalk running up from them.
+  g.ellipse(5.5, 13, 1.6, 1.6, 'C').ellipse(18.5, 13, 1.6, 1.6, 'C');
+  g.line(7, 12, 9, 11, 'c').line(17, 12, 15, 11, 'c');
+  g.shade();
+  g.set(11, 6, 'k', true).set(13, 6, 'k', true);
+  // The cord binding the chalk below the waist.
+  g.line(8, 15, 15, 15, 'R', true).set(12, 16, 'R', true).set(12, 17, 'r', true);
+  // Chalk-streaks on the robe, purple where the Quiet sits in it.
+  g.line(9, 18, 10, 21, 'E', true).line(15, 17, 14, 20, 'E', true);
+  g.set(5, 12, 'U', true).set(19, 12, 'U', true).set(12, 4, 'u', true);
+  return g.outline();
+}
+
+function lamplighter(): Grid {
+  const g = new Grid(24, 24);
+  // A Lantern coat, its badge cut away, and a long pole with a lamp on the end.
+  g.rect(9, 18, 2, 4, 'm').rect(13, 18, 2, 4, 'm');
+  for (let y = 10; y <= 19; y++) g.rect(8, y, 8, 1, 'x');
+  g.ellipse(12, 7, 2.6, 2.4, 'S');
+  // A wide-brimmed hat.
+  g.ellipse(12, 5, 4.4, 1.2, 'l');
+  g.rect(10, 2, 4, 3, 'l');
+  g.shade();
+  // The pole, and the lamp hung from its hook.
+  g.line(6, 21, 18, 4, 'b', true).line(7, 21, 19, 4, 'd', true);
+  g.line(19, 3, 21, 3, 'i', true).set(21, 4, 'i', true);
+  g.rect(20, 5, 3, 4, 'G', true).set(21, 6, 'Y', true).set(21, 7, 'Y', true);
+  g.line(20, 9, 22, 9, 'i', true).line(20, 5, 22, 5, 'i', true);
+  g.set(11, 7, 'k', true).set(13, 7, 'k', true);
+  // Where the badge was: a ragged patch of darker cloth.
+  g.rect(10, 11, 2, 3, 'm', true).set(10, 10, 'r', true);
+  g.line(8, 15, 15, 15, 'L', true);
+  return g.outline();
+}
+
+export const UNIT_SPRITES: Record<string, () => Grid> = { warden, leech, tithe, gunner, binder, lamplighter, husk, spitter, penitent, inquisitor, pikeman, chanter, chalkMother, tapper, wren, hireling, statue, churchPike, cart, barrel };
 
 // ---- Tiles (16×16) ---------------------------------------------------------
 

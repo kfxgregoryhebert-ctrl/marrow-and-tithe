@@ -247,6 +247,14 @@ export class BattleScene extends Phaser.Scene {
       g.lineStyle(5, 0x000000, 0.8).lineBetween(mx - 10, my - 10, mx + 10, my + 10).lineBetween(mx - 10, my + 10, mx + 10, my - 10);
       g.lineStyle(3, C.white, 1).lineBetween(mx - 9, my - 9, mx + 9, my + 9).lineBetween(mx - 9, my + 9, mx + 9, my - 9);
     }
+    // Strikes it would turn aside: an arrow from where it would land to where it will.
+    for (const e of f.events) {
+      if (e.type !== 'strikeTurned') continue;
+      const x1 = this.cx(e.from.x), y1 = this.cy(e.from.y), x2 = this.cx(e.to.x), y2 = this.cy(e.to.y);
+      g.lineStyle(6, 0x000000, 0.8).lineBetween(x1, y1, x2, y2);
+      g.lineStyle(3, C.ichor, 1).lineBetween(x1, y1, x2, y2);
+      g.fillStyle(C.ichor, 0.25).fillRect(x2 - TILE / 2 + 4, y2 - TILE / 2 + 4, TILE - 8, TILE - 8);
+    }
     const gain = f.after.ichor - s.ichor;
     if (gain > 0) {
       const killer = f.events.find((e) => e.type === 'ichorGain') as Extract<GameEvent, { type: 'ichorGain' }> | undefined;
@@ -615,7 +623,7 @@ export class BattleScene extends Phaser.Scene {
     if (!t) return;
     const at = { x: Math.round((t.root.x - TILE / 2) / TILE), y: Math.round((t.root.y - TILE / 2) / TILE) };
     const tx = this.cx(e.target.x), ty = this.cy(e.target.y) - 6;
-    const ichor = ['slam', 'mend', 'toll'].includes(e.ability);
+    const ichor = ['slam', 'mend', 'toll', 'burst', 'takeChalk', 'flare'].includes(e.ability);
     if (ichor) this.flare(e.unit);
     switch (e.ability) {
       case 'strike':
@@ -651,6 +659,43 @@ export class BattleScene extends Phaser.Scene {
         await this.pose(e.unit, e.target, 0.15);
         await this.beam(at, e.target, C.ichor, 6, 120);
         this.burst(tx, ty, C.ichor, 10, 5);
+        break;
+      case 'bolt':
+        await this.pose(e.unit, e.target, 0.1);
+        await this.glob(at, e.target, 0xb7b0a2);
+        break;
+      case 'burst':
+        await this.pose(e.unit, e.target, 0.1);
+        await this.glob(at, e.target, C.ichor);
+        this.cameras.main.shake(120, 0.005);
+        this.ring(tx, ty, C.ichor, 8, 70, 6);
+        this.burst(tx, ty, C.ichor, 14, 7);
+        break;
+      case 'hush':
+        await this.pose(e.unit, e.target, 0);
+        this.motes(at, e.target, C.quiet);
+        for (let i = 0; i < 2; i++) this.time.delayedCall((200 + i * 140) * this.speed, () => this.ring(tx, ty, C.quiet, 34, 8, 3));
+        await this.wait(260);
+        break;
+      case 'takeChalk':
+        await this.pose(e.unit, e.target, 0);
+        this.motes(e.target, at, C.quiet);
+        await this.wait(260);
+        break;
+      case 'pole':
+        await this.pose(e.unit, e.target, 0.4);
+        await this.beam(at, e.target, 0x8a7a63, 3, 40);
+        this.burst(tx, ty, C.ichor, 4, 3);
+        break;
+      case 'turn':
+        await this.pose(e.unit, e.target, 0);
+        this.ring(tx, ty, C.ichor, 6, 30, 3);
+        break;
+      case 'flare':
+        await this.pose(e.unit, e.target, 0);
+        await this.glob(at, e.target, 0xffe08a);
+        this.ring(tx, ty, 0xffe08a, 10, 80, 6);
+        this.burst(tx, ty, 0xffe08a, 14, 6);
         break;
     }
     await this.wait(60);
@@ -726,6 +771,24 @@ export class BattleScene extends Phaser.Scene {
         case 'ability':
           await this.playAbility(e);
           break;
+        case 'hushed': {
+          const t = this.tokens.get(e.unit);
+          if (t) this.floatText(t.root.x, t.root.y - 30, 'Hushed', '#e6d8fb');
+          break;
+        }
+        case 'strikeTurned': {
+          // The blow is knocked aside: a spark slides from the old target to the new.
+          const fx = this.cx(e.from.x), fy = this.cy(e.from.y) - 6;
+          this.floatText(fx, fy - 20, 'Turned', '#f0b72f');
+          await this.glob(e.from, e.to, C.ichor);
+          break;
+        }
+        case 'snuffed': {
+          const x = this.cx(e.at.x), y = this.cy(e.at.y) - 6;
+          this.floatText(x, y - 20, 'Put out', '#ffe08a');
+          this.dust(x, y);
+          break;
+        }
         case 'warded': {
           const t = this.tokens.get(e.unit);
           if (t) this.floatText(t.root.x, t.root.y - 30, 'The beads hold', '#e6d8fb');

@@ -1,9 +1,9 @@
 // The campaign layer: the company between battles, following the Act 1 script in act1.ts.
 // Pure TypeScript, like the rest of src/core. Numbers live in CAMPAIGN below and are
 // recorded in the Combat Rules Sheet's campaign section.
-import { ACT_1, BRANCHES, EVENTS, OPTIONAL_TITLES, STORY, STORY_MEMBERS, type BranchId, type EventId, type Faction, type Protected, type Step, type StoryId, type StoryMemberId } from './act1';
+import { ACT_1, BRANCHES, CLASS_UNLOCKS, EVENTS, OPTIONAL_TITLES, STORY, STORY_MEMBERS, type BranchId, type EventId, type Faction, type Protected, type Step, type StoryId, type StoryMemberId } from './act1';
 import type { BattleOptions, Scenario } from './battle';
-import { RULES, SQUAD } from './data';
+import { BASE_CLASSES, RULES, SQUAD } from './data';
 import { MAPS, type BattleMap } from './scenarios';
 import { TRAITS, WOUNDS, mergeMods, type TraitId, type WoundId } from './traits';
 import type { BattleState, EnemyKind, Objective, SquadKind } from './types';
@@ -38,7 +38,7 @@ export const CAMPAIGN = {
   recruitCost: 2,
   relicHp: 2,
   shadowBattles: 2,
-  rosterSize: 3,
+  rosterSize: 4,
   maxTrust: 3,
   /** Recruits waiting at the gate to choose from. */
   candidates: 3,
@@ -151,6 +151,8 @@ export interface CampaignState {
   relics: string[];
   /** Recruits waiting at the gate. */
   candidates: Member[];
+  /** Classes the story has opened beyond the first three, in the order they opened. */
+  unlocked?: SquadKind[];
   /** Dread added at the start of the current battle by traits and wounds, taken off again afterwards. */
   battleDread?: Record<number, number>;
   offers: Contract[];
@@ -236,6 +238,9 @@ const KEEPSAKES: Record<SquadKind, string[]> = {
   warden: ['cracked buckler', 'knucklebone charm', 'dented helm'],
   leech: ['glass lancet', 'bloodied apron', 'leech jar'],
   tithe: ['ledger hook', 'rusted chain link', 'tally stick'],
+  gunner: ['spent bolt-case', 'scaffold rope', 'powder horn'],
+  binder: ['chalk stub', 'hymn ribbon', 'cracked prayer slate'],
+  lamplighter: ['lamp-wick', 'snuffer', 'cut Lantern badge'],
 };
 
 export type ShownFaction = 'church' | 'barons' | 'pilgrims';
@@ -380,10 +385,26 @@ function join(c: CampaignState, m: Member) {
   c.members.push(m);
 }
 
-/** Fresh faces at the gate: one of each class, each with a trait. */
+/** The classes the company can sign: the first three, then those the story has opened. */
+export function openClasses(c: CampaignState): SquadKind[] {
+  return [...BASE_CLASSES, ...(c.unlocked ?? [])];
+}
+
+/** Fresh faces at the gate: one of each open class, each with a trait. */
 export function refreshCandidates(c: CampaignState): void {
   c.candidates = [];
-  for (const k of (['warden', 'leech', 'tithe'] as SquadKind[]).slice(0, CAMPAIGN.candidates)) c.candidates.push(newMember(c, k));
+  for (const k of openClasses(c)) c.candidates.push(newMember(c, k));
+}
+
+/** After a story choice: any class whose condition now holds opens, and one of them waits at the gate. */
+function checkUnlocks(c: CampaignState): void {
+  for (const u of CLASS_UNLOCKS) {
+    if (c.unlocked?.includes(u.kind) || !u.when(c.flags)) continue;
+    (c.unlocked ??= []).push(u.kind);
+    const m = newMember(c, u.kind);
+    c.candidates = [m, ...c.candidates.filter((x) => x.kind !== u.kind)];
+    log(c, u.ledger(c.flags, m.name));
+  }
 }
 
 function log(c: CampaignState, text: string, struck = false) {
@@ -537,6 +558,7 @@ export function choose(c: CampaignState, index: number): boolean {
   if (e.keepsake) c.keepsake = e.keepsake;
   if (e.shadow) c.shadowed = Math.max(c.shadowed, e.shadow);
   log(c, e.ledger);
+  checkUnlocks(c);
   if (e.join) joinStoryMember(c, e.join);
   if (e.origin) {
     c.debt = e.origin.debt + Math.round(rand(c) * 40) - 20;
@@ -972,8 +994,10 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
   if (c.shadowed > 0) c.shadowed--;
 
   for (const m of c.members) {
-    m.hp = Math.min(m.maxHp, m.hp + Math.ceil(m.maxHp * CAMPAIGN.restHealFraction));
-    m.dread = Math.max(0, m.dread - CAMPAIGN.restDreadRecovery);
+    // Whoever sat this battle out at the gate gets a full rest: every HP back and no Dread.
+    const benched = !b.units.some((u) => u.memberId === m.id);
+    m.hp = benched ? m.maxHp : Math.min(m.maxHp, m.hp + Math.ceil(m.maxHp * CAMPAIGN.restHealFraction));
+    m.dread = benched ? 0 : Math.max(0, m.dread - CAMPAIGN.restDreadRecovery);
   }
 
   report.back = c.members.filter((m) => b.units.some((u) => u.memberId === m.id)).map((m) => ({ name: m.name, kind: m.kind, hp: m.hp, maxHp: m.maxHp, dread: m.dread }));

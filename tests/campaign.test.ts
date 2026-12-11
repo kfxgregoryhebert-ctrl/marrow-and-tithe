@@ -1,5 +1,5 @@
 import { RULES } from '../src/core/data';
-import { ACT_1, STORY } from '../src/core/act1';
+import { ACT_1, EVENTS, STORY } from '../src/core/act1';
 import { createBattle, endTurn } from '../src/core/battle';
 import {
   CAMPAIGN,
@@ -13,6 +13,8 @@ import {
   skipSetup,
   sign,
   pickStarters,
+  openClasses,
+  refreshCandidates,
   currentSetup,
   treatCost,
   jobRate,
@@ -379,6 +381,9 @@ describe('the Ichor economy', () => {
 
   it('cannot recruit past a full roster', () => {
     const full = fresh(7);
+    full.ichor = 20;
+    expect(recruit(full, full.candidates[0].id)).toBe(true);
+    expect(full.members).toHaveLength(CAMPAIGN.rosterSize);
     expect(recruit(full, full.candidates[0].id)).toBe(false);
   });
 });
@@ -807,5 +812,63 @@ describe("the founder's background", () => {
     advanceTo(c, 'event', 'pennLedger');
     choose(c, 2);
     expect(charterLines(c)[0]).toMatch(/50 marks/);
+  });
+});
+
+describe('classes opened by the story', () => {
+  const at = (c: CampaignState, id: string) => {
+    for (let i = 0; i < 40 && currentEvent(c) !== id; i++) {
+      const st = currentStep(c);
+      if (st?.kind === 'event') choose(c, 0);
+      else return false;
+    }
+    return currentEvent(c) === id;
+  };
+
+  it('the company starts with the first three classes only, and holds four', () => {
+    const c = newCampaign(5);
+    expect(openClasses(c)).toEqual(['warden', 'leech', 'tithe']);
+    expect(c.starters!.every((m) => ['warden', 'leech', 'tithe'].includes(m.kind))).toBe(true);
+    expect(CAMPAIGN.rosterSize).toBe(4);
+  });
+
+  it('keeping Coyle\'s secret sends a Scaffold-Gunner to the gate', () => {
+    const c = newCampaign(5);
+    skipSetup(c);
+    c.flags.tookBribe = false;
+    // Jump straight to the skim scene.
+    c.step = ACT_1.findIndex((s) => s.kind === 'event' && s.id === 'skim');
+    const bribe = EVENTS.skim.choices.findIndex((x) => x.effect.flag === 'tookBribe');
+    choose(c, bribe);
+    expect(c.unlocked).toEqual(['gunner']);
+    expect(c.candidates[0].kind).toBe('gunner');
+    expect(c.ledger.some((l) => l.text.includes('Scaffold-Gunners can now be signed'))).toBe(true);
+    refreshCandidates(c);
+    expect(c.candidates.map((m) => m.kind)).toContain('gunner');
+  });
+
+  it('reporting Coyle opens nothing unless the Tally held his holdfast', () => {
+    const c = newCampaign(6);
+    skipSetup(c);
+    c.step = ACT_1.findIndex((s) => s.kind === 'event' && s.id === 'skim');
+    choose(c, EVENTS.skim.choices.findIndex((x) => x.effect.flag === 'reportedCoyle'));
+    expect(c.unlocked ?? []).toEqual([]);
+    const d = newCampaign(6);
+    skipSetup(d);
+    d.flags.roadHoldfast = true;
+    d.step = ACT_1.findIndex((s) => s.kind === 'event' && s.id === 'skim');
+    choose(d, EVENTS.skim.choices.findIndex((x) => x.effect.flag === 'reportedCoyle'));
+    expect(d.unlocked).toEqual(['gunner']);
+  });
+
+  it('sparing the Chalk Mother opens the Chalk-Binder; the leak opens the Lamplighter', () => {
+    const c = newCampaign(7);
+    skipSetup(c);
+    c.step = ACT_1.findIndex((s) => s.kind === 'event' && s.id === 'motherFate');
+    choose(c, EVENTS.motherFate.choices.findIndex((x) => x.effect.flag === 'motherSpared'));
+    expect(c.unlocked).toEqual(['binder']);
+    expect(at(c, 'leak')).toBe(true);
+    choose(c, EVENTS.leak.choices.findIndex((x) => !x.when || x.when(c.flags)));
+    expect(c.unlocked).toEqual(['binder', 'lamplighter']);
   });
 });

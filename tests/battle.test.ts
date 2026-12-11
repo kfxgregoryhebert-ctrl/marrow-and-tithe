@@ -5,7 +5,7 @@ import { dangerZone, planEnemies, strikeTargetsFrom } from '../src/core/enemyAI'
 import { DEFAULT_SEED, RIB_HOLLOW } from '../src/core/scenarios';
 import type { BattleState, EnemyKind, SquadKind, Unit } from '../src/core/types';
 
-const SQUAD_CH: Record<string, SquadKind> = { W: 'warden', L: 'leech', T: 'tithe' };
+const SQUAD_CH: Record<string, SquadKind> = { W: 'warden', L: 'leech', T: 'tithe', G: 'gunner', B: 'binder', A: 'lamplighter' };
 const ENEMY_CH: Record<string, EnemyKind> = { H: 'husk', S: 'spitter', P: 'penitent', I: 'inquisitor', K: 'pikeman', C: 'chanter', M: 'chalkMother' };
 
 /** Build a scenario from a picture: . floor, # wall, O pit, W/L/T squad, H/S/P/I enemies. */
@@ -598,5 +598,102 @@ describe('battle Ichor', () => {
     w.ap = 2;
     performAbility(s, w.id, 'strike', { x: other.x, y: other.y });
     expect(s.ichor).toBe(RULES.ichorPool);
+  });
+});
+
+describe('the classes the story opens', () => {
+  const strike = (s: BattleState, e: Unit, target: { x: number; y: number }, damage = 2) =>
+    s.strikes.push({ by: e.id, from: { x: e.x, y: e.y }, target, damage, quieting: 0 });
+
+  it('Bolt fires over people at 2–5 tiles, hits for 1 and knocks the target back', () => {
+    const s = battle(['GHH...', '......', '#.....']);
+    const g = first(s, 'gunner');
+    expect(abilityTargets(s, g.id, 'bolt')).toContainEqual({ x: 2, y: 0 });
+    expect(abilityTargets(s, g.id, 'bolt')).not.toContainEqual({ x: 1, y: 0 });
+    performAbility(s, g.id, 'bolt', { x: 2, y: 0 });
+    const far = s.units.find((u) => u.kind === 'husk' && u.x === 3)!;
+    expect(far.hp).toBe(3);
+  });
+
+  it('Bolt stops at walls', () => {
+    const s = battle(['G#H...', '......', '.....H']);
+    expect(abilityTargets(s, first(s, 'gunner').id, 'bolt')).not.toContainEqual({ x: 2, y: 0 });
+  });
+
+  it('Burst Shell hits the target for 3 and everyone next to it for 1, friends too', () => {
+    const s = battle(['G..P..', '...W..', '.....H']);
+    const g = first(s, 'gunner');
+    const before = s.ichor;
+    performAbility(s, g.id, 'burst', { x: 3, y: 0 });
+    expect(first(s, 'penitent').hp).toBe(4);
+    expect(first(s, 'warden').hp).toBe(11);
+    expect(s.ichor).toBe(before - 1);
+  });
+
+  it('Hush takes the strike back and holds the enemy still for one enemy turn', () => {
+    const s = battle(['B.H...', '......', '...W..']);
+    const b = first(s, 'binder');
+    const h = first(s, 'husk');
+    strike(s, h, { x: 1, y: 0 });
+    performAbility(s, b.id, 'hush', { x: 2, y: 0 });
+    expect(s.strikes).toHaveLength(0);
+    endTurn(s);
+    expect([h.x, h.y]).toEqual([2, 0]);
+    expect(h.hushed).toBe(false);
+    endTurn(s);
+    expect([h.x, h.y]).not.toEqual([2, 0]);
+  });
+
+  it('Hush cannot hold the Chalk Mother', () => {
+    const s = battle(['B.M...', '......', '......']);
+    expect(abilityTargets(s, first(s, 'binder').id, 'hush')).toHaveLength(0);
+  });
+
+  it('Take the Chalk moves up to 2 Quieting from an ally onto the Binder, plus the Ichor\'s own', () => {
+    const s = battle(['B.W...', '......', '.....H']);
+    const b = first(s, 'binder');
+    const w = first(s, 'warden');
+    w.quieting = 3;
+    expect(abilityTargets(s, b.id, 'takeChalk')).toEqual([{ x: 2, y: 0 }]);
+    performAbility(s, b.id, 'takeChalk', { x: 2, y: 0 });
+    expect(w.quieting).toBe(1);
+    expect(b.quieting).toBe(3);
+    // Full up: she can take no more.
+    w.quieting = 2;
+    expect(abilityTargets(s, b.id, 'takeChalk')).toHaveLength(0);
+  });
+
+  it('Turn the Blow moves a strike one tile further on, where it can hit another enemy', () => {
+    const s = battle(['AHWH..', '......', '......']);
+    const a = first(s, 'lamplighter');
+    const [h1, h2] = s.units.filter((u) => u.kind === 'husk');
+    strike(s, h1, { x: 2, y: 0 }, 2);
+    performAbility(s, a.id, 'turn', { x: 1, y: 0 });
+    expect(s.strikes[0].target).toEqual({ x: 3, y: 0 });
+    endTurn(s);
+    expect(first(s, 'warden').hp).toBe(12);
+    expect(h2.hp).toBe(2);
+  });
+
+  it('Turn the Blow into a wall or off the edge loses the strike', () => {
+    const s = battle(['A.....', 'H.....', 'W.....']);
+    const a = first(s, 'lamplighter');
+    const h = first(s, 'husk');
+    strike(s, h, { x: 0, y: 2 });
+    performAbility(s, a.id, 'turn', { x: 0, y: 1 });
+    expect(s.strikes).toHaveLength(0);
+  });
+
+  it('Flare burns enemies on and beside a tile, takes their strikes and puts out a dashed circle', () => {
+    const s = battle(['A.....', '..HH..', '....W.']);
+    const a = first(s, 'lamplighter');
+    const [h1, h2] = s.units.filter((u) => u.kind === 'husk');
+    strike(s, h2, { x: 4, y: 2 });
+    s.spawns.push({ at: { x: 2, y: 0 }, kind: 'husk' });
+    performAbility(s, a.id, 'flare', { x: 2, y: 1 });
+    expect(h1.hp).toBe(3);
+    expect(h2.hp).toBe(3);
+    expect(s.strikes).toHaveLength(0);
+    expect(s.spawns).toHaveLength(0);
   });
 });

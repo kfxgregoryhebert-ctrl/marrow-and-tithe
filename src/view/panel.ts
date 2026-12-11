@@ -1,5 +1,5 @@
 // The side panel, status bar and end screen, rendered as plain DOM from the controller.
-import { unitById } from '../core/board';
+import { unitAt, unitById } from '../core/board';
 import { ABILITIES, ENEMIES, NEUTRALS, RULES, SQUAD, unitName } from '../core/data';
 import { bossOf, enemiesRemaining } from '../core/battle';
 import { abilityTargets } from '../core/battle';
@@ -107,6 +107,8 @@ function forecastText(ctl: Controller, f: { events: GameEvent[]; after: BattleSt
       if (d > 0) bits.push(`heals ${d}`);
       if (a.x !== u.x || a.y !== u.y) bits.push('is moved');
       if (a.quieting > u.quieting) bits.push(`Quieting ${a.quieting}`);
+      if (a.quieting < u.quieting) bits.push(`sheds Quieting (${a.quieting})`);
+      if (a.hushed && !u.hushed) bits.push('is held still');
     }
     if (bits.length) parts.push(`${esc(nameOf(ctl, s, u.id))} ${bits.join(', ')}`);
   }
@@ -114,6 +116,9 @@ function forecastText(ctl: Controller, f: { events: GameEvent[]; after: BattleSt
   if (calmer.length > 1) parts.push('the squad steadies (Dread −1)');
   else if (calmer.length) parts.push(`${esc(nameOf(ctl, s, calmer[0].id))} Dread −${calmer[0].dread - f.after.units.find((x) => x.id === calmer[0].id)!.dread}`);
   const cancelled = s.strikes.filter((st) => !f.after.strikes.some((x) => x.by === st.by) && !unitById(f.after, st.by)?.dead).length;
+  for (const e of f.events) if (e.type === 'strikeTurned') parts.push(`${esc(nameOf(ctl, s, e.by))}'s strike moves a tile${unitAt(f.after, e.to) ? ` onto ${esc(nameOf(ctl, s, unitAt(f.after, e.to)!.id))}` : ', onto empty ground'}`);
+  const snuffed = f.events.filter((e) => e.type === 'snuffed').length;
+  if (snuffed) parts.push(snuffed === 1 ? 'a dashed circle is put out' : `${snuffed} dashed circles are put out`);
   if (cancelled) parts.push(`${cancelled === 1 ? 'a strike is' : `${cancelled} strikes are`} cancelled`);
   if (f.after.ichor > s.ichor) parts.push(`<b>+${f.after.ichor - s.ichor} Ichor</b>`);
   if (f.after.phase === 'won') parts.push('<b>the battle is won</b>');

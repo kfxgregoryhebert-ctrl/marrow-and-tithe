@@ -55,7 +55,13 @@ export const SQUAD: Record<SquadKind, UnitDef & { role: string; abilities: Abili
   warden: { name: 'Bone-Warden', hp: 12, move: 3, role: 'Front line, shoves enemies into pits', abilities: ['strike', 'shove', 'slam'] },
   leech: { name: 'Leechwright', hp: 9, move: 3, role: 'Healer, drains to stay alive', abilities: ['drain', 'mend'] },
   tithe: { name: 'Tithe-Collector', hp: 10, move: 4, role: 'Hooks enemies across the board', abilities: ['hook', 'lash', 'toll'] },
+  gunner: { name: 'Scaffold-Gunner', hp: 8, move: 3, role: 'Shoots over heads from range; weak up close', abilities: ['bolt', 'burst'] },
+  binder: { name: 'Chalk-Binder', hp: 9, move: 3, role: 'Pins enemies in place and takes the Quiet from friends', abilities: ['hush', 'takeChalk'] },
+  lamplighter: { name: 'Lamplighter', hp: 9, move: 3, role: 'Turns enemy blows aside and puts out what claws up', abilities: ['pole', 'turn', 'flare'] },
 };
+
+/** The three classes every company starts with. The others join through the story. */
+export const BASE_CLASSES: SquadKind[] = ['warden', 'leech', 'tithe'];
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   husk: { name: 'Husk', hp: 4, move: 3, damage: 2, reach: 'melee', blurb: 'Shambling dead. Moves 3, hits an adjacent tile for 2.' },
@@ -85,6 +91,13 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   hook: { name: 'Hook', ichor: 0, description: 'Enemy 2–4 tiles away in a line takes 1 and is dragged to you. Over a pit, it falls.' },
   lash: { name: 'Lash', ichor: 0, description: 'Adjacent enemy takes 2.' },
   toll: { name: 'Blood Toll', ichor: 1, description: 'Enemy up to 4 tiles away in a line takes 4.' },
+  bolt: { name: 'Bolt', ichor: 0, description: 'Enemy 2–5 tiles away in a line takes 1 and is knocked back 1, losing its strike. Fires over people, not walls.' },
+  burst: { name: 'Burst Shell', ichor: 1, description: 'Enemy 2–5 tiles away in a line takes 3; everyone next to it takes 1, friends too.' },
+  hush: { name: 'Hush', ichor: 0, description: 'Enemy within 2 tiles takes 1, loses its strike and cannot move next enemy turn. Not the heavy.' },
+  takeChalk: { name: 'Take the Chalk', ichor: 1, description: 'Ally within 3 tiles sheds up to 2 Quieting onto the Binder. She never takes enough to go past 3.' },
+  pole: { name: 'Lamp-Pole', ichor: 0, description: 'Enemy 1–2 tiles away in a line takes 2.' },
+  turn: { name: 'Turn the Blow', ichor: 0, description: 'An enemy strike within 4 tiles lands 1 tile further on. Into a wall or off the edge, it is lost.' },
+  flare: { name: 'Flare', ichor: 1, description: 'Pick a tile within 4: enemies on it and next to it take 1 and lose their strikes; a dashed circle there is put out.' },
 };
 
 /** People to protect. Enemies can strike them; they never move or act. */

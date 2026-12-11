@@ -1,7 +1,7 @@
 // What each squad ability can target and what it does. Numbers come from data.ts.
-import { DIRS, dist, inBounds, living, neighbours, tileAt, unitAt } from './board';
+import { DIRS, dist, inBounds, living, neighbours, samePos, tileAt, unitAt, unitById } from './board';
 import { RULES } from './data';
-import { damage, drag, heal, push, type Ctx } from './effects';
+import { addQuieting, damage, drag, heal, isHeavy, push, type Ctx } from './effects';
 import type { AbilityId, BattleState, Pos, Unit } from './types';
 
 /** Damage an attack by `u` deals to whoever stands at `p`: base, plus Quieting, trait and wound modifiers. */
@@ -35,6 +35,38 @@ export function lineTargets(s: BattleState, u: Unit, min: number, max: number): 
   }
   return out;
 }
+
+/** Enemies in a straight line from `u`, between min and max tiles, fired over people: only walls stop it. */
+export function arcTargets(s: BattleState, u: Unit, min: number, max: number): Pos[] {
+  const out: Pos[] = [];
+  for (const d of DIRS) {
+    for (let i = 1; i <= max; i++) {
+      const p = { x: u.x + d.x * i, y: u.y + d.y * i };
+      if (!inBounds(s, p) || tileAt(s, p) === 'wall') break;
+      if (i >= min && unitAt(s, p)?.side === 'enemy') out.push(p);
+    }
+  }
+  return out;
+}
+
+/** Take back an enemy's declared strike. */
+function cancelStrike(c: Ctx, e: Unit): void {
+  if (!c.s.strikes.some((st) => st.by === e.id)) return;
+  c.s.strikes = c.s.strikes.filter((st) => st.by !== e.id);
+  c.events.push({ type: 'strikeCancelled', by: e.id });
+}
+
+/** The way a strike travels: from the striker toward its target, along the longer axis. */
+export function strikeHeading(from: Pos, to: Pos): Pos {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  return Math.abs(dx) >= Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
+}
+
+/** How much Quieting a Chalk-Binder can take on: never enough, with the Ichor's own, to take her past 3. */
+const chalkRoom = (u: Unit) => Math.max(0, RULES.maxQuieting - 2 - u.quieting);
+
+/** A tile and the four around it: the Flare's light. */
+const plus = (p: Pos): Pos[] => [{ x: p.x, y: p.y }, ...neighbours(p)];
 
 const away = (from: Unit, target: Unit) => [Math.sign(target.x - from.x), Math.sign(target.y - from.y)] as const;
 
@@ -98,5 +130,94 @@ export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
   toll: {
     targets: (s, u) => lineTargets(s, u, 1, 4),
     apply: (c, u, p) => hit(c, u, p, 4, true),
+  },
+  bolt: {
+    targets: (s, u) => arcTargets(s, u, 2, 5),
+    apply: (c, u, p) => {
+      const t = unitAt(c.s, p);
+      if (!t) return;
+      hit(c, u, p, 1);
+      if (!t.dead) push(c, t, ...away(u, t));
+    },
+  },
+  burst: {
+    targets: (s, u) => arcTargets(s, u, 2, 5),
+    apply: (c, u, p) => {
+      hit(c, u, p, 3, true);
+      // The shell bursts: shrapnel for everyone around it, whichever side.
+      for (const q of neighbours(p)) damage(c, unitAt(c.s, q), 1);
+    },
+  },
+  hush: {
+    targets: (s, u) => living(s, 'enemy').filter((e) => dist(e, u) <= 2 && !isHeavy(e)).map((e) => ({ x: e.x, y: e.y })),
+    apply: (c, u, p) => {
+      const e = unitAt(c.s, p);
+      if (!e) return;
+      hit(c, u, p, 1);
+      if (e.dead) return;
+      cancelStrike(c, e);
+      e.hushed = true;
+      c.events.push({ type: 'hushed', unit: e.id });
+    },
+  },
+  takeChalk: {
+    targets: (s, u) => (chalkRoom(u) > 0 ? living(s, 'squad').filter((a) => a.id !== u.id && a.quieting > 0 && dist(a, u) <= 3).map((a) => ({ x: a.x, y: a.y })) : []),
+    apply: (c, u, p) => {
+      const a = unitAt(c.s, p);
+      if (!a) return;
+      const n = Math.min(2, a.quieting, chalkRoom(u));
+      a.quieting -= n;
+      c.events.push({ type: 'quieting', unit: a.id, level: a.quieting });
+      addQuieting(c, u, n);
+    },
+  },
+  pole: {
+    targets: (s, u) => lineTargets(s, u, 1, 2),
+    apply: (c, u, p) => hit(c, u, p, 2),
+  },
+  turn: {
+    targets: (s, u) =>
+      s.strikes
+        .map((st) => unitById(s, st.by))
+        .filter((e): e is Unit => !!e && !e.dead && dist(e, u) <= 4)
+        .map((e) => ({ x: e.x, y: e.y })),
+    apply: (c, _u, p) => {
+      const e = unitAt(c.s, p);
+      const st = e && c.s.strikes.find((k) => k.by === e.id);
+      if (!e || !st) return;
+      const d = strikeHeading(st.from, st.target);
+      const to = { x: st.target.x + d.x, y: st.target.y + d.y };
+      if (!inBounds(c.s, to) || tileAt(c.s, to) === 'wall' || samePos(to, st.from)) {
+        cancelStrike(c, e);
+        return;
+      }
+      c.events.push({ type: 'strikeTurned', by: e.id, from: st.target, to });
+      st.target = to;
+      if (st.area) st.area = st.area.map((q) => ({ x: q.x + d.x, y: q.y + d.y }));
+    },
+  },
+  flare: {
+    targets: (s, u) => {
+      const out: Pos[] = [];
+      for (let y = u.y - 4; y <= u.y + 4; y++)
+        for (let x = u.x - 4; x <= u.x + 4; x++) {
+          const p = { x, y };
+          if (!inBounds(s, p) || dist(p, u) > 4 || tileAt(s, p) === 'wall') continue;
+          const lit = plus(p);
+          if (lit.some((q) => unitAt(s, q)?.side === 'enemy' || s.spawns.some((sp) => samePos(sp.at, q)))) out.push(p);
+        }
+      return out;
+    },
+    apply: (c, u, p) => {
+      const lit = plus(p);
+      for (const q of lit) {
+        const e = unitAt(c.s, q);
+        if (e?.side !== 'enemy') continue;
+        hit(c, u, q, 1, true);
+        if (!e.dead) cancelStrike(c, e);
+      }
+      for (const sp of c.s.spawns.filter((sp) => lit.some((q) => samePos(q, sp.at)))) c.events.push({ type: 'snuffed', at: sp.at });
+      c.s.spawns = c.s.spawns.filter((sp) => !lit.some((q) => samePos(q, sp.at)));
+    },
   },
 };

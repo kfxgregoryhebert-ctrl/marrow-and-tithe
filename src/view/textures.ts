@@ -41,6 +41,21 @@ const DRAW: Record<UnitKind, Draw> = {
     g.lineStyle(s(3), DARK).strokeCircle(s(15), s(15), s(5.5));
     g.beginPath().arc(s(22), s(25), s(5), Math.PI * 1.2, Math.PI * 0.6, false).strokePath();
   },
+  gunner: (g) => {
+    g.fillStyle(BONE).lineStyle(s(2), DARK).fillCircle(s(20), s(20), s(15)).strokeCircle(s(20), s(20), s(15));
+    g.fillStyle(DARK).fillRect(s(8), s(17), s(24), s(5));
+    g.fillStyle(ICHOR).fillCircle(s(30), s(19.5), s(2.5));
+  },
+  binder: (g) => {
+    g.fillStyle(CHALK).lineStyle(s(2), DARK).fillCircle(s(20), s(20), s(15)).strokeCircle(s(20), s(20), s(15));
+    g.lineStyle(s(3), RUST).lineBetween(s(8), s(24), s(32), s(24));
+    g.fillStyle(BRUISE).fillCircle(s(20), s(15), s(4));
+  },
+  lamplighter: (g) => {
+    g.fillStyle(BONE).lineStyle(s(2), DARK).fillCircle(s(20), s(20), s(15)).strokeCircle(s(20), s(20), s(15));
+    g.lineStyle(s(3), DARK).lineBetween(s(12), s(32), s(26), s(10));
+    g.fillStyle(ICHOR).fillCircle(s(27), s(12), s(4));
+  },
   husk: (g) => {
     g.fillStyle(0x8a6a7f).lineStyle(s(2), BRUISE_DARK);
     g.fillRoundedRect(s(14), s(26), s(12), s(9), s(2)).strokeRoundedRect(s(14), s(26), s(12), s(9), s(2));

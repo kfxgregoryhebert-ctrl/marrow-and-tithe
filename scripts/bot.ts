@@ -15,6 +15,7 @@ import {
   deferTithe,
   payTitheBlood,
   recruit,
+  fielded,
   tonic,
   tonicCost,
   CAMPAIGN,
@@ -171,13 +172,15 @@ export function playCampaign(seed: number) {
       else run(c, 'optional', c.offers[0].id, battles);
     } else if (st.kind === 'tithe') {
       if (c.ichor >= tithe(c)) payTitheIchor(c);
-      else if (c.members.length > 2) payTitheBlood(c, [...c.members].reverse().find((m) => m.trait !== 'faithless')?.id ?? -1);
-      else if (!deferTithe(c)) {
+      else if (c.members.length > 2 && payTitheBlood(c, [...c.members].reverse().find((m) => m.trait !== 'faithless')?.id ?? -1)) {
+        /* paid in blood */
+      } else if (!deferTithe(c)) {
         if (c.members.length > 1) payTitheBlood(c, [...c.members].reverse().find((m) => m.trait !== 'faithless')?.id ?? -1);
         else break;
       }
     } else run(c, st.id, c.offers[0].id, battles);
   }
+  if (process.env.BOT_DEBUG) console.log(c.titheDue, c.members.map((m) => [m.name, m.trait]));
   return { phase: c.phase, members: c.members.length, ichor: c.ichor, step: currentStep(c), tithe: tithe(c), battles };
 }
 
@@ -185,11 +188,18 @@ export function playCampaign(seed: number) {
 function shop(c: CampaignState) {
   if (c.phase !== 'gate') return;
   const reserve = currentStep(c)?.kind === 'tithe' ? tithe(c) : 0;
-  while (c.members.length < CAMPAIGN.rosterSize && c.candidates.length && c.ichor - CAMPAIGN.recruitCost >= Math.min(reserve, 2)) {
+  // BOT_FILL=squad only replaces the fallen; by default the bot fills the whole roster.
+  const cap = process.env.BOT_FILL === 'squad' ? CAMPAIGN.squadSize : CAMPAIGN.rosterSize;
+  while (c.members.length < cap && c.candidates.length && c.ichor - CAMPAIGN.recruitCost >= Math.min(reserve, 2)) {
     if (!recruit(c, c.candidates[0].id)) break;
   }
   for (const m of [...c.members].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)) {
     if (m.hp / m.maxHp < 0.6 && c.ichor - tonicCost(m) >= reserve) tonic(c, m.id);
+  }
+  // With more members than places, the most hurt sits the next battle out and rests.
+  if (c.members.length > CAMPAIGN.squadSize) {
+    const fit = [...c.members].sort((a, b) => b.hp / b.maxHp - b.dread * 0.1 - (a.hp / a.maxHp - a.dread * 0.1));
+    for (const m of c.members) m.inSquad = fit.indexOf(m) < CAMPAIGN.squadSize;
   }
 }
 
@@ -249,6 +259,15 @@ function storyRates(games: number) {
           finishBattle(c, b);
         }
       }
+      // BOT_SQUAD=gunner,leech,tithe swaps the squad's classes, to try the classes the story opens.
+      if (process.env.BOT_SQUAD) {
+        const kinds = process.env.BOT_SQUAD.split(',') as SquadKind[];
+        fielded(c).forEach((m, i) => {
+          if (!kinds[i]) return;
+          m.kind = kinds[i];
+          m.hp = m.maxHp = SQUAD[kinds[i]].hp;
+        });
+      }
       const t = takeContract(c, (c.offers.find((o) => o.story === id) ?? c.offers[0]).id)!;
       const b = createBattle(t.scenario, t.seed, t.options).state;
       const before = living(b, 'squad').length;
@@ -281,6 +300,7 @@ for (let g = 0; g < games; g++) {
   try {
     const r = playCampaign(5000 + g);
     const key = r.phase === 'complete' ? 'completed' : r.phase === 'over' ? 'company lost' : `stopped at ${r.phase}`;
+    if (process.env.BOT_WHY && r.phase !== 'complete') console.log(`  seed ${5000 + g}: ${key} at ${JSON.stringify(r.step)} members ${r.members} ichor ${r.ichor} tithe ${r.tithe}`);
     outcomes[key] = (outcomes[key] ?? 0) + 1;
     if (r.phase === 'complete') ends += r.members;
   } catch (e) {

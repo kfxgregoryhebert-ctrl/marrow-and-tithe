@@ -66,16 +66,17 @@ function recruitCard(c: CampaignState, open: number): string {
     <div class="member-body">
       <p class="trait">Desperate souls wait at the gate.${relic ? ` The next to sign carries the ${esc(relic)}.` : ''}</p>
       <div class="recruits">${c.candidates
-        .map((m) => `<div class="candidate"><div class="who-row"><img class="portrait small" src="${spriteUrl(m.kind)}" alt="" width="36" height="36"><div><b>${esc(m.name)}</b>, ${SQUAD[m.kind].name}</div></div><p class="trait"><b>${TRAITS[m.trait].name}.</b> ${esc(TRAITS[m.trait].origin)} ${esc(TRAITS[m.trait].effect)}</p><button class="btn small" type="button" data-recruit="${m.id}" ${can ? '' : 'disabled'}>Sign ${esc(m.name.split(' ')[0])} · ${recruitCost(c)} Ichor</button></div>`)
+        .map((m) => `<div class="candidate"><div class="who-row"><img class="portrait small" src="${spriteUrl(m.kind)}" alt="" width="36" height="36"><div><b>${esc(m.name)}</b>, ${SQUAD[m.kind].name}${c.unlocked?.includes(m.kind) ? ' <span class="tag-new">New</span>' : ''}<span class="note role-note">${esc(SQUAD[m.kind].role)}</span></div></div><p class="trait"><b>${TRAITS[m.trait].name}.</b> ${esc(TRAITS[m.trait].origin)} ${esc(TRAITS[m.trait].effect)}</p><button class="btn small" type="button" data-recruit="${m.id}" ${can ? '' : 'disabled'}>Sign ${esc(m.name.split(' ')[0])} · ${recruitCost(c)} Ichor</button></div>`)
         .join('')}${c.candidates.length ? '' : '<p>No one else is waiting today.</p>'}</div>
     </div>
   </details>`;
 }
 
-const ROLE_GAPS: [SquadKind, string][] = [
-  ['leech', 'No Leechwright: no healing this battle.'],
-  ['warden', 'No Bone-Warden: no one to shove enemies into pits.'],
-  ['tithe', 'No Tithe-Collector: no hooks to pull enemies off their strikes.'],
+/** A warning when no one in the squad can do a job: the classes that can, and what goes missing. */
+const ROLE_GAPS: [SquadKind[], string][] = [
+  [['leech'], 'No Leechwright: no healing this battle.'],
+  [['warden', 'gunner'], 'No one to knock enemies into pits.'],
+  [['tithe', 'gunner', 'binder', 'lamplighter'], 'No one to stop an enemy\'s strike from a distance.'],
 ];
 
 /** Who goes into the next battle: three slots, tap a portrait to take that member out. */
@@ -88,7 +89,7 @@ function squadBar(c: CampaignState, notice: string): string {
     const inner = `<img src="${spriteUrl(m.kind)}" alt="" width="48" height="48"><span>${esc(m.name.split(' ')[0])}</span>`;
     return many ? `<button class="slot-full" type="button" data-squad="${m.id}" title="Take ${esc(m.name)} out of the squad">${inner}</button>` : `<div class="slot-full">${inner}</div>`;
   }).join('');
-  const gaps = ROLE_GAPS.filter(([k]) => !squad.some((m) => m.kind === k)).map(([, t]) => t);
+  const gaps = ROLE_GAPS.filter(([ks]) => !squad.some((m) => ks.includes(m.kind))).map(([, t]) => t);
   const waiting = c.members.length - squad.length;
   const lines = [
     notice,

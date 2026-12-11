@@ -51,6 +51,12 @@ export function describe(e: GameEvent, s: BattleState, names: Record<number, str
       return `${name(e.unit)} does not budge.`;
     case 'round':
       return `Round ${e.round}.`;
+    case 'hushed':
+      return `${name(e.unit)} is hushed: it cannot move next enemy turn.`;
+    case 'strikeTurned':
+      return `${name(e.by)}'s strike is turned aside, one tile further on.`;
+    case 'snuffed':
+      return 'The Flare puts out a dashed circle: nothing claws up there.';
     case 'warded':
       return `${name(e.unit)}'s Pilgrim beads take the Quieting instead.`;
     case 'ichorGain':

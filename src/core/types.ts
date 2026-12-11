@@ -11,7 +11,7 @@ export interface Pos {
   y: number;
 }
 
-export type SquadKind = 'warden' | 'leech' | 'tithe';
+export type SquadKind = 'warden' | 'leech' | 'tithe' | 'gunner' | 'binder' | 'lamplighter';
 export type EnemyKind = 'husk' | 'spitter' | 'penitent' | 'inquisitor' | 'pikeman' | 'chanter' | 'chalkMother' | 'hireling' | 'churchPike';
 export type NeutralKind = 'tapper' | 'wren' | 'statue' | 'cart' | 'barrel';
 export type UnitKind = SquadKind | EnemyKind | NeutralKind;
@@ -42,6 +42,8 @@ export interface Unit {
   id: number;
   /** The beads' ward has been used up this battle. */
   wardUsed?: boolean;
+  /** Hushed by a Chalk-Binder: this enemy cannot move in the next enemy phase. */
+  hushed?: boolean;
   kind: UnitKind;
   side: Side;
   x: number;
@@ -133,7 +135,14 @@ export type AbilityId =
   | 'mend'
   | 'hook'
   | 'lash'
-  | 'toll';
+  | 'toll'
+  | 'bolt'
+  | 'burst'
+  | 'hush'
+  | 'takeChalk'
+  | 'pole'
+  | 'turn'
+  | 'flare';
 
 /** Everything that happens, in order, so the view can animate it and the log can describe it. */
 export type GameEvent =
@@ -154,6 +163,9 @@ export type GameEvent =
   | { type: 'unmoved'; unit: number }
   | { type: 'valve'; at: Pos }
   | { type: 'warded'; unit: number }
+  | { type: 'hushed'; unit: number }
+  | { type: 'strikeTurned'; by: number; from: Pos; to: Pos }
+  | { type: 'snuffed'; at: Pos }
   | { type: 'ichorGain'; unit: number; amount: number }
   | { type: 'enemyMove'; unit: number; from: Pos; to: Pos }
   | { type: 'round'; round: number }
