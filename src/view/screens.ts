@@ -142,10 +142,10 @@ export interface Pane {
  */
 export function fitScreen(cls: string, head: string, tabs: string[], panes: Pane[], foot: string): string {
   return `<div class="screen fit ${cls}">
-    <header class="screen-head">${head}</header>
+    <div class="screen-head">${head}</div>
     ${tabs.length > 1 ? `<nav class="screen-tabs" role="tablist">${tabs.map((t, i) => `<button type="button" class="${i === 0 ? 'on' : ''}" data-pane-tab="${i}" role="tab" aria-selected="${i === 0}">${esc(t)}</button>`).join('')}</nav>` : ''}
     <div class="fit-body">${panes.map((p) => `<section class="card-box pane ${p.cls ?? ''} ${p.tab === 0 ? 'on' : ''}" data-pane="${p.tab}" style="grid-area:${p.area}">${p.html}</section>`).join('')}</div>
-    <footer class="fit-foot">${foot}</footer>
+    <div class="fit-foot">${foot}</div>
   </div>`;
 }
 

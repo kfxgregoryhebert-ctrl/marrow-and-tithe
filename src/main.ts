@@ -103,7 +103,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && (e.target as HTMLElement).id === 'founder-name') document.querySelector<HTMLButtonElement>('[data-sign]')?.click();
 });
 // On a phone in battle the header's links fold into a Menu button.
-const header = document.querySelector('.wrap > header')!;
+const header = document.querySelector('.site-head')!;
 const menuBtn = document.getElementById('hdr-menu')!;
 menuBtn.addEventListener('click', (e) => {
   e.stopPropagation();
