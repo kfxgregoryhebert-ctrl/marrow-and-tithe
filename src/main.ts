@@ -6,7 +6,8 @@ import { ABILITIES } from './core/data';
 import type { GameEvent } from './core/types';
 import { BattleScene, TILE } from './view/BattleScene';
 import { Controller } from './view/controller';
-import { bindPanel } from './view/panel';
+import { statusCard, bindPanel } from './view/panel';
+import { unitAt } from './core/board';
 import { SPASM_TIP } from './view/tips';
 
 const scene = new BattleScene();
@@ -130,6 +131,60 @@ scene.whenReady().then(() => {
   scene.onTileHover = (p) => {
     if (document.body.dataset.screen === 'battle') ctl.hover(p);
   };
+  // Press and hold a unit (right-click with a mouse) for everything about it, in a card by the finger.
+  const pop = document.createElement('div');
+  pop.id = 'status-pop';
+  pop.hidden = true;
+  pop.setAttribute('role', 'dialog');
+  document.body.append(pop);
+  // opening: the finger that opened it is still down. open: the next touch anywhere only closes it.
+  let popState: 'closed' | 'opening' | 'open' | 'closing' = 'closed';
+  let swallowClickUntil = 0;
+  scene.onTileHold = (p, at) => {
+    if (document.body.dataset.screen !== 'battle') return;
+    const u = unitAt(ctl.state, p);
+    const html = u ? statusCard(ctl, u.id) : '';
+    if (!html) return;
+    pop.innerHTML = html;
+    pop.hidden = false;
+    navigator.vibrate?.(12);
+    const r = pop.getBoundingClientRect();
+    const x = Math.max(8, Math.min(window.innerWidth - r.width - 8, at.x - r.width / 2));
+    const above = at.y - r.height - 28;
+    const y = above > 8 ? above : Math.min(window.innerHeight - r.height - 8, at.y + 28);
+    pop.style.left = `${x}px`;
+    pop.style.top = `${y}px`;
+    popState = 'opening';
+  };
+  const closePop = () => {
+    pop.hidden = true;
+    popState = 'closed';
+  };
+  document.addEventListener('pointerup', (e) => {
+    if (popState === 'opening') popState = 'open';
+    else if (popState === 'closing') {
+      e.stopPropagation();
+      closePop();
+      swallowClickUntil = performance.now() + 400;
+    }
+  }, true);
+  document.addEventListener('pointerdown', (e) => {
+    if (popState !== 'open') return;
+    e.stopPropagation();
+    popState = 'closing';
+  }, true);
+  document.addEventListener('click', (e) => {
+    if (performance.now() < swallowClickUntil) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !pop.hidden) closePop();
+  });
+  ctl.onChange(() => {
+    if (ctl.busy || document.body.dataset.screen !== 'battle') closePop();
+  });
   bindPanel(ctl);
   app.board = { moment: (won, ms) => scene.endMoment(won, ms), dim: (a) => scene.endDimTo(a), speed: () => scene.speed };
   const sfx = scene.onEvent;

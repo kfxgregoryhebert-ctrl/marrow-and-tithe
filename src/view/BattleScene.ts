@@ -1,7 +1,7 @@
 // Draws the board and plays GameEvents as animations. It owns no rules:
 // it reads state from the controller and reports clicked tiles back to it.
-import { ENEMIES } from '../core/data';
 import Phaser from 'phaser';
+import { ENEMIES, RULES } from '../core/data';
 import { unitById } from '../core/board';
 import type { BattleState, EnemyKind, GameEvent, Pos, Unit } from '../core/types';
 import { makeUnitTextures, TEX } from './textures';
@@ -45,6 +45,9 @@ export interface Highlights {
 interface Token {
   root: Phaser.GameObjects.Container;
   sprite: Phaser.GameObjects.Image;
+  /** The chalk creeping up a squad member's body with Quieting: a white copy of the sprite, cropped. */
+  chalk: Phaser.GameObjects.Image;
+  quieting: number;
   hp: Phaser.GameObjects.Graphics;
   badge: Phaser.GameObjects.Text;
 }
@@ -53,6 +56,8 @@ export class BattleScene extends Phaser.Scene {
   onTileClick: (p: Pos, touch: boolean) => void = () => {};
   /** The mouse moved onto another tile (null: off the board). Touch never hovers. */
   onTileHover: (p: Pos | null) => void = () => {};
+  /** A long press (touch) or right-click (mouse) on a tile, with where on screen it happened. */
+  onTileHold: (p: Pos, at: { x: number; y: number }) => void = () => {};
   private foreG!: Phaser.GameObjects.Graphics;
   private foreObjs: Phaser.GameObjects.GameObject[] = [];
   private tilesG!: Phaser.GameObjects.Graphics;
@@ -120,13 +125,46 @@ export class BattleScene extends Phaser.Scene {
       const y = Math.floor(((e.clientY - r.top) / r.height) * this.scale.height / TILE);
       return { x, y };
     };
+    // A mouse acts on press (right button: the status card). A finger acts when lifted, unless it was
+    // held down long enough to ask for the status card instead.
+    let down: { p: Pos; timer: number; held: boolean } | null = null;
+    const cancelHold = () => {
+      if (down) window.clearTimeout(down.timer);
+      down = null;
+    };
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointerdown', (e: PointerEvent) => {
       const p = tileOf(e);
-      if (p) this.onTileClick(p, e.pointerType === 'touch' || e.pointerType === 'pen');
+      if (!p) return;
+      if (e.pointerType === 'mouse') {
+        if (e.button === 2) this.onTileHold(p, { x: e.clientX, y: e.clientY });
+        else if (e.button === 0) this.onTileClick(p, false);
+        return;
+      }
+      cancelHold();
+      const at = { x: e.clientX, y: e.clientY };
+      down = { p, held: false, timer: window.setTimeout(() => {
+        if (!down) return;
+        down.held = true;
+        this.onTileHold(p, at);
+      }, 450) };
     });
+    canvas.addEventListener('pointerup', (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' || !down) return;
+      const d = down;
+      cancelHold();
+      const p = tileOf(e);
+      if (!d.held && p && p.x === d.p.x && p.y === d.p.y) this.onTileClick(p, true);
+    });
+    canvas.addEventListener('pointercancel', cancelHold);
     let hovered = '';
     canvas.addEventListener('pointermove', (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return;
+      if (e.pointerType !== 'mouse') {
+        // A finger that slides off its tile is neither a tap nor a hold.
+        const p = tileOf(e);
+        if (down && !down.held && (!p || p.x !== down.p.x || p.y !== down.p.y)) cancelHold();
+        return;
+      }
       const p = tileOf(e);
       const k = p ? `${p.x},${p.y}` : '';
       if (k === hovered) return;
@@ -179,7 +217,9 @@ export class BattleScene extends Phaser.Scene {
       t.root.setPosition(this.cx(u.x), this.cy(u.y)).setAlpha(u.side === 'squad' && u.ap < 1 && s.phase === 'player' ? 0.55 : 1).setScale(1);
       t.sprite.clearTint();
       this.drawHp(t, u);
-      const badge = u.side === 'squad' ? `${u.quieting ? 'Q' + u.quieting : ''}${u.dread >= 3 ? ' !' : ''}`.trim() : '';
+      t.quieting = u.side === 'squad' ? u.quieting : 0;
+      // Squad members' Quieting and Dread show as chalk on the body and pips under the health bar.
+      const badge = '';
       if (u.side === 'enemy') {
         // Intent: what this enemy will do next enemy phase, on its own token.
         const st = s.strikes.find((x) => x.by === u.id);
@@ -568,8 +608,9 @@ export class BattleScene extends Phaser.Scene {
     if (ring !== null) base.lineStyle(2, ring, 0.75).strokeEllipse(0, 27, TILE * 0.7, 18);
     const hp = this.add.graphics();
     const badge = this.add.text(-TILE / 2 + 4, -TILE / 2 + 3, '', { fontFamily: 'Alegreya Sans, sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#f0b72f', backgroundColor: '#000000', padding: { x: 3, y: 1 } });
-    const root = this.add.container(this.cx(u.x), this.cy(u.y), [base, sprite, hp, badge]).setDepth(10);
-    const t = { root, sprite, hp, badge };
+    const chalk = this.add.image(0, -4, this.textureFor(u)).setScale(this.tokenScale(u)).setTintFill(0xe9e2d4).setAlpha(0.85).setVisible(false);
+    const root = this.add.container(this.cx(u.x), this.cy(u.y), [base, sprite, chalk, hp, badge]).setDepth(10);
+    const t = { root, sprite, chalk, quieting: 0, hp, badge };
     this.tokens.set(u.id, t);
     return t;
   }
@@ -579,9 +620,39 @@ export class BattleScene extends Phaser.Scene {
     const w = TILE * 0.8;
     const seg = w / u.maxHp;
     const y = TILE / 2 - 9;
+    g.fillStyle(0x000000, 0.75).fillRect(-w / 2 - 2, y - 2, w + 3, 9);
     for (let i = 0; i < u.maxHp; i++) {
       const color = i < u.hp ? (u.side === 'enemy' ? C.threat : u.side === 'neutral' ? C.ichor : C.bone) : C.hpBack;
       g.fillStyle(color).fillRect(-w / 2 + i * seg, y, Math.max(1, seg - 1), 5);
+    }
+    if (u.side !== 'squad' || (!u.quieting && !u.dread)) return;
+    // Pips just above the health bar: Quieting on the left (4 slots, chalk white), Dread on the right
+    // (5 slots, violet, brighter once shaken). They show only once there is something to show.
+    const py = y - 11, pw = 9, ph = 7, gap = 3;
+    const pip = (x: number, on: boolean, col: number) => {
+      g.fillStyle(0x000000, 0.85).fillRect(x - 1, py - 1, pw + 2, ph + 2);
+      g.fillStyle(on ? col : 0x2a211d).fillRect(x, py, pw, ph);
+    };
+    if (u.quieting) for (let i = 0; i < RULES.maxQuieting; i++) pip(-w / 2 + i * (pw + gap), i < u.quieting, i === RULES.maxQuieting - 1 ? 0xffffff : 0xe9e2d4);
+    if (u.dread) {
+      const shaken = u.dread >= RULES.shakenAt;
+      for (let i = 0; i < RULES.maxDread; i++) pip(w / 2 - (RULES.maxDread - i) * (pw - 3 + gap) + gap, i < u.dread, shaken ? 0xd77be0 : 0x9a6fa0);
+    }
+  }
+
+  /** Keep each chalk overlay on its sprite's frame and pose, cropped to how far the Quieting has climbed. */
+  update(): void {
+    for (const t of this.tokens.values()) {
+      const q = t.quieting;
+      t.chalk.setVisible(q > 0);
+      if (!q) continue;
+      const sp = t.sprite;
+      if (t.chalk.texture.key !== sp.texture.key) t.chalk.setTexture(sp.texture.key);
+      t.chalk.setFlipX(sp.flipX).setScale(sp.scaleX, sp.scaleY).setPosition(sp.x, sp.y).setAngle(sp.angle);
+      const fw = sp.frame.width, fh = sp.frame.height;
+      // From the feet up: a quarter of the body for each level, short of the head until the last.
+      const f = Math.min(1, q / RULES.maxQuieting) * 0.85;
+      t.chalk.setCrop(0, fh * (1 - f), fw, fh * f);
     }
   }
 

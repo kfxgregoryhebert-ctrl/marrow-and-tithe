@@ -5,7 +5,8 @@ import { rankMark } from './ranks';
 import { ABILITIES, ENEMIES, NEUTRALS, RULES, SQUAD, unitName } from '../core/data';
 import { bossOf, enemiesRemaining } from '../core/battle';
 import { abilityTargets } from '../core/battle';
-import type { BattleState, EnemyKind, GameEvent, NeutralKind, SquadKind } from '../core/types';
+import type { BattleState, EnemyKind, GameEvent, NeutralKind, SquadKind, Unit } from '../core/types';
+import { isHeavy } from '../core/effects';
 import type { Controller, Mode } from './controller';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -105,7 +106,8 @@ function forecastText(ctl: Controller, f: { events: GameEvent[]; after: BattleSt
       if (d < 0) bits.push(`takes ${-d}`);
       if (d > 0) bits.push(`heals ${d}`);
       if (a.x !== u.x || a.y !== u.y) bits.push('is moved');
-      if (a.quieting > u.quieting) bits.push(`Quieting ${a.quieting}`);
+      if (a.quieting > u.quieting) bits.push(a.quieting >= RULES.maxQuieting - 1 && u.side === 'squad' ? `<span class="warn">Quieting ${a.quieting}: one more Ichor and they turn to chalk</span>` : `Quieting ${a.quieting}`);
+      if (u.side === 'squad' && a.dread >= RULES.shakenAt && u.dread < RULES.shakenAt) bits.push('<span class="warn">is shaken</span>');
       if (a.quieting < u.quieting) bits.push(`sheds Quieting (${a.quieting})`);
       if (a.hushed && !u.hushed) bits.push('is held still');
     }
@@ -122,6 +124,52 @@ function forecastText(ctl: Controller, f: { events: GameEvent[]; after: BattleSt
   if (f.after.ichor > s.ichor) parts.push(`<b>+${f.after.ichor - s.ichor} Ichor</b>`);
   if (f.after.phase === 'won') parts.push('<b>the battle is won</b>');
   return parts.join(' · ') || 'Nothing changes.';
+}
+
+/** A squad tab's status: a thin health bar, then Quieting and Dread pips. */
+function tabStatus(u: Unit): string {
+  const pip = (n: number, max: number, cls: string) => Array.from({ length: max }, (_, i) => `<i class="${cls} ${i < n ? 'on' : ''}"></i>`).join('');
+  return `<span class="tstat"><span class="thp"><i style="width:${(Math.max(0, u.hp) / u.maxHp) * 100}%"></i></span><span class="tpips" title="Quieting ${u.quieting}/${RULES.maxQuieting}">${pip(u.quieting, RULES.maxQuieting, 'q')}</span><span class="tpips" title="Dread ${u.dread}/${RULES.maxDread}">${pip(u.dread, RULES.maxDread, u.dread >= RULES.shakenAt ? 'd shaken' : 'd')}</span></span>`;
+}
+
+/** Everything about one unit, for the card a long press (or right-click) opens on the board. */
+export function statusCard(ctl: Controller, id: number): string {
+  const s = ctl.state;
+  const u = unitById(s, id);
+  if (!u || u.dead) return '';
+  const row = (label: string, v: number, max: number, cls: string, note: string) =>
+    `<div class="srow"><span>${label}</span><span class="spips">${Array.from({ length: max }, (_, i) => `<i class="${cls} ${i < v ? 'on' : ''}"></i>`).join('')}</span><span class="note">${note}</span></div>`;
+  const hp = `<div class="srow"><span>Health</span><span class="sbar"><i class="${u.side}" style="width:${(Math.max(0, u.hp) / u.maxHp) * 100}%"></i></span><span class="note">${u.hp}/${u.maxHp}</span></div>`;
+  const lines: string[] = [];
+  let head = '';
+  if (u.side === 'squad') {
+    const def = SQUAD[u.kind as SquadKind];
+    const name = u.memberId !== undefined && ctl.names[u.memberId] ? ctl.names[u.memberId] : def.name;
+    head = `<b>${esc(name)}</b><span class="note">${u.upgrades?.length ? `${RANKS[u.upgrades.length].name} ` : ''}${def.name} · ${u.ap} action${u.ap === 1 ? '' : 's'} left</span>`;
+    lines.push(hp);
+    lines.push(row('Quieting', u.quieting, RULES.maxQuieting, 'q', u.quieting >= RULES.maxQuieting - 1 ? 'one more Ichor: chalk' : u.quieting >= RULES.quietingBonusAt ? '+1 Ichor damage' : `${u.quieting}/${RULES.maxQuieting}`));
+    lines.push(row('Dread', u.dread, RULES.maxDread, u.dread >= RULES.shakenAt ? 'd shaken' : 'd', u.dread >= RULES.shakenAt ? 'shaken' : `shaken at ${RULES.shakenAt}`));
+    const extra: string[] = [];
+    if (u.memberId !== undefined && ctl.about[u.memberId]) extra.push(esc(ctl.about[u.memberId]));
+    for (const k of u.upgrades ?? []) extra.push(`<b>${UPGRADES[k].name}:</b> ${UPGRADES[k].effect}`);
+    if (u.mods?.quietWard && !u.wardUsed) extra.push('<b>Mother\'s beads:</b> the first enemy Quieting this battle is turned aside.');
+    const aimed = s.strikes.filter((st) => [st.target, ...(st.area ?? [])].some((p) => p.x === u.x && p.y === u.y));
+    if (aimed.length) extra.push(`<span class="warn">Under attack: ${aimed.map((st) => (st.damage ? `${st.damage} damage` : `+${st.quieting} Quieting`)).join(' and ')} next enemy turn unless moved or stopped.</span>`);
+    lines.push(...extra.map((x) => `<p>${x}</p>`));
+  } else if (u.side === 'enemy') {
+    const def = ENEMIES[u.kind as EnemyKind];
+    const st = s.strikes.find((x) => x.by === u.id);
+    const target = st ? unitAt(s, st.target) : undefined;
+    head = `<b>${def.name}</b><span class="note">${isHeavy(u) ? 'Heavy: can\'t be pushed or hushed' : 'Enemy'}</span>`;
+    lines.push(hp, `<p>${esc(def.blurb)}</p>`);
+    lines.push(`<p>${st ? `<span class="warn">Next enemy turn: ${st.damage ? `strikes for ${st.damage}${st.area ? ' (and the tiles around)' : ''}` : `+${st.quieting} Quieting`}${target ? ` on ${esc(nameOf(ctl, s, target.id))}` : ' on an empty tile'}.</span>` : 'No strike planned yet.'}</p>`);
+    if (u.hushed) lines.push('<p><b>Hushed:</b> cannot move next enemy turn.</p>');
+  } else {
+    const def = NEUTRALS[u.kind as NeutralKind];
+    head = `<b>${def.name}</b><span class="note">Protect them</span>`;
+    lines.push(hp, `<p>${esc(def.blurb)}</p>`);
+  }
+  return `<div class="shead">${head}</div>${lines.join('')}`;
 }
 
 /** The battle's win condition, in a few words for the status bar. */
@@ -165,7 +213,11 @@ function render(ctl: Controller): void {
 
   $('tabs').innerHTML = s.units
     .filter((u) => u.side === 'squad')
-    .map((u) => `<button type="button" class="tab ${u.id === ctl.selected ? 'on' : ''}" data-unit="${u.id}" ${u.dead ? 'disabled' : ''}>${esc(u.memberId !== undefined && ctl.names[u.memberId] ? ctl.names[u.memberId].split(' ')[0] : SQUAD[u.kind as SquadKind].name)}${rankMark(u)}<small>${u.dead ? (u.deathCause === 'quiet' ? 'Quiet' : 'lost') : `${u.ap} action${u.ap === 1 ? '' : 's'}${u.dread >= RULES.shakenAt ? ', shaken' : ''}`}</small></button>`)
+    .map((u) => {
+      const brink = !u.dead && u.quieting >= RULES.maxQuieting - 1;
+      const note = u.dead ? (u.deathCause === 'quiet' ? 'Quiet' : 'lost') : brink ? 'one Ichor from chalk' : `${u.ap} action${u.ap === 1 ? '' : 's'}${u.dread >= RULES.shakenAt ? ', shaken' : ''}`;
+      return `<button type="button" class="tab ${u.id === ctl.selected ? 'on' : ''} ${brink ? 'brink' : ''}" data-unit="${u.id}" ${u.dead ? 'disabled' : ''}>${esc(u.memberId !== undefined && ctl.names[u.memberId] ? ctl.names[u.memberId].split(' ')[0] : SQUAD[u.kind as SquadKind].name)}${rankMark(u)}<small>${note}</small>${u.dead ? '' : tabStatus(u)}</button>`;
+    })
     .join('');
 
   const u = ctl.selected !== null ? unitById(s, ctl.selected) : undefined;
@@ -190,8 +242,9 @@ function render(ctl: Controller): void {
       const a = ABILITIES[id];
       const noIchor = a.ichor > s.ichor;
       const none = !off && !noIchor && abilityTargets(s, u.id, id).length === 0;
-      quick += `<button type="button" class="chip ${a.ichor ? 'ich' : ''} ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" title="${esc(a.description)}" ${off || none || noIchor ? 'disabled' : ''}>${a.name}</button>`;
-      html += `<button type="button" class="act ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" ${off || none || noIchor ? 'disabled' : ''}><b>${a.name}</b><span class="cost ${a.ichor ? 'ich' : ''}">1 action${a.ichor ? ' + 1 Ichor' : ''}<kbd>${KEYS[i + 1]?.toUpperCase() ?? ''}</kbd></span><span class="desc">${a.description}${(u.upgrades ?? []).filter((k) => UPGRADES[k].ability === id).map((k) => ` <span class="up">${UPGRADES[k].name}: ${UPGRADES[k].effect}</span>`).join('')}${none ? ' No target in reach.' : ''}${noIchor ? ' No Ichor left.' : ''}</span></button>`;
+      const chalks = !!a.ichor && u.quieting >= RULES.maxQuieting - 1;
+      quick += `<button type="button" class="chip ${a.ichor ? 'ich' : ''} ${chalks ? 'chalks' : ''} ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" title="${esc(a.description)}" ${off || none || noIchor ? 'disabled' : ''}>${a.name}</button>`;
+      html += `<button type="button" class="act ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" ${off || none || noIchor ? 'disabled' : ''}><b>${a.name}</b><span class="cost ${a.ichor ? 'ich' : ''}">1 action${a.ichor ? ' + 1 Ichor' : ''}<kbd>${KEYS[i + 1]?.toUpperCase() ?? ''}</kbd></span><span class="desc">${a.description}${(u.upgrades ?? []).filter((k) => UPGRADES[k].ability === id).map((k) => ` <span class="up">${UPGRADES[k].name}: ${UPGRADES[k].effect}</span>`).join('')}${chalks ? ' <span class="warn">Using it turns them to chalk.</span>' : ''}${none ? ' No target in reach.' : ''}${noIchor ? ' No Ichor left.' : ''}</span></button>`;
     }
     const done = playing && ctl.ready().length === 0;
     $('acts').innerHTML = (done ? '<p class="hint">Everyone has acted this round. End the turn.</p>' : '') + html;
