@@ -38,12 +38,23 @@ export interface UnitMods {
   quietWard?: number;
 }
 
+/** A class upgrade a member picks on reaching a rank (growth.ts). */
+export type UpgradeId =
+  | 'heavyHands' | 'ironRibs' | 'wideSlam' | 'hardShove'
+  | 'deepDrain' | 'longMend' | 'calmHands' | 'bloodletter'
+  | 'longHook' | 'sharpHook' | 'longToll' | 'fleet'
+  | 'longBarrel' | 'tightShell' | 'heavyBolt' | 'bigShell'
+  | 'farHush' | 'sharpHush' | 'deepHush' | 'broadBack'
+  | 'farTurn' | 'hotPole' | 'hardTurn' | 'wideFlare';
+
 export interface Unit {
   id: number;
+  /** Class upgrades this member has picked. */
+  upgrades?: UpgradeId[];
   /** The beads' ward has been used up this battle. */
   wardUsed?: boolean;
-  /** Hushed by a Chalk-Binder: this enemy cannot move in the next enemy phase. */
-  hushed?: boolean;
+  /** Hushed by a Chalk-Binder: enemy phases left in which this enemy cannot move. */
+  hushed?: number;
   kind: UnitKind;
   side: Side;
   x: number;

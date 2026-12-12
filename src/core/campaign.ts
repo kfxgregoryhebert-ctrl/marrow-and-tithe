@@ -6,7 +6,8 @@ import type { BattleOptions, Scenario } from './battle';
 import { BASE_CLASSES, RULES, SQUAD } from './data';
 import { MAPS, type BattleMap } from './scenarios';
 import { TRAITS, WOUNDS, mergeMods, type TraitId, type WoundId } from './traits';
-import type { BattleState, EnemyKind, Objective, SquadKind } from './types';
+import type { BattleState, EnemyKind, Objective, SquadKind, UpgradeId } from './types';
+import { CLASS_UPGRADES, RANKS, RANK_HP, UPGRADES, pendingRank, rankOf, rankReached } from './growth';
 import { placeOfMap, type TrailStop } from './atlas';
 import { FOUNDER_NAMES, cleanName, type BackgroundId, type Difficulty, type KeepsakeId } from './opening';
 import type { SetupId } from './act1';
@@ -71,6 +72,8 @@ export interface Member {
   resting?: boolean;
   /** Chosen to go into the next battle. */
   inSquad?: boolean;
+  /** Class upgrades picked, one per rank reached (growth.ts). */
+  upgrades?: UpgradeId[];
 }
 
 export interface Contract {
@@ -117,6 +120,8 @@ export interface Report {
   ichor: { before: number; after: number };
   /** Everything the Ledger gained from the battle, oldest first. */
   lines: string[];
+  /** Members who reached a new rank, and have an upgrade to pick. */
+  promoted?: { id: number; name: string; rank: string }[];
 }
 
 /** One point on the debt's history, for the chart. */
@@ -601,7 +606,15 @@ function joinStoryMember(c: CampaignState, id: StoryMemberId) {
   // A hired recruit with the same first name steps aside, so names stay unambiguous.
   const first = s.name.split(' ')[0];
   c.candidates = c.candidates.filter((m) => m.name.split(' ')[0] !== first);
-  join(c, { id: c.nextId++, name: s.name, kind: s.kind, hp, maxHp: hp, dread: 0, quieting: s.trait === 'refinery' ? 1 : 0, relic: null, battles: 0, trait: s.trait, wounds: [], story: id });
+  const m: Member = { id: c.nextId++, name: s.name, kind: s.kind, hp, maxHp: hp, dread: 0, quieting: s.trait === 'refinery' ? 1 : 0, relic: null, battles: 0, trait: s.trait, wounds: [], story: id };
+  if (s.upgrade) {
+    m.battles = RANKS[1].at;
+    m.upgrades = [s.upgrade];
+    const extra = RANK_HP + (UPGRADES[s.upgrade].hp ?? 0);
+    m.hp += extra;
+    m.maxHp += extra;
+  }
+  join(c, m);
 }
 
 /** Which chapter of the act the company is in: 1-based, out of how many, and its title. */
@@ -720,7 +733,30 @@ export function tithe(c: CampaignState): number {
 
 export function canTakeContract(c: CampaignState): boolean {
   const kind = currentStep(c)?.kind;
-  return c.phase === 'gate' && !c.titheDue && c.members.length > 0 && (kind === 'story' || kind === 'optional' || kind === 'branch');
+  return c.phase === 'gate' && !c.titheDue && c.members.length > 0 && !waitingPromotion(c) && (kind === 'story' || kind === 'optional' || kind === 'branch');
+}
+
+/** A member going into the next battle who has reached a rank and not yet picked its upgrade. */
+export function waitingPromotion(c: CampaignState): Member | undefined {
+  return fielded(c).find((m) => pendingRank(m) > 0);
+}
+
+/** The two upgrades a member can pick now, or none. */
+export function promotionChoices(m: Member): UpgradeId[] {
+  const r = pendingRank(m);
+  return r ? CLASS_UPGRADES[m.kind][r - 1] ?? [] : [];
+}
+
+/** Pick a member's upgrade for the rank they have reached: the upgrade, plus the rank's max HP. */
+export function promote(c: CampaignState, memberId: number, upgrade: UpgradeId): boolean {
+  const m = c.members.find((x) => x.id === memberId);
+  if (!m || c.phase !== 'gate' || !promotionChoices(m).includes(upgrade)) return false;
+  (m.upgrades ??= []).push(upgrade);
+  const extra = RANK_HP + (UPGRADES[upgrade].hp ?? 0);
+  m.maxHp += extra;
+  m.hp += extra;
+  log(c, `${m.name} is ${RANKS[rankOf(m)].name}: ${UPGRADES[upgrade].name}. ${UPGRADES[upgrade].effect}`);
+  return true;
 }
 
 /** Drink an Ichor tonic: full heal, but +1 Quieting. At the maximum the member goes Quiet. */
@@ -886,7 +922,8 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
           maxHp: m.maxHp,
           dread: m.dread + executioners + woundDread,
           quieting: m.quieting,
-          mods: mergeMods(TRAITS[m.trait].mods, ...m.wounds.map((w) => WOUNDS[w].mods), c.keepsake === 'knife' ? { ichorDamage: 1 } : undefined, c.keepsake === 'beads' ? { quietWard: 1 } : undefined),
+          mods: mergeMods(TRAITS[m.trait].mods, ...m.wounds.map((w) => WOUNDS[w].mods), ...(m.upgrades ?? []).map((u) => UPGRADES[u].mods), c.keepsake === 'knife' ? { ichorDamage: 1 } : undefined, c.keepsake === 'beads' ? { quietWard: 1 } : undefined),
+          upgrades: m.upgrades,
           apDelta: m.trait === 'drunkard' ? (rand(c) < 0.5 ? -1 : 1) : 0,
         };
       }),
@@ -938,11 +975,17 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
     if (u.side !== 'squad' || u.memberId === undefined) continue;
     const m = c.members.find((x) => x.id === u.memberId);
     if (!m) continue;
+    const rankBefore = rankReached(m.battles);
     m.battles++;
+    if (!u.dead && rankReached(m.battles) > rankBefore) {
+      const rank = RANKS[rankReached(m.battles)].name;
+      (report.promoted ??= []).push({ id: m.id, name: m.name, rank });
+      log(c, `${m.name} has lived through ${m.battles} battles with the Tally, and is ${rank}.`);
+    }
     if (u.dead) {
       const how = u.deathCause === 'fell' ? 'fell into the Wound' : u.deathCause === 'quiet' ? 'went Quiet' : 'was slain';
       report.fallen.push({ name: m.name, kind: m.kind, how });
-      loseMember(c, m, `${m.name} ${how}: ${contract.title.toLowerCase()}.`);
+      loseMember(c, m, `${m.name}${rankOf(m) ? `, ${RANKS[rankOf(m)].name},` : ''} ${how}: ${contract.title.toLowerCase()}.`);
       continue;
     }
     m.hp = u.hp;

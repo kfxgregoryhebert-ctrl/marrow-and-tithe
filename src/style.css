@@ -698,3 +698,23 @@ body[data-screen='title'] .title-band { height: auto; min-height: 0; }
 .founder-line > p:first-child { color: var(--ink); font-size: 15px; }
 .founder-line .helps { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 2px; }
 .founder-line .helps b { color: var(--ichor); font-weight: 600; }
+
+/* Ranks and promotions */
+.rank { display: inline-flex; gap: 2px; margin-left: 6px; vertical-align: 2px; }
+.rank i { width: 6px; height: 10px; background: var(--ichor); clip-path: polygon(0 0, 100% 30%, 100% 100%, 0 70%); }
+.rank.r2 i { background: var(--crack); }
+.tab .rank { margin-left: 4px; vertical-align: 1px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.promo-flag { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--bg); background: var(--ichor); border-radius: 3px; padding: 1px 6px; white-space: nowrap; }
+.promo { border: 1px solid var(--ichor); border-radius: 6px; padding: 10px 12px; margin: 10px 0; background: rgba(240, 183, 47, 0.06); }
+.promo p { margin: 0 0 8px; }
+.promo-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.promo-card { display: flex; flex-direction: column; gap: 2px; text-align: left; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; cursor: pointer; }
+.promo-card:hover, .promo-card:focus-visible { border-color: var(--ichor); outline: none; }
+.promo-card b { color: var(--ichor); }
+.promo-card span { font-size: 14px; color: var(--muted); }
+.promo-done { margin: 4px 0; }
+.rank-line b:first-child { color: var(--ichor); }
+.act .desc .up { color: var(--ichor); }
+.promoted { color: var(--ichor); font-weight: 600; }
+.flag.promo-dot { background: var(--ichor); box-shadow: 0 0 6px rgba(240, 183, 47, 0.8); }

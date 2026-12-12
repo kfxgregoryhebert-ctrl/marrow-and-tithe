@@ -3,7 +3,7 @@ import { STORY, type StoryId } from '../src/core/act1';
 import { MAP_H, MAP_PLACE, MAP_W, PLACES, placeOfStory, placeStates, trailOf } from '../src/core/atlas';
 import { createBattle } from '../src/core/battle';
 import { choose, currentStep, finishBattle, newCampaign,
-  skipSetup, payTitheIchor, skipOptional, takeContract, type CampaignState } from '../src/core/campaign';
+  skipSetup, payTitheIchor, skipOptional, takeContract, type CampaignState, promote, promotionChoices } from '../src/core/campaign';
 import { MAPS } from '../src/core/scenarios';
 
 /** A new company past the signing (suggested name, Hard), standing at its mother's trade, as before the opening existed. */
@@ -27,7 +27,7 @@ function plainOpening(c: CampaignState): boolean {
 }
 
 function winNext(c: CampaignState, offer = 0) {
-  const t = takeContract(c, c.offers[offer].id)!;
+  const t = takeContract(ready(c), c.offers[offer].id)!;
   const b = createBattle(t.scenario, t.seed, t.options).state;
   for (const u of b.units) if (u.side === 'enemy') u.dead = true;
   b.spawns = [];
@@ -94,3 +94,9 @@ describe('the map of the Limb', () => {
     expect(trailOf(c).map((t) => t.place)).toEqual(['ledges', 'holdfast']);
   });
 });
+
+/** Pick the first upgrade for anyone with a promotion waiting, so the next battle can be taken. */
+function ready(c: CampaignState): CampaignState {
+  for (const m of c.members) while (promotionChoices(m).length) promote(c, m.id, promotionChoices(m)[0]);
+  return c;
+}

@@ -2,7 +2,7 @@
 // Words live here so writers can change them without touching the rules in campaign.ts.
 import { BACKGROUNDS, KEEPSAKES, type BackgroundId, type KeepsakeId } from './opening';
 import type { TraitId } from './traits';
-import type { EnemyKind, NeutralKind, Objective, SquadKind } from './types';
+import type { EnemyKind, NeutralKind, Objective, SquadKind, UpgradeId } from './types';
 
 export type Faction = 'church' | 'barons' | 'pilgrims' | 'gutter';
 
@@ -93,11 +93,14 @@ export interface StoryMember {
   name: string;
   kind: SquadKind;
   trait: TraitId;
+  /** The Blooded upgrade they come with. */
+  upgrade?: UpgradeId;
 }
 
 export const STORY_MEMBERS: Record<StoryMemberId, StoryMember> = {
-  tam: { name: 'Tam Coyle', kind: 'leech', trait: 'refinery' },
-  brannoc: { name: 'Brannoc Reede', kind: 'warden', trait: 'faithless' },
+  // Both come Blooded: they have been on the Limb longer than the Tally.
+  tam: { name: 'Tam Coyle', kind: 'leech', trait: 'refinery', upgrade: 'deepDrain' },
+  brannoc: { name: 'Brannoc Reede', kind: 'warden', trait: 'faithless', upgrade: 'heavyHands' },
 };
 
 /** A person to protect in a story battle. */

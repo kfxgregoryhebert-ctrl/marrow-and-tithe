@@ -2,6 +2,7 @@
 // single action (and every move followed by an action) for every unit, scores the
 // resulting board, and takes the best, until nothing improves. Then it ends the turn.
 // Run with: npx vite-node scripts/bot.ts [games]
+import { UPGRADES } from '../src/core/growth';
 import { EVENTS, STORY, type StoryId } from '../src/core/act1';
 import { abilityTargets, cloneState, createBattle, endTurn, moveTargets, performAbility, performMove } from '../src/core/battle';
 import { dist, living } from '../src/core/board';
@@ -15,6 +16,8 @@ import {
   deferTithe,
   payTitheBlood,
   recruit,
+  promote,
+  promotionChoices,
   fielded,
   tonic,
   tonicCost,
@@ -185,7 +188,19 @@ export function playCampaign(seed: number) {
 }
 
 /** Between battles: refill the roster, then patch up the worst hurt, keeping enough for the Tithe. */
+/** Pick upgrades for anyone promoted: BOT_PICK=first or second, else alternating by member. */
+function promoteAll(c: CampaignState) {
+  for (const m of c.members) {
+    for (let guard = 0; guard < 3 && promotionChoices(m).length; guard++) {
+      const ch = promotionChoices(m);
+      const i = process.env.BOT_PICK === 'first' ? 0 : process.env.BOT_PICK === 'second' ? 1 : (m.id + (m.upgrades?.length ?? 0)) % 2;
+      promote(c, m.id, ch[i]);
+    }
+  }
+}
+
 function shop(c: CampaignState) {
+  promoteAll(c);
   if (c.phase !== 'gate') return;
   const reserve = currentStep(c)?.kind === 'tithe' ? tithe(c) : 0;
   // BOT_FILL=squad only replaces the fallen; by default the bot fills the whole roster.
@@ -251,6 +266,7 @@ function storyRates(games: number) {
           c.ichor += 20;
           payTitheIchor(c);
         } else {
+          promoteAll(c);
           const t = takeContract(c, c.offers[0].id)!;
           const b = createBattle(t.scenario, t.seed, t.options).state;
           for (const u of b.units) if (u.side === 'enemy') u.dead = true;
@@ -268,6 +284,16 @@ function storyRates(games: number) {
           m.hp = m.maxHp = SQUAD[kinds[i]].hp;
         });
       }
+      // BOT_RANK=1 or 2 makes the squad Blooded or Hardened, to try the upgrades.
+      // Without it, the squad has whatever ranks the walk there gave it.
+      if (process.env.BOT_RANK)
+        for (const m of fielded(c)) {
+          const hp = m.maxHp - (m.upgrades?.length ?? 0) - (m.upgrades ?? []).reduce((n, u) => n + (UPGRADES[u].hp ?? 0), 0);
+          m.hp = m.maxHp = hp;
+          m.upgrades = [];
+          m.battles = [0, 2, 5][Number(process.env.BOT_RANK)];
+        }
+      promoteAll(c);
       const t = takeContract(c, (c.offers.find((o) => o.story === id) ?? c.offers[0]).id)!;
       const b = createBattle(t.scenario, t.seed, t.options).state;
       const before = living(b, 'squad').length;

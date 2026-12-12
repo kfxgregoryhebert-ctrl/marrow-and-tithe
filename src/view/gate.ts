@@ -1,6 +1,6 @@
 // Lantern Gate: the company, the contracts on offer, the Tithe and the Ledger. Plain DOM.
 import { BRANCHES, EVENTS } from '../core/act1';
-import { treatCost, recruitCost, relicHp, currentSetup, CAMPAIGN, FACTION_NAMES, battleInterest, canTakeContract, chapterOf, eventVars, charterSeals, storyDef, currentBranch, nessLine, currentEvent, currentStep, fielded, recapLines, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
+import { waitingPromotion, treatCost, recruitCost, relicHp, currentSetup, CAMPAIGN, FACTION_NAMES, battleInterest, canTakeContract, chapterOf, eventVars, charterSeals, storyDef, currentBranch, nessLine, currentEvent, currentStep, fielded, recapLines, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
 import { TRAITS, WOUNDS } from '../core/traits';
 import { Grid, gridUrl, spriteUrl } from './pixelArt';
 import { ICONS } from './icons';
@@ -13,6 +13,7 @@ import { ACT_1, STORY_MEMBERS, type ChoiceEffect } from '../core/act1';
 import { BACKGROUNDS, DIFFICULTIES, KEEPSAKES, NAME_MAX, type Difficulty } from '../core/opening';
 import { limbMap } from './limbMap';
 import { BASE_CLASSES, ENEMIES, RULES, SQUAD } from '../core/data';
+import { promotionPicker, rankLine, rankMark } from './ranks';
 import { MAPS, type BattleMap } from '../core/scenarios';
 import type { EnemyKind, SquadKind } from '../core/types';
 
@@ -33,15 +34,16 @@ function memberCard(c: CampaignState, m: Member, going: boolean): string {
     .join('');
   const many = c.members.length > CAMPAIGN.squadSize;
   const hurt = m.hp < m.maxHp || m.wounds.length > 0;
-  return `<details class="member ${going ? 'going' : 'resting'}" data-key="m${m.id}">
+  const promo = promotionPicker(m);
+  return `<details class="member ${going ? 'going' : 'resting'}" data-key="m${m.id}" ${promo ? 'open' : ''}>
     <summary>
       <img class="portrait small" src="${spriteUrl(m.kind)}" alt="" width="36" height="36">
-      <span class="who"><b>${esc(m.name)}</b><span class="note">${SQUAD[m.kind].name}</span></span>
+      <span class="who"><b>${esc(m.name)}${rankMark(m)}</b><span class="note">${SQUAD[m.kind].name}</span></span>
       <span class="mini">
         <span class="hp" title="Health ${m.hp}/${m.maxHp}"><i style="width:${hpPct}%"></i></span>
         <span class="mini-dots">${pips(m.dread, RULES.maxDread, 'dread')}${pips(m.quieting, RULES.maxQuieting, 'quiet')}</span>
       </span>
-      ${hurt ? `<span class="flag" title="${m.wounds.length ? 'Injured' : 'Hurt'}"></span>` : ''}
+      ${promo ? '<span class="flag promo-dot" title="Promotion waiting"></span>' : hurt ? `<span class="flag" title="${m.wounds.length ? 'Injured' : 'Hurt'}"></span>` : ''}
       ${many ? `<button class="pill ${going ? 'on' : ''}" type="button" data-squad="${m.id}" aria-pressed="${going}">${going ? 'In the squad' : 'At the gate'}</button>` : ''}
     </summary>
     <div class="member-body">
@@ -51,6 +53,8 @@ function memberCard(c: CampaignState, m: Member, going: boolean): string {
         <span class="lbl">Quieting</span>${pips(m.quieting, RULES.maxQuieting, 'quiet')}<span class="num"></span>
       </div>
       <p class="trait"><b>${esc(t.name)}.</b> ${esc(t.origin)} ${esc(t.effect)}</p>
+      ${promo}
+      ${rankLine(m)}
       <p class="trait">${m.battles} battle${m.battles === 1 ? '' : 's'} with the Tally.${m.relic ? ` Carries the ${esc(m.relic)} (+${relicHp(c)} HP).` : ''}</p>
       ${wounds}
       ${m.hp < m.maxHp ? `<div class="member-acts"><button class="btn small" type="button" data-tonic="${m.id}" ${canTonic ? '' : 'disabled'}>Tonic: full heal, +1 Quieting · ${cost} Ichor</button></div>` : ''}
@@ -158,6 +162,7 @@ function contractCard(c: CampaignState, o: Contract): string {
     ${story ? `<p class="goal"><b>Goal:</b> ${gloss(story.goal)}</p>` : ''}
     <div class="facts">${c.shadowed > 0 ? '<span><b>The inquisitor who follows you</b> joins the enemy</span>' : ''}<span>Reinforcements: <b>${o.spawnRounds.length}</b></span>${protectSummary(o)}<span>Pay: <span class="reward">+${o.reward} Ichor</span>, ${CAMPAIGN.debtPaidPerContract} marks off the debt, but ${battleInterest(c)}${story ? '' : ` + ${CAMPAIGN.optionalInterest}`} marks of interest for the time</span></div>
     ${goingLine(c)}
+    ${waitingPromotion(c) ? `<p class="squad-warn">${esc(waitingPromotion(c)!.name)} has a promotion waiting: choose an upgrade under The company first.</p>` : ''}
     <div class="go-row">
       <button class="btn primary" type="button" data-brief="${o.id}" ${can ? '' : 'disabled'}>${road ? 'Look down this road' : story ? 'Prepare' : 'Look at the work'}${shortBy(c) ? ` (${fielded(c).length} going)` : ''}</button>
       ${shortBy(c) ? '<button class="btn" type="button" data-fill>Fill the squad first</button>' : ''}
@@ -195,7 +200,7 @@ function choiceNote(effect: ChoiceEffect, note?: string): string {
   const bits: string[] = [];
   if (effect.origin) bits.push(`The Church will say she owed about ${effect.origin.debt} marks`);
   if (effect.ichor) bits.push(`+${effect.ichor} Ichor`);
-  if (effect.join) bits.push(`${STORY_MEMBERS[effect.join].name.split(' ')[0]} joins the company as a ${SQUAD[STORY_MEMBERS[effect.join].kind].name}`);
+  if (effect.join) bits.push(`${STORY_MEMBERS[effect.join].name.split(' ')[0]} joins the company as a ${STORY_MEMBERS[effect.join].upgrade ? 'Blooded ' : ''}${SQUAD[STORY_MEMBERS[effect.join].kind].name}`);
   if (effect.leave) bits.push(`${STORY_MEMBERS[effect.leave].name.split(' ')[0]} leaves the company`);
   if (note) bits.push(note);
   return bits.length ? `<small>${esc(bits.join(' · '))}</small>` : '';

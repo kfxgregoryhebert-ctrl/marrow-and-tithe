@@ -5,7 +5,7 @@ import { hasPos, inBounds, isOpen, key, living, neighbours, random, reachable, s
 import { ABILITIES, ENEMIES, RULES, SQUAD, sideOf, unitHp } from './data';
 import { addQuieting, damage, kill, type Ctx } from './effects';
 import { planEnemies } from './enemyAI';
-import type { AbilityId, BattleState, EnemyKind, GameEvent, NeutralKind, Objective, Pos, SquadKind, Tile, Unit, UnitKind, UnitMods, Theme } from './types';
+import type { AbilityId, BattleState, EnemyKind, GameEvent, NeutralKind, Objective, Pos, SquadKind, Tile, Unit, UnitKind, UnitMods, UpgradeId, Theme } from './types';
 
 export interface Scenario {
   name: string;
@@ -51,7 +51,7 @@ function makeUnit(s: BattleState, kind: UnitKind, x: number, y: number): Unit {
 export interface BattleOptions {
   ichor?: number;
   /** One entry per scenario squad slot, in order. */
-  members?: { memberId: number; kind: SquadKind; hp: number; maxHp: number; dread: number; quieting: number; mods?: UnitMods; apDelta?: number }[];
+  members?: { memberId: number; kind: SquadKind; hp: number; maxHp: number; dread: number; quieting: number; mods?: UnitMods; apDelta?: number; upgrades?: UpgradeId[] }[];
 }
 
 export function createBattle(sc: Scenario, seed: number, opts: BattleOptions = {}): { state: BattleState; events: GameEvent[] } {
@@ -80,7 +80,7 @@ export function createBattle(sc: Scenario, seed: number, opts: BattleOptions = {
       const slot = sc.squad[i];
       if (!slot) return;
       const u = makeUnit(s, m.kind, slot.x, slot.y);
-      Object.assign(u, { hp: m.hp, maxHp: m.maxHp, dread: Math.min(RULES.maxDread, m.dread), quieting: m.quieting, memberId: m.memberId, halfHpTriggered: m.hp <= m.maxHp / 2, mods: m.mods });
+      Object.assign(u, { hp: m.hp, maxHp: m.maxHp, dread: Math.min(RULES.maxDread, m.dread), quieting: m.quieting, memberId: m.memberId, halfHpTriggered: m.hp <= m.maxHp / 2, mods: m.mods, upgrades: m.upgrades?.length ? [...m.upgrades] : undefined });
       u.ap = Math.max(1, (u.dread >= RULES.shakenAt ? RULES.shakenActions : RULES.actionsPerRound) + (m.apDelta ?? 0));
       s.units.push(u);
     });

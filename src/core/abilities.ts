@@ -2,7 +2,10 @@
 import { DIRS, dist, inBounds, living, neighbours, samePos, tileAt, unitAt, unitById } from './board';
 import { RULES } from './data';
 import { addQuieting, damage, drag, heal, isHeavy, push, type Ctx } from './effects';
-import type { AbilityId, BattleState, Pos, Unit } from './types';
+import type { AbilityId, BattleState, Pos, Unit, UpgradeId } from './types';
+
+/** Whether this unit's member has picked an upgrade. */
+const has = (u: Unit, id: UpgradeId) => !!u.upgrades?.includes(id);
 
 /** Damage an attack by `u` deals to whoever stands at `p`: base, plus Quieting, trait and wound modifiers. */
 function hit(c: Ctx, u: Unit, p: Pos, base: number, ichor = false): void {
@@ -68,6 +71,10 @@ const chalkRoom = (u: Unit) => Math.max(0, RULES.maxQuieting - 2 - u.quieting);
 /** A tile and the four around it: the Flare's light. */
 const plus = (p: Pos): Pos[] => [{ x: p.x, y: p.y }, ...neighbours(p)];
 
+/** What a Flare lights: the tile and the four around it, or the whole 3×3 square for a Hardened Lamplighter. */
+const light = (u: Unit, p: Pos): Pos[] =>
+  has(u, 'wideFlare') ? [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => ({ x: p.x + dx, y: p.y + dy }))) : plus(p);
+
 const away = (from: Unit, target: Unit) => [Math.sign(target.x - from.x), Math.sign(target.y - from.y)] as const;
 
 interface AbilityImpl {
@@ -78,13 +85,15 @@ interface AbilityImpl {
 export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
   strike: {
     targets: adjacentEnemies,
-    apply: (c, u, p) => hit(c, u, p, 3),
+    apply: (c, u, p) => hit(c, u, p, has(u, 'heavyHands') ? 4 : 3),
   },
   shove: {
     targets: adjacentEnemies,
     apply: (c, u, p) => {
       const t = unitAt(c.s, p);
-      if (t) push(c, t, ...away(u, t));
+      if (!t) return;
+      if (has(u, 'hardShove')) hit(c, u, p, 1);
+      if (!t.dead) push(c, t, ...away(u, t));
     },
   },
   slam: {
@@ -95,31 +104,33 @@ export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
         if (!t) continue;
         hit(c, u, p, 2, true);
         if (!t.dead) push(c, t, ...away(u, t));
+        // A Hardened Warden's slam throws them a second tile.
+        if (!t.dead && has(u, 'wideSlam')) push(c, t, ...away(u, t));
       }
     },
   },
   drain: {
     targets: adjacentEnemies,
     apply: (c, u, p) => {
-      hit(c, u, p, 2);
-      heal(c, u, RULES.drainHeal);
+      hit(c, u, p, has(u, 'bloodletter') ? 3 : 2);
+      heal(c, u, RULES.drainHeal + (has(u, 'deepDrain') ? 1 : 0));
     },
   },
   mend: {
-    targets: (s, u) => living(s, 'squad').filter((a) => dist(a, u) <= 3).map((a) => ({ x: a.x, y: a.y })),
-    apply: (c, _u, p) => {
+    targets: (s, u) => living(s, 'squad').filter((a) => dist(a, u) <= (has(u, 'longMend') ? 4 : 3)).map((a) => ({ x: a.x, y: a.y })),
+    apply: (c, u, p) => {
       const a = unitAt(c.s, p);
       if (!a) return;
       heal(c, a, RULES.mendHeal);
-      a.dread = Math.max(0, a.dread - RULES.mendDread);
+      a.dread = has(u, 'calmHands') ? 0 : Math.max(0, a.dread - RULES.mendDread);
     },
   },
   hook: {
-    targets: (s, u) => lineTargets(s, u, 2, 4),
+    targets: (s, u) => lineTargets(s, u, 2, has(u, 'longHook') ? 5 : 4),
     apply: (c, u, p) => {
       const t = unitAt(c.s, p);
       if (!t) return;
-      hit(c, u, p, 1);
+      hit(c, u, p, has(u, 'sharpHook') ? 2 : 1);
       if (!t.dead) drag(c, t, u);
     },
   },
@@ -128,35 +139,38 @@ export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
     apply: (c, u, p) => hit(c, u, p, 2),
   },
   toll: {
-    targets: (s, u) => lineTargets(s, u, 1, 4),
+    targets: (s, u) => lineTargets(s, u, 1, has(u, 'longToll') ? 5 : 4),
     apply: (c, u, p) => hit(c, u, p, 4, true),
   },
   bolt: {
-    targets: (s, u) => arcTargets(s, u, 2, 5),
+    targets: (s, u) => arcTargets(s, u, 2, has(u, 'longBarrel') ? 6 : 5),
     apply: (c, u, p) => {
       const t = unitAt(c.s, p);
       if (!t) return;
-      hit(c, u, p, 1);
+      hit(c, u, p, has(u, 'heavyBolt') ? 2 : 1);
       if (!t.dead) push(c, t, ...away(u, t));
     },
   },
   burst: {
-    targets: (s, u) => arcTargets(s, u, 2, 5),
+    targets: (s, u) => arcTargets(s, u, 2, has(u, 'longBarrel') ? 6 : 5),
     apply: (c, u, p) => {
       hit(c, u, p, 3, true);
-      // The shell bursts: shrapnel for everyone around it, whichever side.
-      for (const q of neighbours(p)) damage(c, unitAt(c.s, q), 1);
+      // The shell bursts: shrapnel for everyone around it, whichever side (a tight shell spares friends).
+      for (const q of neighbours(p)) {
+        const v = unitAt(c.s, q);
+        if (v && !(has(u, 'tightShell') && v.side !== 'enemy')) damage(c, v, has(u, 'bigShell') ? 2 : 1);
+      }
     },
   },
   hush: {
-    targets: (s, u) => living(s, 'enemy').filter((e) => dist(e, u) <= 2 && !isHeavy(e)).map((e) => ({ x: e.x, y: e.y })),
+    targets: (s, u) => living(s, 'enemy').filter((e) => dist(e, u) <= (has(u, 'farHush') ? 3 : 2) && !isHeavy(e)).map((e) => ({ x: e.x, y: e.y })),
     apply: (c, u, p) => {
       const e = unitAt(c.s, p);
       if (!e) return;
-      hit(c, u, p, 1);
+      hit(c, u, p, has(u, 'sharpHush') ? 2 : 1);
       if (e.dead) return;
       cancelStrike(c, e);
-      e.hushed = true;
+      e.hushed = has(u, 'deepHush') ? 2 : 1;
       c.events.push({ type: 'hushed', unit: e.id });
     },
   },
@@ -165,7 +179,7 @@ export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
     apply: (c, u, p) => {
       const a = unitAt(c.s, p);
       if (!a) return;
-      const n = Math.min(2, a.quieting, chalkRoom(u));
+      const n = Math.min(has(u, 'broadBack') ? 3 : 2, a.quieting, chalkRoom(u));
       a.quieting -= n;
       c.events.push({ type: 'quieting', unit: a.id, level: a.quieting });
       addQuieting(c, u, n);
@@ -173,27 +187,32 @@ export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
   },
   pole: {
     targets: (s, u) => lineTargets(s, u, 1, 2),
-    apply: (c, u, p) => hit(c, u, p, 2),
+    apply: (c, u, p) => hit(c, u, p, has(u, 'hotPole') ? 3 : 2),
   },
   turn: {
     targets: (s, u) =>
       s.strikes
         .map((st) => unitById(s, st.by))
-        .filter((e): e is Unit => !!e && !e.dead && dist(e, u) <= 4)
+        .filter((e): e is Unit => !!e && !e.dead && dist(e, u) <= (has(u, 'farTurn') ? 5 : 4))
         .map((e) => ({ x: e.x, y: e.y })),
-    apply: (c, _u, p) => {
+    apply: (c, u, p) => {
       const e = unitAt(c.s, p);
       const st = e && c.s.strikes.find((k) => k.by === e.id);
       if (!e || !st) return;
       const d = strikeHeading(st.from, st.target);
-      const to = { x: st.target.x + d.x, y: st.target.y + d.y };
-      if (!inBounds(c.s, to) || tileAt(c.s, to) === 'wall' || samePos(to, st.from)) {
-        cancelStrike(c, e);
-        return;
+      // A Hardened Lamplighter turns it two tiles; a wall or the edge on the way still loses it.
+      const steps = has(u, 'hardTurn') ? 2 : 1;
+      let to = st.target;
+      for (let i = 0; i < steps; i++) {
+        to = { x: to.x + d.x, y: to.y + d.y };
+        if (!inBounds(c.s, to) || tileAt(c.s, to) === 'wall' || samePos(to, st.from)) {
+          cancelStrike(c, e);
+          return;
+        }
       }
       c.events.push({ type: 'strikeTurned', by: e.id, from: st.target, to });
       st.target = to;
-      if (st.area) st.area = st.area.map((q) => ({ x: q.x + d.x, y: q.y + d.y }));
+      if (st.area) st.area = st.area.map((q) => ({ x: q.x + d.x * steps, y: q.y + d.y * steps }));
     },
   },
   flare: {
@@ -203,13 +222,13 @@ export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
         for (let x = u.x - 4; x <= u.x + 4; x++) {
           const p = { x, y };
           if (!inBounds(s, p) || dist(p, u) > 4 || tileAt(s, p) === 'wall') continue;
-          const lit = plus(p);
+          const lit = light(u, p);
           if (lit.some((q) => unitAt(s, q)?.side === 'enemy' || s.spawns.some((sp) => samePos(sp.at, q)))) out.push(p);
         }
       return out;
     },
     apply: (c, u, p) => {
-      const lit = plus(p);
+      const lit = light(u, p).filter((q) => inBounds(c.s, q));
       for (const q of lit) {
         const e = unitAt(c.s, q);
         if (e?.side !== 'enemy') continue;

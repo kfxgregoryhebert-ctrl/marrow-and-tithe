@@ -1,7 +1,9 @@
 // The pages between battles that tell the story in order: the after-action report, the briefing
 // before a fight, a story scene on its own page, the route through the act, and the debt's chart.
 import { ACT_1, BRANCHES, EVENTS, STORY, type Step } from '../core/act1';
-import { CAMPAIGN, battleIchor, debtPaid, jobRate, battleInterest, canTakeContract, chapterOf, currentStep, fielded, storyDef, tithe, type CampaignState, type Contract } from '../core/campaign';
+import { RANKS, rankOf } from '../core/growth';
+import { promotionPicker, rankMark } from './ranks';
+import { waitingPromotion, CAMPAIGN, battleIchor, debtPaid, jobRate, battleInterest, canTakeContract, chapterOf, currentStep, fielded, storyDef, tithe, type CampaignState, type Contract } from '../core/campaign';
 import { ENEMIES, RULES, SQUAD } from '../core/data';
 import { MAPS } from '../core/scenarios';
 import type { EnemyKind } from '../core/types';
@@ -149,6 +151,15 @@ export function fitScreen(cls: string, head: string, tabs: string[], panes: Pane
   </div>`;
 }
 
+/** Members promoted by this battle who still have an upgrade to pick, with the pick. */
+function promotions(c: CampaignState): string {
+  const ids = (c.report?.promoted ?? []).map((p) => p.id);
+  const ms = c.members.filter((m) => ids.includes(m.id));
+  const open = ms.map(promotionPicker).join('');
+  const done = ms.filter((m) => !promotionPicker(m)).map((m) => `<p class="promo-done">${rankMark(m)} <b>${esc(m.name)}</b> is ${RANKS[rankOf(m)].name}.</p>`).join('');
+  return open || done ? `<h3>Promotion</h3>${done}${open}` : '';
+}
+
 export function renderReport(el: HTMLElement, c: CampaignState): void {
   glossPage();
   const r = c.report!;
@@ -158,7 +169,9 @@ export function renderReport(el: HTMLElement, c: CampaignState): void {
   const squad = [
     ...r.back.map((m) => {
       const w = r.wounded.find((x) => x.name === m.name);
-      return `<li><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}</b><span class="note">${SQUAD[m.kind].name}</span></span><span class="cond">${hpBar(m.hp, m.maxHp)}<span class="note">${m.hp}/${m.maxHp} HP${m.dread >= RULES.shakenAt ? ' · shaken' : m.dread ? ` · Dread ${m.dread}` : ''}</span>${w ? `<span class="wound-line">Injured: <b>${esc(w.wound)}.</b> ${esc(w.effect)}</span>` : ''}</span></li>`;
+      const mem = c.members.find((x) => x.name === m.name);
+      const up = r.promoted?.find((x) => x.name === m.name);
+      return `<li><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}${mem ? rankMark(mem) : ''}</b><span class="note">${up ? `<b class="promoted">${up.rank}</b> ` : ''}${SQUAD[m.kind].name}</span></span><span class="cond">${hpBar(m.hp, m.maxHp)}<span class="note">${m.hp}/${m.maxHp} HP${m.dread >= RULES.shakenAt ? ' · shaken' : m.dread ? ` · Dread ${m.dread}` : ''}</span>${w ? `<span class="wound-line">Injured: <b>${esc(w.wound)}.</b> ${esc(w.effect)}</span>` : ''}</span></li>`;
     }),
     ...r.fallen.map((m) => `<li class="fallen"><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}</b><span class="note">${SQUAD[m.kind].name}</span></span><span class="cond">${esc(m.how)}</span></li>`),
   ].join('');
@@ -176,7 +189,7 @@ export function renderReport(el: HTMLElement, c: CampaignState): void {
       {
         tab: 1,
         area: 'pay',
-        html: `<h3>Pay</h3>
+        html: `${promotions(c)}<h3>Pay</h3>
         <table class="statement">
           <tr><td>The contract pays</td><td>+${p.base} Ichor</td></tr>
           ${p.bonus ? `<tr><td>Bonus</td><td>+${p.bonus} Ichor</td></tr>` : ''}
@@ -203,7 +216,8 @@ export function renderReport(el: HTMLElement, c: CampaignState): void {
   const head = `<p class="kicker">After the battle · Day ${c.day}</p>
       <h2>${esc(r.title)}</h2>
       <p class="result ${r.won ? 'won' : 'lost'}">${r.won ? `Won in ${r.rounds} round${r.rounds === 1 ? '' : 's'}.` : 'Lost.'} ${r.fallen.length ? `${r.fallen.length === 1 ? 'One' : r.fallen.length} of the Tally did not come back.` : r.won ? 'Everyone came back.' : ''}</p>`;
-  const tabs = r.won ? ['Squad', 'Pay & debt', 'Ledger', 'The road'] : ['Squad', 'Ledger', 'The road'];
+  const promo = c.members.some((m) => r.promoted?.some((x) => x.id === m.id) && promotionPicker(m));
+  const tabs = r.won ? ['Squad', promo ? 'Promotion ●' : 'Pay & debt', 'Ledger', 'The road'] : ['Squad', 'Ledger', 'The road'];
   const foot = `<p class="next-line">${esc(nextLine(c))}</p><button class="btn primary big" type="button" data-onward>${c.phase === 'over' ? 'Read the end' : c.phase === 'complete' ? 'Continue' : 'Back to Lantern Gate'}</button>`;
   el.innerHTML = fitScreen(`report ${r.won ? '' : 'lost'}`, head, tabs, panes, foot);
 }
@@ -245,12 +259,12 @@ export function renderBriefing(el: HTMLElement, c: CampaignState, o: Contract, m
       tab: 2,
       area: 'going',
       html: `<h3>Going</h3>
-        <ul class="report-squad">${squad.map((m) => `<li><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}</b><span class="note">${SQUAD[m.kind].name}</span></span><span class="cond">${hpBar(m.hp, m.maxHp)}<span class="note">${m.hp}/${m.maxHp} HP${m.wounds.length ? ` · ${m.wounds.length} ${m.wounds.length > 1 ? 'injuries' : 'injury'}` : ''}</span></span></li>`).join('')}</ul>
+        <ul class="report-squad">${squad.map((m) => `<li><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}${rankMark(m)}</b><span class="note">${SQUAD[m.kind].name}</span></span><span class="cond">${hpBar(m.hp, m.maxHp)}<span class="note">${m.hp}/${m.maxHp} HP${m.wounds.length ? ` · ${m.wounds.length} ${m.wounds.length > 1 ? 'injuries' : 'injury'}` : ''}</span></span></li>`).join('')}</ul>${squad.map(promotionPicker).join('')}
         <h3>What it pays</h3>
         <p>+${o.reward} Ichor to the stock, ${debtPaid(c)} marks off the debt; the days add about ${battleInterest(c)}${story ? '' : ` + ${CAMPAIGN.optionalInterest}`} marks of interest.</p>`,
     },
   ];
-  const note = c.titheDue ? `<p class="squad-warn">The Tithe of ${tithe(c)} Ichor must be settled first.</p>` : road ? '<p class="small">Taking this road can\'t be undone: the other contract goes to someone else.</p>' : '<span></span>';
+  const note = c.titheDue ? `<p class="squad-warn">The Tithe of ${tithe(c)} Ichor must be settled first.</p>` : waitingPromotion(c) ? `<p class="squad-warn">Choose ${esc(waitingPromotion(c)!.name.split(' ')[0])}'s upgrade first.</p>` : road ? '<p class="small">Taking this road can\'t be undone: the other contract goes to someone else.</p>' : '<span></span>';
   const foot = `${note}<button class="btn" type="button" data-back>Back to the gate</button><button class="btn primary big" type="button" data-contract="${o.id}" ${can && squad.length ? '' : 'disabled'}>${road ? 'Take this road and fight' : 'Begin the battle'}</button>`;
   el.innerHTML = fitScreen('briefing', head, ['The goal', 'The map', 'Going'], panes, foot);
 }

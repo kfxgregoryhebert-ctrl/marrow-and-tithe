@@ -39,6 +39,8 @@ export const GLOSSARY: Term[] = [
   T('Leechwright', 'Leechwright', 'The squad\'s healer: drains enemies and mends allies.'),
   T('Bone-Warden', 'Bone-Warden', 'The squad\'s anchor: shoves enemies into pits and off their strikes.'),
   T('Tithe-Collector', 'Tithe-Collector', 'Hooks enemies from a distance and drags them out of place.'),
+  T('Blooded', 'Blooded', 'A member who has survived 2 battles with the Tally. They pick one of two upgrades for their class, and gain 1 max HP.'),
+  T('Hardened', 'Hardened', 'A member who has survived 5 battles. A second upgrade, and 1 more max HP.'),
   T('Scaffold-Gunner', 'Scaffold-Gunners|Scaffold-Gunner', 'A Baron\'s tapper with a bolt-gun: shoots over people\'s heads from 2 to 5 tiles, but can\'t hit anything next to her.'),
   T('Chalk-Binder', 'Chalk-Binders|Chalk-Binder', 'A Pilgrim who turned back from the chalk. Hushes enemies so they can\'t move, and takes the Quiet off her friends onto herself.'),
   T('Lamplighter', 'Lamplighters|Lamplighter', 'One of Vell\'s Lanterns, gone over. Turns enemy blows aside so they land a tile further on, and puts out what claws up.'),

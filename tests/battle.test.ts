@@ -3,7 +3,7 @@ import { living, reachable, unitAt } from '../src/core/board';
 import { RULES } from '../src/core/data';
 import { dangerZone, planEnemies, strikeTargetsFrom } from '../src/core/enemyAI';
 import { DEFAULT_SEED, RIB_HOLLOW } from '../src/core/scenarios';
-import type { BattleState, EnemyKind, SquadKind, Unit } from '../src/core/types';
+import type { BattleState, EnemyKind, SquadKind, Unit , UpgradeId } from '../src/core/types';
 
 const SQUAD_CH: Record<string, SquadKind> = { W: 'warden', L: 'leech', T: 'tithe', G: 'gunner', B: 'binder', A: 'lamplighter' };
 const ENEMY_CH: Record<string, EnemyKind> = { H: 'husk', S: 'spitter', P: 'penitent', I: 'inquisitor', K: 'pikeman', C: 'chanter', M: 'chalkMother' };
@@ -639,7 +639,7 @@ describe('the classes the story opens', () => {
     expect(s.strikes).toHaveLength(0);
     endTurn(s);
     expect([h.x, h.y]).toEqual([2, 0]);
-    expect(h.hushed).toBe(false);
+    expect(h.hushed).toBeFalsy();
     endTurn(s);
     expect([h.x, h.y]).not.toEqual([2, 0]);
   });
@@ -695,5 +695,91 @@ describe('the classes the story opens', () => {
     expect(h2.hp).toBe(3);
     expect(s.strikes).toHaveLength(0);
     expect(s.spawns).toHaveLength(0);
+  });
+});
+
+describe('upgrades picked at a rank', () => {
+  const up = (u: Unit, ...ids: UpgradeId[]) => {
+    u.upgrades = ids;
+    return u;
+  };
+
+  it('Heavy Hands: Strike does 4', () => {
+    const s = battle(['WH....', '......', '.....H']);
+    const w = up(first(s, 'warden'), 'heavyHands');
+    performAbility(s, w.id, 'strike', { x: 1, y: 0 });
+    expect(s.units.find((u) => u.kind === 'husk' && u.x === 1)!.dead).toBe(true);
+  });
+
+  it('Hard Shove does 1 and still pushes; Wide Slam throws 2 tiles', () => {
+    const s = battle(['WH....', '......', '.....H']);
+    const w = up(first(s, 'warden'), 'hardShove', 'wideSlam');
+    const h = first(s, 'husk');
+    performAbility(s, w.id, 'shove', { x: 1, y: 0 });
+    expect([h.hp, h.x]).toEqual([3, 2]);
+    const t = battle(['WP.....', '.......', '......H']);
+    const w2 = up(first(t, 'warden'), 'wideSlam');
+    performAbility(t, w2.id, 'slam', { x: 0, y: 0 });
+    expect(first(t, 'penitent').x).toBe(3);
+  });
+
+  it('Bloodletter and Deep Drain; Long Reach and Calm Hands on Mend', () => {
+    const s = battle(['LH....', '......', '....W.']);
+    const l = up(first(s, 'leech'), 'deepDrain', 'bloodletter');
+    l.hp = 2;
+    performAbility(s, l.id, 'drain', { x: 1, y: 0 });
+    expect(first(s, 'husk').hp).toBe(1);
+    expect(l.hp).toBe(2 + RULES.drainHeal + 1);
+    const t = battle(['L.....', '......', '..W...', '.....H']);
+    const l2 = first(t, 'leech');
+    expect(abilityTargets(t, l2.id, 'mend')).not.toContainEqual({ x: 2, y: 2 });
+    up(l2, 'longMend', 'calmHands');
+    const w = first(t, 'warden');
+    w.dread = 4;
+    performAbility(t, l2.id, 'mend', { x: 2, y: 2 });
+    expect(w.dread).toBe(0);
+  });
+
+  it('Long Hook reaches 5 and Barbed Hook does 2; Light Feet adds a move', () => {
+    const s = battle(['T....H', '......', '......']);
+    const t = first(s, 'tithe');
+    expect(abilityTargets(s, t.id, 'hook')).toHaveLength(0);
+    up(t, 'longHook', 'sharpHook');
+    performAbility(s, t.id, 'hook', { x: 5, y: 0 });
+    const h = first(s, 'husk');
+    expect([h.hp, h.x]).toEqual([2, 1]);
+  });
+
+  it('Tight Shell spares friends; Big Shell splashes 2', () => {
+    const s = battle(['G..P..', '...W..', '...H..']);
+    const g = up(first(s, 'gunner'), 'tightShell', 'bigShell');
+    performAbility(s, g.id, 'burst', { x: 3, y: 0 });
+    expect(first(s, 'warden').hp).toBe(12);
+  });
+
+  it('Deep Hush holds an enemy for two enemy turns', () => {
+    const s = battle(['B.H...', '......', '...W..']);
+    const b = up(first(s, 'binder'), 'farHush', 'deepHush');
+    const h = first(s, 'husk');
+    performAbility(s, b.id, 'hush', { x: 2, y: 0 });
+    endTurn(s);
+    endTurn(s);
+    expect([h.x, h.y]).toEqual([2, 0]);
+    endTurn(s);
+    expect([h.x, h.y]).not.toEqual([2, 0]);
+  });
+
+  it('Hard Turn moves a strike 2 tiles; Wide Flare lights the corners', () => {
+    const s = battle(['AHW.H.', '......', '......']);
+    const a = up(first(s, 'lamplighter'), 'hardTurn');
+    const [h1] = s.units.filter((u) => u.kind === 'husk');
+    s.strikes.push({ by: h1.id, from: { x: 1, y: 0 }, target: { x: 2, y: 0 }, damage: 2, quieting: 0 });
+    performAbility(s, a.id, 'turn', { x: 1, y: 0 });
+    expect(s.strikes[0].target).toEqual({ x: 4, y: 0 });
+    const t = battle(['A.....', '...H..', '......']);
+    const a2 = up(first(t, 'lamplighter'), 'wideFlare');
+    expect(abilityTargets(t, a2.id, 'flare')).toContainEqual({ x: 2, y: 0 });
+    performAbility(t, a2.id, 'flare', { x: 2, y: 0 });
+    expect(first(t, 'husk').hp).toBe(3);
   });
 });

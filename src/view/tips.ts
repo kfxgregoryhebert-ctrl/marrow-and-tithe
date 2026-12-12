@@ -1,5 +1,6 @@
 // One-time tips: a short explanation the first time the player meets something new, at the gate or
 // in a battle. Each is shown once, until dismissed, and remembered with the player's settings.
+import { pendingRank } from '../core/growth';
 import type { CampaignState } from '../core/campaign';
 import { CAMPAIGN, currentStep, recruitCost, tithe, treatCost } from '../core/campaign';
 import type { BattleState } from '../core/types';
@@ -30,6 +31,7 @@ export function gateTip(c: CampaignState): Tip | null {
     st?.kind === 'branch' && { id: 'road', title: 'A choice of roads', text: 'Each road is a different battle with different people in it. The road you take can\'t be undone, and the others happen without you. Look down a road to see its battle before you choose.' },
     st?.kind === 'optional' && { id: 'optional', title: 'Optional work', text: `These jobs pay Ichor and earn the giver's trust, but the extra days add ${CAMPAIGN.optionalInterest} marks of interest. Ichor buys tonics, recruits and the Tithe, so a job is worth it when the stock is low. You can press on without one.` },
     c.members.length > CAMPAIGN.squadSize && { id: 'squad', title: 'More members than places', text: `Only ${CAMPAIGN.squadSize} go into a battle. Choose who with the "In the squad" switch on each member. Those who stay at the gate rest like everyone else.` },
+    c.members.some((m) => pendingRank(m) > 0) && { id: 'promotion', title: 'A promotion', text: 'Members who survive battles grow: Blooded after 2, Hardened after 5. Each time, pick one of two upgrades for their class. Open their card under The company to choose; they can\'t go into the next battle until you do.' },
     !!c.unlocked?.length && { id: 'classes', title: 'A new kind of fighter', text: `Someone new is waiting at the gate: a class the company couldn't sign before. ${c.members.length < CAMPAIGN.rosterSize ? 'Open "An empty place" under The company to see them.' : 'The company is full; when a place opens, they will be among those waiting.'} The company holds ${CAMPAIGN.rosterSize}, and ${CAMPAIGN.squadSize} go into each battle, so a new class can take a turn while someone rests.` },
     c.members.length < CAMPAIGN.rosterSize && c.candidates.length > 0 && c.ichor >= recruitCost(c) && { id: 'recruit', title: 'An empty place', text: `The company has room for someone new. Open "An empty place" under The company to sign a recruit for ${recruitCost(c)} Ichor. Each comes with a trait that helps and hurts.` },
   ];

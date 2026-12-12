@@ -1,8 +1,13 @@
 import { RULES } from '../src/core/data';
-import { ACT_1, EVENTS, STORY } from '../src/core/act1';
+import { ACT_1, EVENTS, STORY, STORY_MEMBERS } from '../src/core/act1';
+import { CLASS_UPGRADES, RANK_HP, UPGRADES, pendingRank, rankOf } from '../src/core/growth';
 import { createBattle, endTurn } from '../src/core/battle';
 import {
   CAMPAIGN,
+  canTakeContract,
+  promote,
+  promotionChoices,
+  waitingPromotion,
   choose,
   currentEvent,
   currentStep,
@@ -63,7 +68,7 @@ function plainOpening(c: CampaignState): boolean {
 
 /** Start the first contract on offer and return its battle, as the game would. */
 function startBattle(c: CampaignState): BattleState {
-  const t = takeContract(c, c.offers[0].id)!;
+  const t = takeContract(ready(c), c.offers[0].id)!;
   return createBattle(t.scenario, t.seed, t.options).state;
 }
 
@@ -142,7 +147,7 @@ describe('a new company', () => {
     expect(c.members).toHaveLength(3);
     expect(c.ichor).toBe(CAMPAIGN.startingIchor);
     expect(currentEvent(c)).toBe('origin');
-    expect(takeContract(c, 1)).toBeNull();
+    expect(takeContract(ready(c), 1)).toBeNull();
   });
 });
 
@@ -209,7 +214,7 @@ describe('the Act 1 script', () => {
     expect(c.offers.map((o) => o.giver)).toEqual(['church', 'barons']);
     const debt = c.debt;
     const barons = c.trust.barons;
-    const t = takeContract(c, c.offers[1].id)!;
+    const t = takeContract(ready(c), c.offers[1].id)!;
     finishBattle(c, win(createBattle(t.scenario, t.seed, t.options).state));
     expect(c.trust.barons).toBe(barons + 1);
     const withTime = debt + CAMPAIGN.optionalInterest;
@@ -413,7 +418,7 @@ describe('the expanded Act 1', () => {
     advanceTo(c, 'branch');
     expect(c.offers.map((o) => o.story)).toEqual(['race', 'holdfast']);
     const barons = c.trust.barons;
-    takeContract(c, c.offers[1].id);
+    takeContract(ready(c), c.offers[1].id);
     expect(c.flags.roadHoldfast).toBe(true);
     expect(c.flags.odileHelpedCoyle).toBeUndefined();
     expect(c.trust.barons).toBe(barons + 1);
@@ -424,7 +429,7 @@ describe('the expanded Act 1', () => {
   it('the holdfast puts Wren on the field; struck down, she is carried off, not killed', () => {
     const c = fresh(7);
     advanceTo(c, 'branch');
-    const t = takeContract(c, c.offers[1].id)!;
+    const t = takeContract(ready(c), c.offers[1].id)!;
     const { state: b } = createBattle(t.scenario, t.seed, t.options);
     const wren = b.units.find((u) => u.kind === 'wren')!;
     expect(wren).toBeDefined();
@@ -446,7 +451,7 @@ describe('the expanded Act 1', () => {
     const first = c.members[0];
     expect(toggleSquad(c, first.id)).toBe('out');
     expect(fielded(c).map((m) => m.id)).not.toContain(first.id);
-    const t = takeContract(c, c.offers[0].id)!;
+    const t = takeContract(ready(c), c.offers[0].id)!;
     expect(t.options.members!.map((m) => m.memberId)).not.toContain(first.id);
   });
 
@@ -532,7 +537,7 @@ describe('Act 1, stage 2', () => {
   it('breaking a Quieted pilgrim costs Pilgrim trust once, and no pay', () => {
     const c = fresh(7);
     advanceTo(c, 'branch', 'shrineWay');
-    const t = takeContract(c, c.offers[2].id)!;
+    const t = takeContract(ready(c), c.offers[2].id)!;
     const b = createBattle(t.scenario, t.seed, t.options).state;
     const statues = b.units.filter((u) => u.kind === 'statue');
     expect(statues).toHaveLength(6);
@@ -550,7 +555,7 @@ describe('Act 1, stage 2', () => {
     for (let seed = 1; seed < 20; seed++) {
       const c = newCampaign(seed);
       advanceTo(c, 'story', 'fouled');
-      const t = takeContract(c, c.offers[0].id)!;
+      const t = takeContract(ready(c), c.offers[0].id)!;
       const tiles = (t.scenario.objective as { tiles: { x: number; y: number }[] }).tiles;
       for (const e of t.scenario.enemies) expect(tiles.some((p) => p.x === e.x && p.y === e.y)).toBe(false);
     }
@@ -657,7 +662,7 @@ describe('Act 1, stage 4: the barrels and the Spasm', () => {
     const c = fresh(7);
     advanceTo(c, 'branch', 'barrels');
     const church = c.trust.church;
-    const t = takeContract(c, c.offers[0].id)!;
+    const t = takeContract(ready(c), c.offers[0].id)!;
     expect(c.trust.church).toBe(Math.max(-3, church - 2));
     const b = createBattle(t.scenario, t.seed, t.options).state;
     expect(b.width).toBe(10);
@@ -902,3 +907,67 @@ describe('classes remembered from earlier companies', () => {
     expect(openClasses(c)).toEqual(['warden', 'leech', 'tithe']);
   });
 });
+
+describe('ranks', () => {
+  it('a member reaches Blooded after 2 battles and Hardened after 5, picking one of two upgrades each time', () => {
+    const c = fresh(11);
+    const m = c.members[0];
+    expect(pendingRank(m)).toBe(0);
+    m.battles = 2;
+    expect(promotionChoices(m)).toEqual(CLASS_UPGRADES[m.kind][0]);
+    expect(waitingPromotion(c)?.id).toBe(m.id);
+    expect(canTakeContract(c)).toBe(false);
+    const hp = m.maxHp;
+    expect(promote(c, m.id, CLASS_UPGRADES[m.kind][1][0])).toBe(false);
+    expect(promote(c, m.id, CLASS_UPGRADES[m.kind][0][0])).toBe(true);
+    expect(m.maxHp).toBe(hp + RANK_HP + (UPGRADES[CLASS_UPGRADES[m.kind][0][0]].hp ?? 0));
+    expect(rankOf(m)).toBe(1);
+    expect(waitingPromotion(c)).toBeUndefined();
+    m.battles = 5;
+    expect(promotionChoices(m)).toEqual(CLASS_UPGRADES[m.kind][1]);
+    promote(c, m.id, CLASS_UPGRADES[m.kind][1][1]);
+    expect(rankOf(m)).toBe(2);
+    m.battles = 20;
+    expect(pendingRank(m)).toBe(0);
+  });
+
+  it('surviving a battle counts toward rank and the report says who was promoted; the bench does not', () => {
+    const c = fresh(12);
+    advanceTo(c, 'story');
+    c.ichor = 20;
+    recruit(c, c.candidates[0].id);
+    const bench = c.members.find((m) => !m.inSquad)!;
+    for (const m of c.members) m.battles = 1;
+    const t = takeContract(ready(c), c.offers[0].id)!;
+    const b = createBattle(t.scenario, t.seed, t.options).state;
+    for (const u of b.units) if (u.side === 'enemy') u.dead = true;
+    b.phase = 'won';
+    finishBattle(c, b);
+    expect(c.report!.promoted!.map((p) => p.rank)).toEqual(['Blooded', 'Blooded', 'Blooded']);
+    expect(bench.battles).toBe(1);
+    expect(c.ledger.some((l) => l.text.includes('is Blooded'))).toBe(true);
+  });
+
+  it('upgrades reach the battle: Light Feet moves further', () => {
+    const c = fresh(13);
+    advanceTo(c, 'story');
+    const tithe = c.members.find((m) => m.kind === 'tithe')!;
+    tithe.battles = 5;
+    tithe.upgrades = ['longHook', 'fleet'];
+    const t = takeContract(ready(c), c.offers[0].id)!;
+    const opt = t.options.members!.find((m) => m.memberId === tithe.id)!;
+    expect(opt.upgrades).toEqual(['longHook', 'fleet']);
+    expect(opt.mods?.move).toBe(1);
+  });
+
+  it('Tam and Brannoc join Blooded with their upgrade picked', () => {
+    expect(STORY_MEMBERS.tam.upgrade).toBe('deepDrain');
+    expect(STORY_MEMBERS.brannoc.upgrade).toBe('heavyHands');
+  });
+});
+
+/** Pick the first upgrade for anyone with a promotion waiting, so the next battle can be taken. */
+function ready(c: CampaignState): CampaignState {
+  for (const m of c.members) while (promotionChoices(m).length) promote(c, m.id, promotionChoices(m)[0]);
+  return c;
+}

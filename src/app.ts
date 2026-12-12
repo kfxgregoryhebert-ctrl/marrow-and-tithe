@@ -1,7 +1,7 @@
 // The app: one company (campaign) moving between Lantern Gate and battles.
 // Saves to the browser after every change so a reload picks up where you left off.
-import { dismissReport, pickStarters, sign, choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, recruit, skipOptional, takeContract, tonic, type CampaignState } from './core/campaign';
-import type { BattleState, SquadKind } from './core/types';
+import { promote, dismissReport, pickStarters, sign, choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, recruit, skipOptional, takeContract, tonic, type CampaignState } from './core/campaign';
+import type { BattleState, SquadKind, UpgradeId } from './core/types';
 import { TRAITS, WOUNDS, type WoundId } from './core/traits';
 import type { Controller } from './view/controller';
 import { gateStatus, mapThumb, renderGate } from './view/gate';
@@ -332,6 +332,11 @@ export class App {
     }
     if (d.tipOk) {
       markTip(d.tipOk);
+      this.showGate(t);
+      return;
+    }
+    if (d.promote && d.upgrade) {
+      if (promote(c, Number(d.promote), d.upgrade as UpgradeId)) sound.play('page');
       this.showGate(t);
       return;
     }

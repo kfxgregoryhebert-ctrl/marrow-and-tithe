@@ -13,8 +13,7 @@ import {
   tonic,
   tonicCost,
   treatWound,
-  type CampaignState,
-} from '../src/core/campaign';
+  type CampaignState, promote, promotionChoices } from '../src/core/campaign';
 import { RULES } from '../src/core/data';
 import type { BattleState, UnitMods } from '../src/core/types';
 
@@ -118,7 +117,7 @@ describe('traits and wounds in the company', () => {
     return c;
   }
   function battleOf(c: CampaignState): BattleState {
-    const t = takeContract(c, c.offers[0].id)!;
+    const t = takeContract(ready(c), c.offers[0].id)!;
     return createBattle(t.scenario, t.seed, t.options).state;
   }
   function win(b: BattleState): BattleState {
@@ -222,3 +221,9 @@ describe('traits and wounds in the company', () => {
     expect(c.candidates.some((m) => m.id === pickId)).toBe(false);
   });
 });
+
+/** Pick the first upgrade for anyone with a promotion waiting, so the next battle can be taken. */
+function ready(c: CampaignState): CampaignState {
+  for (const m of c.members) while (promotionChoices(m).length) promote(c, m.id, promotionChoices(m)[0]);
+  return c;
+}
