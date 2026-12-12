@@ -140,3 +140,22 @@ scene.whenReady().then(() => {
   if (hot?.ready) hot.ready((d) => app.boot(d));
   else app.boot(hot?.data);
 });
+
+// Pages that fit the window (a battle, the report, a scene) size themselves to the room actually left
+// for them: the window's height less any padding the host page puts on the root for a phone's notch,
+// status bar or its own toolbar. 100dvh alone overflows there and hides the action bar.
+{
+  const fitHeight = () => {
+    const root = document.documentElement;
+    const cs = getComputedStyle(root);
+    const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    const h = Math.min(window.innerHeight, window.visualViewport?.height ?? Infinity) - pad;
+    root.style.setProperty('--app-h', `${Math.max(320, Math.floor(h))}px`);
+    // A page that can't scroll must start at the top.
+    if (document.body.dataset.screen === 'battle' || document.body.dataset.fit !== undefined) window.scrollTo(0, 0);
+  };
+  fitHeight();
+  window.addEventListener('resize', fitHeight);
+  window.visualViewport?.addEventListener('resize', fitHeight);
+  new MutationObserver(fitHeight).observe(document.body, { attributes: true, attributeFilter: ['data-screen', 'data-fit'] });
+}
