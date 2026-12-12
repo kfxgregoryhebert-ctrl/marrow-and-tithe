@@ -13,6 +13,8 @@ export interface Ending {
   title: string;
   /** One or two sentences about what happened in this fight. */
   line: string;
+  /** Health as the fight ended, by member name (the report shows it after the rest). */
+  hp: Record<string, [number, number]>;
 }
 
 /** The title and the one line for the end of a battle, from what happened in it. */
@@ -44,17 +46,20 @@ export function ending(s: BattleState, names: Record<number, string>): Ending {
   else for (const u of lost) parts.push(`${first(u)} ${how(u)} on round ${u.diedRound ?? s.round}.`);
   if (won && !fallen.length) parts.push(`${WORDS[squad.length] ?? 'Everyone'} came back.`.replace(/^./, (c) => c.toUpperCase()));
   const title = won ? 'The field is quiet' : standing.length ? 'The Wound takes the field' : 'The company is gone';
-  return { won, title, line: parts.join(' ') };
+  const hp: Record<string, [number, number]> = {};
+  for (const u of standing) if (u.memberId !== undefined && names[u.memberId]) hp[names[u.memberId]] = [u.hp, u.maxHp];
+  return { won, title, line: parts.join(' '), hp };
 }
 
 /** The roll call: who stands, who fell, who rose in rank, who carries an injury now. */
-function rollCall(r: Report): string {
+function rollCall(r: Report, hpAtEnd: Ending['hp']): string {
   const rows = [
     ...r.back.map((m) => {
       const up = r.promoted?.find((p) => p.name === m.name);
       const hurt = r.wounded.find((w) => w.name === m.name);
-      const pct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
-      return `<li><img src="${spriteUrl(m.kind)}" alt="" width="44" height="44"><span class="who"><b>${esc(m.name)}</b><span class="hp"><i style="width:${pct}%"></i></span><span class="note">${m.hp}/${m.maxHp} HP${up ? ` · <b class="promoted">${up.rank}</b>` : ''}${hurt ? ` · injured: ${esc(hurt.wound)}` : ''}</span></span></li>`;
+      const [hp, max] = hpAtEnd[m.name] ?? [m.hp, m.maxHp];
+      const pct = Math.max(0, Math.min(100, (hp / max) * 100));
+      return `<li><img src="${spriteUrl(m.kind)}" alt="" width="44" height="44"><span class="who"><b>${esc(m.name)}</b><span class="hp"><i style="width:${pct}%"></i></span><span class="note">${hp}/${max} HP${up ? ` · <b class="promoted">${up.rank}</b>` : ''}${hurt ? ` · injured: ${esc(hurt.wound)}` : ''}</span></span></li>`;
     }),
     ...r.fallen.map((m) => `<li class="fallen"><img src="${spriteUrl(m.kind)}" alt="" width="44" height="44"><span class="who"><b>${esc(m.name)}</b><span class="note">${esc(m.how)}</span></span></li>`),
   ];
@@ -85,7 +90,7 @@ export function playAftermath(
     if (shown) return;
     shown = true;
     timers.forEach((t) => window.clearTimeout(t));
-    const rows = report ? rollCall(report) : '';
+    const rows = report ? rollCall(report, end.hp) : '';
     const n = (report?.back.length ?? 0) + (report?.fallen.length ?? 0);
     el.className = `end card ${end.won ? 'won' : 'lost'}`;
     el.style.setProperty('--step', `${step}ms`);
