@@ -720,7 +720,7 @@ body[data-screen='title'] .title-band { height: auto; min-height: 0; }
 .flag.promo-dot { background: var(--ichor); box-shadow: 0 0 6px rgba(240, 183, 47, 0.8); }
 
 /* ---- The end of a battle: a held moment on the board, then the card ---- */
-.end.held { background: none; cursor: pointer; }
+.end.held { position: fixed; inset: 0; z-index: 50; background: none; cursor: pointer; border-radius: 0; }
 .end.card { position: fixed; inset: 0; z-index: 50; background: rgba(8, 5, 4, 0.55); border-radius: 0; overflow-y: auto; padding: max(20px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 .after-card { width: min(460px, 100%); margin: auto; text-align: left; }
 .after-card h2 { font: 600 clamp(40px, 9vw, 56px)/1 'Grenze Gotisch', serif; margin: 0 0 12px; text-align: center; animation: after-in 1.1s ease-out both; }
@@ -738,11 +738,9 @@ body[data-screen='title'] .title-band { height: auto; min-height: 0; }
 .roll li.fallen b { text-decoration: line-through; text-decoration-thickness: 1px; }
 .after-acts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; animation: after-in 0.5s ease-out both; animation-delay: calc(1.4s + var(--i) * var(--step, 450ms)); }
 .after-acts .btn { min-height: 44px; }
-.peek-back { display: none; }
 .end.settled .after-card *, .end.settled .after-card { animation: none !important; }
 .end.peek { background: none; pointer-events: none; }
 .end.peek .after-card { display: none; }
-.end.peek .peek-back { display: block; position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); pointer-events: auto; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6); }
 @keyframes after-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .after-card *, .after-card { animation-duration: 0.01s !important; } }
 /* The report after it: its parts come in one after another. */
@@ -751,5 +749,11 @@ body[data-screen='title'] .title-band { height: auto; min-height: 0; }
 .screen.report .pane:nth-child(3) { animation-delay: 0.3s; }
 .screen.report .pane:nth-child(4) { animation-delay: 0.45s; }
 .screen.report .pane:nth-child(5) { animation-delay: 0.6s; }
-.end.card.peek { position: absolute; inset: 0; z-index: 5; overflow: visible; }
-.end.peek .peek-back { position: absolute; bottom: 14px; }
+/* Looking at the field: the card steps aside and a bar takes the place of the battle's buttons. */
+.peek-bar { display: none; }
+.end.peek .peek-bar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 55; pointer-events: auto; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; background: var(--panel); border-top: 1px solid #6a5249; box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.6); padding: 12px max(16px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.peek-bar span { color: var(--muted); margin-right: auto; }
+.peek-bar .btn { min-height: 44px; }
+@media (max-width: 600px) { .peek-bar span { flex-basis: 100%; text-align: center; margin: 0; } .peek-bar .btn { flex: 1; } }
+/* Once the battle is over its own buttons do nothing, so they don't pretend to. */
+body.battle-over #end-turn, body.battle-over #undo, body.battle-over .quick, body.battle-over .acts { opacity: 0.35; pointer-events: none; }

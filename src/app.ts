@@ -223,6 +223,8 @@ export class App {
   }
 
   private showBattle(params: Parameters<Controller['start']>[0]) {
+    document.body.classList.remove('battle-over');
+    $('end').hidden = true;
     document.body.dataset.screen = 'battle';
     document.body.classList.remove('info-open');
     document.body.removeAttribute('data-fit');

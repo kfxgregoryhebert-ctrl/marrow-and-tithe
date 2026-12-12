@@ -80,6 +80,10 @@ export function playAftermath(
   const company = !end.won && !report?.back.length;
   const hold = (end.won ? 2200 : company ? 3400 : 2800) * k;
   const step = 450 * k;
+  // Out from the board's box to the page itself, so the card and its bar sit over the whole screen
+  // (the board's box contains anything fixed inside it).
+  if (el.parentElement !== document.body) document.body.append(el);
+  document.body.classList.add('battle-over');
   el.hidden = false;
   el.className = 'end held';
   el.innerHTML = '';
@@ -103,7 +107,7 @@ export function playAftermath(
         <button class="btn primary" type="button" data-return disabled>${end.won ? 'Back to the gate' : 'Read the Ledger'}</button>
       </div>
     </div>
-    <button class="btn peek-back" type="button" data-unpeek>Continue</button>`;
+    <div class="peek-bar"><span>The battle is over.</span><button class="btn" type="button" data-unpeek>Show the card</button><button class="btn primary" type="button" data-return>${end.won ? 'Back to the gate' : 'Read the Ledger'}</button></div>`;
     // The buttons wake once the roll call has been read out.
     timers.push(window.setTimeout(() => el.querySelectorAll<HTMLButtonElement>('.after-acts button').forEach((b) => (b.disabled = false)), 1400 + (n + 1) * step + 300));
   };
@@ -111,7 +115,10 @@ export function playAftermath(
   el.onclick = (e) => {
     const t = e.target as HTMLElement;
     if (!shown) return card();
-    if (t.closest('[data-return]:not([disabled])')) return hooks.onReturn();
+    if (t.closest('[data-return]:not([disabled])')) {
+      document.body.classList.remove('battle-over');
+      return hooks.onReturn();
+    }
     if (t.closest('[data-peek]:not([disabled])')) {
       el.classList.add('peek');
       hooks.dim(0.08);
