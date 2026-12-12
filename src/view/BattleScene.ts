@@ -266,7 +266,34 @@ export class BattleScene extends Phaser.Scene {
   private last?: BattleState;
 
   /** Forget every token, ready for a new battle (unit ids restart at 1). */
+  private endDim?: Phaser.GameObjects.Rectangle;
+
+  /**
+   * The end of a battle on the board: it slowly darkens and goes still. Won, a few gold motes rise from the
+   * Wound; lost, the dark comes in further.
+   */
+  endMoment(won: boolean, ms: number): void {
+    this.clearHighlights();
+    this.endDim?.destroy();
+    this.endDim = this.add.rectangle(0, 0, 4000, 4000, 0x050302, 0).setOrigin(0).setDepth(25);
+    this.tweens.add({ targets: this.endDim, alpha: won ? 0.35 : 0.7, duration: ms * 0.9, ease: 'Sine.easeInOut' });
+    if (!won) return;
+    const W = this.scale.width, H = this.scale.height;
+    for (let i = 0; i < 26; i++) {
+      const x = Math.random() * W, y = H * (0.35 + Math.random() * 0.65);
+      const m = this.add.circle(x, y, 2 + Math.random() * 2.5, C.ichor, 0).setDepth(26);
+      this.tweens.add({ targets: m, y: y - 60 - Math.random() * 90, alpha: { from: 0, to: 0.9 }, duration: ms * 0.45, delay: Math.random() * ms * 0.55, yoyo: false, ease: 'Sine.easeOut', onComplete: () => this.tweens.add({ targets: m, alpha: 0, y: m.y - 30, duration: 600, onComplete: () => m.destroy() }) });
+    }
+  }
+
+  /** How dark the finished board sits under the end card (lighter while the player looks at the field). */
+  endDimTo(alpha: number): void {
+    if (this.endDim) this.tweens.add({ targets: this.endDim, alpha, duration: 300 });
+  }
+
   reset(): void {
+    this.endDim?.destroy();
+    this.endDim = undefined;
     for (const t of this.tokens.values()) t.root.destroy();
     this.tokens.clear();
     // The board may have been hidden behind Lantern Gate; re-measure it now that it shows.

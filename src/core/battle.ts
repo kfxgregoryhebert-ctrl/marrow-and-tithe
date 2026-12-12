@@ -150,6 +150,7 @@ export function performMove(s: BattleState, unitId: number, to: Pos): GameEvent[
   if (o.type === 'valves' && hasPos(o.tiles, to) && !hasPos(s.shut ?? [], to)) {
     (s.shut ??= []).push({ ...to });
     c.events.push({ type: 'valve', at: { ...to } });
+    s.lastBlow = { by: u.id, round: s.round, what: 'valve' };
   }
   checkEnd(c);
   return c.events;
@@ -162,7 +163,9 @@ export function performAbility(s: BattleState, unitId: number, ability: AbilityI
   u.ap--;
   const cost = ABILITIES[ability].ichor;
   s.ichor -= cost;
+  const before = living(s, 'enemy').length;
   ABILITY_IMPL[ability].apply(c, u, target);
+  if (living(s, 'enemy').length < before) s.lastBlow = { by: u.id, round: s.round, what: 'kill' };
   if (cost && !u.dead) addQuieting(c, u, 1);
   checkEnd(c);
   return c.events;

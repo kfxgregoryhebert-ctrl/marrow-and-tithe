@@ -57,7 +57,7 @@ function sfxFor(e: GameEvent): Sfx | null {
     case 'spawn':
       return 'spawn';
     case 'phase':
-      return e.phase === 'won' ? 'win' : e.phase === 'lost' ? 'lose' : null;
+      return null; // the aftermath plays the end of a battle
     default:
       return null;
   }
@@ -130,7 +130,8 @@ scene.whenReady().then(() => {
   scene.onTileHover = (p) => {
     if (document.body.dataset.screen === 'battle') ctl.hover(p);
   };
-  bindPanel(ctl, () => app.returnFromBattle());
+  bindPanel(ctl);
+  app.board = { moment: (won, ms) => scene.endMoment(won, ms), dim: (a) => scene.endDimTo(a), speed: () => scene.speed };
   const sfx = scene.onEvent;
   scene.onEvent = (e) => {
     sfx(e);

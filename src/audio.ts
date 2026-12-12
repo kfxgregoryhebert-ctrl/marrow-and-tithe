@@ -231,10 +231,14 @@ class Audio {
         this.hiss('lowpass', 400, 120, 0.5, 0.4);
         return this.tone('sawtooth', 70, 90, 0.5, 0.08);
       case 'win':
-        [220, 261.6, 329.6, 440].forEach((f, i) => this.tone('triangle', f, f, 0.9, 0.12, i * 0.18));
-        return;
+        // One low bell, left to ring out.
+        this.tone('sine', 98, 97, 3.2, 0.32);
+        this.tone('sine', 196, 195, 2.6, 0.16);
+        this.tone('sine', 293.7, 292, 1.8, 0.07);
+        return this.tone('triangle', 466, 464, 1.2, 0.04);
       case 'lose':
-        [220, 207.6, 174.6, 110].forEach((f, i) => this.tone('sawtooth', f, f * 0.98, 1.1, 0.08, i * 0.3));
+        // The heartbeat, twice, then nothing.
+        for (const [t, l] of [[0, 0.6], [0.28, 0.4], [1.4, 0.35], [1.68, 0.2]] as const) this.tone('sine', 80, 38, 0.4, l, t);
         return;
     }
   }

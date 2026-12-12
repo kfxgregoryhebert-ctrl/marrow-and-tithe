@@ -1,0 +1,127 @@
+// The end of a battle, before the report: a held moment on the board, then a card with one line about
+// this fight and a roll call of the squad, then the way back to the gate.
+import type { Report } from '../core/campaign';
+import { SQUAD } from '../core/data';
+import type { BattleState, SquadKind, Unit } from '../core/types';
+import { spriteUrl } from './pixelArt';
+
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const WORDS = ['no one', 'one', 'both', 'all three', 'all four'];
+
+export interface Ending {
+  won: boolean;
+  title: string;
+  /** One or two sentences about what happened in this fight. */
+  line: string;
+}
+
+/** The title and the one line for the end of a battle, from what happened in it. */
+export function ending(s: BattleState, names: Record<number, string>): Ending {
+  const first = (u: Unit | undefined) => (u?.memberId !== undefined && names[u.memberId] ? names[u.memberId].split(' ')[0] : u ? SQUAD[u.kind as SquadKind]?.name ?? 'Someone' : 'Someone');
+  const squad = s.units.filter((u) => u.side === 'squad');
+  const fallen = squad.filter((u) => u.dead).sort((a, b) => (a.diedRound ?? 0) - (b.diedRound ?? 0));
+  const standing = squad.filter((u) => !u.dead);
+  const how = (u: Unit) => (u.deathCause === 'fell' ? 'fell into the Wound' : u.deathCause === 'quiet' ? 'turned to chalk' : 'did not get up');
+  const won = s.phase === 'won';
+  const parts: string[] = [];
+  if (won) {
+    const o = s.objective;
+    const blow = s.lastBlow ? s.units.find((u) => u.id === s.lastBlow!.by) : undefined;
+    const fled = s.units.some((u) => u.side === 'enemy' && u.deathCause === 'fled');
+    if (o.type === 'valves') parts.push(blow && s.lastBlow?.what === 'valve' ? `${first(blow)} shut the last valve on round ${s.lastBlow.round}.` : 'The last valve was shut from below.');
+    else if (o.type === 'reach') parts.push(`They made it across on round ${s.round}.`);
+    else if (o.type === 'survive' || o.type === 'escort') parts.push(`They held until round ${s.round - 1}.`);
+    else if (fled) parts.push(blow ? `${first(blow)} struck the last blow that mattered, and the rest of them fled.` : 'The rest of them fled.');
+    else if (blow && s.lastBlow?.what === 'kill') parts.push(`${first(blow)} struck the last blow on round ${s.lastBlow.round}.`);
+    else parts.push(`The last of them fell on round ${s.round}.`);
+  } else if (standing.length) parts.push('The ground gave way under the fight.');
+  else {
+    const last = fallen[fallen.length - 1];
+    parts.push(`${first(last)} was the last to fall, on round ${last?.diedRound ?? s.round}.`);
+  }
+  const lost = won || standing.length ? fallen : fallen.slice(0, -1);
+  if (lost.length > 2) parts.push(`${lost.length} of them did not come back.`);
+  else for (const u of lost) parts.push(`${first(u)} ${how(u)} on round ${u.diedRound ?? s.round}.`);
+  if (won && !fallen.length) parts.push(`${WORDS[squad.length] ?? 'Everyone'} came back.`.replace(/^./, (c) => c.toUpperCase()));
+  const title = won ? 'The field is quiet' : standing.length ? 'The Wound takes the field' : 'The company is gone';
+  return { won, title, line: parts.join(' ') };
+}
+
+/** The roll call: who stands, who fell, who rose in rank, who carries an injury now. */
+function rollCall(r: Report): string {
+  const rows = [
+    ...r.back.map((m) => {
+      const up = r.promoted?.find((p) => p.name === m.name);
+      const hurt = r.wounded.find((w) => w.name === m.name);
+      const pct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
+      return `<li><img src="${spriteUrl(m.kind)}" alt="" width="44" height="44"><span class="who"><b>${esc(m.name)}</b><span class="hp"><i style="width:${pct}%"></i></span><span class="note">${m.hp}/${m.maxHp} HP${up ? ` · <b class="promoted">${up.rank}</b>` : ''}${hurt ? ` · injured: ${esc(hurt.wound)}` : ''}</span></span></li>`;
+    }),
+    ...r.fallen.map((m) => `<li class="fallen"><img src="${spriteUrl(m.kind)}" alt="" width="44" height="44"><span class="who"><b>${esc(m.name)}</b><span class="note">${esc(m.how)}</span></span></li>`),
+  ];
+  return rows.map((h, i) => h.replace('<li', `<li style="--i:${i}"`)).join('');
+}
+
+/**
+ * Play the end of a battle in `el` (over the board). The board's own moment plays first with nothing to
+ * press; a tap skips ahead. `k` scales every pause (the Speed setting).
+ */
+export function playAftermath(
+  el: HTMLElement,
+  end: Ending,
+  report: Report | null,
+  k: number,
+  hooks: { moment(won: boolean, ms: number): void; dim(alpha: number): void; onReturn(): void },
+): void {
+  const company = !end.won && !report?.back.length;
+  const hold = (end.won ? 2200 : company ? 3400 : 2800) * k;
+  const step = 450 * k;
+  el.hidden = false;
+  el.className = 'end held';
+  el.innerHTML = '';
+  hooks.moment(end.won, hold);
+  let shown = false;
+  const timers: number[] = [];
+  const card = () => {
+    if (shown) return;
+    shown = true;
+    timers.forEach((t) => window.clearTimeout(t));
+    const rows = report ? rollCall(report) : '';
+    const n = (report?.back.length ?? 0) + (report?.fallen.length ?? 0);
+    el.className = `end card ${end.won ? 'won' : 'lost'}`;
+    el.style.setProperty('--step', `${step}ms`);
+    el.innerHTML = `<div class="after-card">
+      <h2>${esc(end.title)}</h2>
+      <p class="after-line">${esc(end.line)}</p>
+      ${rows ? `<ul class="roll">${rows}</ul>` : ''}
+      <div class="after-acts" style="--i:${n + 1}">
+        <button class="btn" type="button" data-peek disabled>Look at the field</button>
+        <button class="btn primary" type="button" data-return disabled>${end.won ? 'Back to the gate' : 'Read the Ledger'}</button>
+      </div>
+    </div>
+    <button class="btn peek-back" type="button" data-unpeek>Continue</button>`;
+    // The buttons wake once the roll call has been read out.
+    timers.push(window.setTimeout(() => el.querySelectorAll<HTMLButtonElement>('.after-acts button').forEach((b) => (b.disabled = false)), 1400 + (n + 1) * step + 300));
+  };
+  timers.push(window.setTimeout(card, hold));
+  el.onclick = (e) => {
+    const t = e.target as HTMLElement;
+    if (!shown) return card();
+    if (t.closest('[data-return]:not([disabled])')) return hooks.onReturn();
+    if (t.closest('[data-peek]:not([disabled])')) {
+      el.classList.add('peek');
+      hooks.dim(0.08);
+      return;
+    }
+    if (t.closest('[data-unpeek]')) {
+      el.classList.remove('peek');
+      el.classList.add('settled');
+      hooks.dim(end.won ? 0.35 : 0.7);
+      return;
+    }
+    // A tap on the card while it reads out finishes it at once.
+    if (!el.classList.contains('settled')) {
+      el.classList.add('settled');
+      el.querySelectorAll<HTMLButtonElement>('.after-acts button').forEach((b) => (b.disabled = false));
+    }
+  };
+}

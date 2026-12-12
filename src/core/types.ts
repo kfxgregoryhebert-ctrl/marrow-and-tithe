@@ -74,6 +74,8 @@ export interface Unit {
   mods?: UnitMods;
   dead: boolean;
   deathCause?: DeathCause;
+  /** The round it died in. */
+  diedRound?: number;
 }
 
 /** A telegraphed enemy attack: lands on `target` next enemy phase unless cancelled. */
@@ -126,6 +128,8 @@ export interface BattleState {
   /** Kinds a reinforcement can be. */
   /** Valve tiles already shut (the valves objective). */
   shut?: Pos[];
+  /** The squad member whose own action last killed an enemy or shut a valve, and the round: for the end of battle. */
+  lastBlow?: { by: number; round: number; what: 'kill' | 'valve' };
   /** Enemies on the field at the start, for objectives that break the enemy. */
   startEnemies?: number;
   /** The look of the place (art only). */

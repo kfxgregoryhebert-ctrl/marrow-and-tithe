@@ -812,3 +812,15 @@ describe('upgrades picked at a rank', () => {
     expect(first(t, 'husk').hp).toBe(3);
   });
 });
+
+describe('what the end of a battle remembers', () => {
+  it('the squad member whose action killed an enemy, and the round anyone died', () => {
+    const s = battle(['WH....', '......', '.....H']);
+    const w = first(s, 'warden');
+    const h = first(s, 'husk');
+    h.hp = 1;
+    performAbility(s, w.id, 'strike', { x: 1, y: 0 });
+    expect(s.lastBlow).toEqual({ by: w.id, round: 1, what: 'kill' });
+    expect(h.diedRound).toBe(1);
+  });
+});

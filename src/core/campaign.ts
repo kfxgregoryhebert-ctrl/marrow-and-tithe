@@ -120,6 +120,8 @@ export interface Report {
   ichor: { before: number; after: number };
   /** Everything the Ledger gained from the battle, oldest first. */
   lines: string[];
+  /** The one line about this fight from the end of the battle, repeated at the top of the report. */
+  line?: string;
   /** Members who reached a new rank, and have an upgrade to pick. */
   promoted?: { id: number; name: string; rank: string }[];
 }

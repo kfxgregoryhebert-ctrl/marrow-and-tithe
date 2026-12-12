@@ -12,7 +12,7 @@ const $ = (id: string) => document.getElementById(id)!;
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function bindPanel(ctl: Controller, onReturn: () => void): void {
+export function bindPanel(ctl: Controller): void {
   $('tabs').addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-unit]');
     if (b) ctl.select(Number(b.dataset.unit));
@@ -42,9 +42,6 @@ export function bindPanel(ctl: Controller, onReturn: () => void): void {
     else if (b?.dataset.fore === 'cancel') ctl.cancel();
   });
   $('end-turn').addEventListener('click', () => void ctl.endTurn());
-  $('end').addEventListener('click', (e) => {
-    if ((e.target as HTMLElement).closest('[data-return]')) onReturn();
-  });
   document.addEventListener('keydown', (e) => {
     if ((e.target as HTMLElement).closest?.('input, textarea')) return;
     if (document.body.dataset.screen !== 'battle') return;
@@ -228,16 +225,6 @@ function render(ctl: Controller): void {
     $('foe').innerHTML = `<div class="foe"><b>${def.name}</b> · ${foe.hp}/${foe.maxHp} HP<br>${def.blurb}<br>${strike ? `Will strike for ${strike.damage} next turn.` : 'No strike planned.'}</div>`;
   } else $('foe').innerHTML = '';
 
-  const end = $('end');
-  if (s.phase === 'player' || ctl.busy) end.hidden = true;
-  else {
-    const alive = s.units.filter((x) => x.side === 'squad' && !x.dead).length;
-    end.hidden = false;
-    end.innerHTML =
-      s.phase === 'won'
-        ? `<div><h2>The field is quiet</h2><p>Won in ${s.round} rounds with ${alive} standing. The battle's Ichor stays on the field; the company's stock was never touched.</p><button class="btn primary" type="button" data-return>See what it cost</button></div>`
-        : alive
-          ? `<div><h2>The Wound takes the field</h2><p>After ${RULES.lastRound} rounds the ground gives way beneath the fight. The company is lost with it.</p><button class="btn primary" type="button" data-return>Read the Ledger</button></div>`
-          : `<div><h2>The company is gone</h2><p>Fell on round ${s.round}.</p><button class="btn primary" type="button" data-return>Read the Ledger</button></div>`;
-  }
+  // The end of the battle is played by the aftermath (aftermath.ts); during play the card stays hidden.
+  if (s.phase === 'player') $('end').hidden = true;
 }

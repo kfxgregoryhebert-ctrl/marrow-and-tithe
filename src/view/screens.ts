@@ -215,7 +215,7 @@ export function renderReport(el: HTMLElement, c: CampaignState): void {
     );
   const head = `<p class="kicker">After the battle · Day ${c.day}</p>
       <h2>${esc(r.title)}</h2>
-      <p class="result ${r.won ? 'won' : 'lost'}">${r.won ? `Won in ${r.rounds} round${r.rounds === 1 ? '' : 's'}.` : 'Lost.'} ${r.fallen.length ? `${r.fallen.length === 1 ? 'One' : r.fallen.length} of the Tally did not come back.` : r.won ? 'Everyone came back.' : ''}</p>`;
+      <p class="result ${r.won ? 'won' : 'lost'}">${r.won ? `Won in ${r.rounds} round${r.rounds === 1 ? '' : 's'}.` : 'Lost.'} ${r.line ? esc(r.line) : r.fallen.length ? `${r.fallen.length === 1 ? 'One' : r.fallen.length} of the Tally did not come back.` : r.won ? 'Everyone came back.' : ''}</p>`;
   const promo = c.members.some((m) => r.promoted?.some((x) => x.id === m.id) && promotionPicker(m));
   const tabs = r.won ? ['Squad', promo ? 'Promotion ●' : 'Pay & debt', 'Ledger', 'The road'] : ['Squad', 'Ledger', 'The road'];
   const foot = `<p class="next-line">${esc(nextLine(c))}</p><button class="btn primary big" type="button" data-onward>${c.phase === 'over' ? 'Read the end' : c.phase === 'complete' ? 'Continue' : 'Back to Lantern Gate'}</button>`;

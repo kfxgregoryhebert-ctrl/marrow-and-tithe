@@ -53,6 +53,7 @@ export function kill(c: Ctx, u: Unit, cause: DeathCause): void {
   if (cause === 'slain' && u.side === 'neutral' && NEUTRALS[u.kind as NeutralKind].carried) cause = 'taken';
   u.dead = true;
   u.deathCause = cause;
+  u.diedRound = c.s.round;
   c.s.strikes = c.s.strikes.filter((st) => st.by !== u.id);
   c.events.push({ type: 'death', unit: u.id, cause });
   if (u.side === 'squad') {

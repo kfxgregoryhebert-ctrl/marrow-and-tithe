@@ -12,6 +12,7 @@ import { Guide } from './view/guide';
 import { FOUNDER_NAMES, type Difficulty } from './core/opening';
 import { battleTip, markTip } from './view/tips';
 import { glossaryList } from './view/glossary';
+import { ending as endingOf, playAftermath } from './view/aftermath';
 import { loadSettings, saveSettings, sound } from './audio';
 
 const SAVE_KEY = 'marrow-and-tithe/save-v5';
@@ -45,7 +46,10 @@ export class App {
     $('glossary').innerHTML = glossaryList();
     ctl.onAction = (kind) => this.guide.signal(kind);
     ctl.onChange(() => {
-      if (document.body.dataset.screen === 'battle') this.save();
+      if (document.body.dataset.screen !== 'battle') return;
+      // The battle is over once its last animation has played: the aftermath takes over.
+      if (ctl.state.phase !== 'player' && !ctl.busy && this.campaign.phase === 'battle') this.endBattle();
+      else this.save();
     });
   }
 
@@ -236,12 +240,34 @@ export class App {
     window.scrollTo({ top: 0 });
   }
 
-  /** Called from the battle's end screen. */
-  returnFromBattle() {
-    if (this.campaign.phase !== 'battle' || this.ctl.state.phase === 'player') return;
-    if (this.ctl.state.phase === 'won' && this.campaign.active?.story === 'ledges' && this.guide.active) this.guide.finish();
+  /** The board's part in the end of a battle, set up by main.ts. */
+  board?: { moment(won: boolean, ms: number): void; dim(alpha: number): void; speed(): number };
+
+  /**
+   * The battle has ended: the company's books are settled at once (so closing the app now loses nothing),
+   * then the aftermath plays over the board before the report.
+   */
+  private endBattle() {
+    const s = this.ctl.state;
+    const ending = endingOf(s, this.ctl.names);
+    if (s.phase === 'won' && this.campaign.active?.story === 'ledges' && this.guide.active) this.guide.finish();
     this.guide.stop();
-    finishBattle(this.campaign, this.ctl.state);
+    finishBattle(this.campaign, s);
+    if (this.campaign.report) this.campaign.report.line = ending.line;
+    this.save();
+    sound.play(ending.won ? 'win' : 'lose');
+    const k = this.board?.speed() ?? 1;
+    playAftermath($('end'), ending, this.campaign.report ?? null, k, {
+      moment: (won, ms) => this.board?.moment(won, ms),
+      dim: (a) => this.board?.dim(a),
+      onReturn: () => this.returnFromBattle(),
+    });
+  }
+
+  /** From the aftermath's last button: on to the report. */
+  returnFromBattle() {
+    if (this.campaign.phase === 'battle') return;
+    $('end').hidden = true;
     this.showGate();
   }
 
