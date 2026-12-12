@@ -56,4 +56,4 @@ export function battleTip(s: BattleState): Tip | null {
   return t && !tipSeen(t.id) ? t : null;
 }
 
-export const SPASM_TIP: Tip = { id: 'b-spasm', title: 'The ground is cracking', text: 'Orange cracks show where the ground will give way. Next round the Sleeper spasms and every cracked tile becomes a pit, taking whoever stands on it. Shove enemies onto cracks; keep your own people off them.' };
+export const SPASM_TIP: Tip = { id: 'b-spasm', title: 'The ground is cracking', text: 'Broken ground glowing through its cracks shows where it will give way. Next round the Sleeper spasms and every cracked tile becomes a pit, taking whoever stands on it. Shove enemies onto cracks; keep your own people off them.' };

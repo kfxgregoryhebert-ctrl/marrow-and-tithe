@@ -9,7 +9,7 @@ import { renderBriefing, renderReport } from './view/screens';
 import { MAPS } from './core/scenarios';
 import { renderTitle } from './view/title';
 import { Guide } from './view/guide';
-import { FOUNDER_NAMES, type Difficulty } from './core/opening';
+import { suggestName, type Difficulty } from './core/opening';
 import { battleTip, markTip } from './view/tips';
 import { glossaryList } from './view/glossary';
 import { ending as endingOf, playAftermath } from './view/aftermath';
@@ -317,8 +317,7 @@ export class App {
     }
     if (d.suggest !== undefined) {
       const input = document.getElementById('founder-name') as HTMLInputElement;
-      const others = FOUNDER_NAMES.filter((n) => n !== input.value);
-      input.value = others[Math.floor(Math.random() * others.length)];
+      input.value = suggestName(Math.random, input.value);
       return;
     }
     if (d.sign !== undefined) {

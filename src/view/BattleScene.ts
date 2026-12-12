@@ -306,6 +306,68 @@ export class BattleScene extends Phaser.Scene {
     this.drawForecast(this.last as BattleState, { tiles: [], kind: null, selected: null });
   }
 
+  /**
+   * Broken ground: a jagged split across the tile with the Sleeper's heat glowing up through it, a branch
+   * off it, and chipped edges. Drawn on the tile's 16×16 pixel grid, the same for a tile every time.
+   */
+  private drawCrack(g: Phaser.GameObjects.Graphics, px: number, py: number, w: number, x: number, y: number): void {
+    const n = 16, cs = w / n;
+    let seed = ((x * 73856093) ^ (y * 19349663) ^ 0x5bd1e995) >>> 0 || 1;
+    const r = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
+    const cell = (cx: number, cy: number, col: number, a = 1, size = 1) => {
+      if (cx < 0 || cy < 0 || cx >= n || cy >= n) return;
+      g.fillStyle(col, a).fillRect(px + cx * cs, py + cy * cs, cs * size, cs * size);
+    };
+    // The whole tile sinks and warms: the heat underneath shows through.
+    g.fillStyle(0x000000, 0.3).fillRect(px, py, w, w);
+    g.fillStyle(C.crack, 0.12).fillRect(px, py, w, w);
+    // Its edges crumble: a broken rim, not a drawn box, so the tile reads as one piece about to go.
+    for (let i = 0; i < n; i++) {
+      for (const [cx, cy] of [[i, 0], [i, n - 1], [0, i], [n - 1, i]] as const) {
+        const k = r();
+        if (k < 0.55) cell(cx, cy, 0x0f0705, 0.75);
+        else if (k < 0.7) cell(cx, cy, C.crack, 0.35);
+      }
+    }
+    // The main split runs edge to edge, across or down, wandering a cell at a time.
+    const across = r() < 0.5;
+    let off = 4 + Math.floor(r() * 8);
+    const main: [number, number][] = [];
+    for (let i = 0; i < n; i++) {
+      if (i % 2 === 0) off = Math.max(2, Math.min(n - 3, off + Math.floor(r() * 3) - 1));
+      main.push(across ? [i, off] : [off, i]);
+    }
+    // A branch from somewhere in the middle, off at an angle.
+    // Two branches off the split, one to each side, running out toward the rim.
+    const branch: [number, number][] = [];
+    for (const side of [-1, 1]) {
+      const from = main[3 + Math.floor(r() * 10)];
+      const along = r() < 0.5 ? 1 : -1;
+      for (let i = 1, bx = from[0], by = from[1]; i <= 6; i++) {
+        if (across) {
+          by += side;
+          if (r() < 0.5) bx += along;
+        } else {
+          bx += side;
+          if (r() < 0.5) by += along;
+        }
+        branch.push([bx, by]);
+      }
+    }
+    // Raised, chipped edges first, then the dark of the split, then the glow down in it.
+    for (const [cx, cy] of main) {
+      if (r() < 0.45) cell(across ? cx : cx - 2, across ? cy - 2 : cy, 0x9b7a5f, 0.55);
+      if (r() < 0.35) cell(across ? cx : cx + 2, across ? cy + 2 : cy, 0x9b7a5f, 0.4);
+    }
+    for (const [cx, cy] of main) {
+      cell(cx, cy, 0x0f0705);
+      cell(across ? cx : cx + 1, across ? cy + 1 : cy, 0x0f0705, 0.9);
+    }
+    for (const [cx, cy] of branch) cell(cx, cy, 0x0f0705, 0.85);
+    main.forEach(([cx, cy], i) => cell(cx, cy, i % 3 === 1 ? 0xffc46b : C.crack, 0.95));
+    branch.forEach(([cx, cy], i) => i % 6 < 3 && cell(cx, cy, C.crack, 0.6 - (i % 6) * 0.15));
+  }
+
   /** Switch art style and redraw everything. */
   setArt(art: 'pixel' | 'classic'): void {
     this.art = art;
@@ -411,11 +473,7 @@ export class BattleScene extends Phaser.Scene {
         const w = TILE - GAP;
         const tile = s.tiles[y][x];
         if (pixel) {
-          if (tile === 'crack') {
-            g.fillStyle(C.crackFill, 0.55).fillRect(px, py, w, w);
-            g.lineStyle(3, C.crack).lineBetween(px + 10, py + 8, px + w / 2, py + w / 2).lineBetween(px + w / 2, py + w / 2, px + w - 14, py + w - 6).lineBetween(px + w / 2, py + w / 2, px + 12, py + w - 16);
-            g.lineStyle(2, C.crack).strokeRect(px + 2, py + 2, w - 4, w - 4);
-          }
+          if (tile === 'crack') this.drawCrack(g, px, py, w, x, y);
         } else if (tile === 'wall') {
           g.fillStyle(C.wallShade).fillRoundedRect(px, py, w, w, 4);
           g.fillStyle(C.wall).fillRoundedRect(px, py, w, w - 7, 4);
@@ -424,11 +482,7 @@ export class BattleScene extends Phaser.Scene {
           g.fillStyle(C.pit).fillCircle(px + w / 2, py + w / 2, w * 0.42);
         } else {
           g.fillStyle((x + y) % 2 ? C.floorAlt : C.floor).fillRoundedRect(px, py, w, w, 4);
-          if (tile === 'crack') {
-            g.fillStyle(C.crackFill, 0.85);
-            for (let i = -w; i < w; i += 14) g.fillTriangle(px + Math.max(0, i), py + Math.max(0, -i), px + Math.min(w, i + 6 + w), py + Math.min(w, w - i - 6), px + Math.min(w, i + w), py + Math.min(w, w - i));
-            g.lineStyle(2, C.crack).strokeRoundedRect(px + 2, py + 2, w - 4, w - 4, 4);
-          }
+          if (tile === 'crack') this.drawCrack(g, px, py, w, x, y);
         }
         // Objective tiles: valves to shut, the far edge to reach.
         const o = s.objective;

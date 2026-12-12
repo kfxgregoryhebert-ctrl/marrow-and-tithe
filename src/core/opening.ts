@@ -32,8 +32,35 @@ export const DIFFICULTIES: Record<Difficulty, Lasting & { blurb: string }> = {
   cruel: { name: 'Cruel', effect: 'One enemy and one reinforcement more each battle, a heavier Tithe', blurb: 'For those who have already lost the Tally once.' },
 };
 
-/** Suggested founder names; the player can write any name. */
-export const FOUNDER_NAMES = ['Edda Marl', 'Corin Vane', 'Hester Quill', 'Osric Fell', 'Ysolde Thorne', 'Garret Ashe', 'Ruth Calloway', 'Fen Harrow', 'Mab Ostley', 'Wick Tanner'];
+/**
+ * Names of the Limb: plain, worn, a little old. Founders and every debtor the gate sends are drawn from
+ * these (any first name with any family name). None is a name the story already uses (Penn, Odile, Ness,
+ * Coyle, Harrow, Wren, Tam, Brannoc, Vell).
+ */
+export const FIRST_NAMES = [
+  'Aldo', 'Maren', 'Tobin', 'Wick', 'Hester', 'Corin', 'Edda', 'Garret', 'Ysolde', 'Osric', 'Sabe', 'Ottilie', 'Fen', 'Ruth', 'Ansel', 'Mab',
+  'Agnes', 'Bram', 'Cass', 'Dorrit', 'Elsbeth', 'Fitch', 'Gilda', 'Hob', 'Ivo', 'Jessamy', 'Kit', 'Leda', 'Merrick', 'Nell', 'Orla', 'Piety',
+  'Quince', 'Roderic', 'Sorrel', 'Teague', 'Ulla', 'Verity', 'Walt', 'Yarrow', 'Abel', 'Clem', 'Dace', 'Greer', 'Hollis', 'Jory', 'Lettice', 'Mott',
+  'Noll', 'Prue', 'Rook', 'Sim', 'Thaddeus', 'Una', 'Wenna', 'Ada', 'Bastian', 'Cressida', 'Dunstan', 'Effie', 'Gideon', 'Honor', 'Isaak', 'Jude',
+];
+export const FAMILY_NAMES = [
+  'Rusk', 'Coll', 'Hale', 'Marrowby', 'Thorne', 'Pell', 'Ashdown', 'Crane', 'Voss', 'Tallow', 'Grieve', 'Stroud', 'Lark', 'Duncombe', 'Marl', 'Vane',
+  'Quill', 'Fell', 'Ashe', 'Calloway', 'Ostley', 'Tanner', 'Bellweather', 'Cinder', 'Drayle', 'Egget', 'Flint', 'Gallow', 'Hask', 'Ivers', 'Jessop', 'Kettle',
+  'Lowe', 'Mudge', 'Nettleford', 'Orme', 'Pike', 'Rattray', 'Scold', 'Tench', 'Underhill', 'Vetch', 'Wade', 'Yew', 'Barrow', 'Coldwell', 'Dunmore', 'Graft',
+  'Hollins', 'Knap', 'Sallow', 'Brine', 'Clagg', 'Dregg', 'Fallow', 'Gutteridge', 'Hatch', 'Ruddock', 'Slake', 'Tolley', 'Wormald', 'Abbot', 'Bracken', 'Chant',
+];
+
+/** A suggested founder name; the player can write any name. `r` gives a number in [0, 1). */
+export function suggestName(r: () => number, not?: string): string {
+  for (let i = 0; i < 20; i++) {
+    const n = `${FIRST_NAMES[Math.floor(r() * FIRST_NAMES.length)]} ${FAMILY_NAMES[Math.floor(r() * FAMILY_NAMES.length)]}`;
+    if (n !== not) return n;
+  }
+  return 'Edda Marl';
+}
+
+/** Kept for older code and tests: a few names that read well together. */
+export const FOUNDER_NAMES = ['Edda Marl', 'Corin Vane', 'Hester Quill', 'Osric Fell', 'Ysolde Thorne', 'Garret Ashe', 'Ruth Calloway', 'Wick Tanner'];
 
 export const NAME_MAX = 24;
 

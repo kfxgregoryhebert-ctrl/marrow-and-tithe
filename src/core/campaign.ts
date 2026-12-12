@@ -9,7 +9,7 @@ import { TRAITS, WOUNDS, mergeMods, type TraitId, type WoundId } from './traits'
 import type { BattleState, EnemyKind, Objective, SquadKind, UpgradeId } from './types';
 import { CLASS_UPGRADES, RANKS, RANK_HP, UPGRADES, pendingRank, rankOf, rankReached } from './growth';
 import { placeOfMap, type TrailStop } from './atlas';
-import { FOUNDER_NAMES, cleanName, type BackgroundId, type Difficulty, type KeepsakeId } from './opening';
+import { FAMILY_NAMES, FIRST_NAMES, FOUNDER_NAMES, cleanName, suggestName, type BackgroundId, type Difficulty, type KeepsakeId } from './opening';
 import type { SetupId } from './act1';
 
 export type { Faction } from './act1';
@@ -239,8 +239,8 @@ const pick = <T>(c: CampaignState, list: readonly T[]): T => list[Math.floor(ran
 
 // ---- Names and words -------------------------------------------------------
 
-const FIRST = ['Aldo', 'Maren', 'Tobin', 'Wick', 'Hester', 'Corin', 'Edda', 'Garret', 'Ysolde', 'Osric', 'Sabe', 'Ottilie', 'Fen', 'Ruth', 'Ansel', 'Mab'];
-const LAST = ['Rusk', 'Coll', 'Hale', 'Marrowby', 'Thorne', 'Pell', 'Ashdown', 'Crane', 'Voss', 'Tallow', 'Grieve', 'Stroud', 'Lark', 'Duncombe'];
+const FIRST = FIRST_NAMES;
+const LAST = FAMILY_NAMES;
 const KEEPSAKES: Record<SquadKind, string[]> = {
   warden: ['cracked buckler', 'knucklebone charm', 'dented helm'],
   leech: ['glass lancet', 'bloodied apron', 'leech jar'],
@@ -453,7 +453,7 @@ export function newCampaign(seed: number, known: SquadKind[] = []): CampaignStat
   };
   // Two debtors of each class wait at the gate; the first of each signs on until the player chooses.
   c.difficulty = 'hard';
-  c.founder = pick(c, FOUNDER_NAMES);
+  c.founder = suggestName(() => rand(c));
   c.starters = [];
   const extra = CLASS_UNLOCKS.map((u) => u.kind).filter((k) => known.includes(k));
   for (const kind of [...BASE_CLASSES, ...extra]) {
