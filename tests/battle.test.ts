@@ -1,4 +1,4 @@
-import { abilityTargets, createBattle, forecastAbility, endTurn, moveTargets, performAbility, performMove, type Scenario } from '../src/core/battle';
+import { objectiveInReach, abilityTargets, createBattle, forecastAbility, endTurn, moveTargets, performAbility, performMove, type Scenario } from '../src/core/battle';
 import { living, reachable, unitAt } from '../src/core/board';
 import { RULES } from '../src/core/data';
 import { dangerZone, planEnemies, strikeTargetsFrom } from '../src/core/enemyAI';
@@ -509,6 +509,35 @@ describe('the ground around objectives', () => {
       endTurn(s);
       for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) expect(s.tiles[1 + dy][2 + dx]).not.toBe('crack');
     }
+  });
+});
+
+describe('the Spasm never strands the squad from the objective', () => {
+  it('cracks never cut the squad off from an open valve, across many seeds and Spasms', () => {
+    // A narrow corridor: any crack in it would cut the warden off from the far valve.
+    const map = ['.#######', '........', '.#######'];
+    for (let seed = 1; seed <= 40; seed++) {
+      const { state: s } = createBattle(
+        { name: 't', map, squad: [{ kind: 'warden', x: 0, y: 0 }], enemies: [{ kind: 'penitent', x: 0, y: 2 }], spawnRounds: [], objective: { type: 'valves', tiles: [{ x: 7, y: 1 }, { x: 0, y: 2 }] }, spasmInterval: 2 },
+        seed,
+      );
+      for (let r = 0; r < 6 && s.phase === 'player'; r++) endTurn(s);
+      expect(objectiveInReach(s, true)).toBe(true);
+      expect(s.shut ?? []).not.toContainEqual({ x: 7, y: 1 });
+    }
+  });
+
+  it('a valve already cut off by pits is shut from below at the end of the enemy turn', () => {
+    const { state: s } = createBattle(
+      { name: 't', map: ['...O..', '...O..', '...O..'], squad: [{ kind: 'warden', x: 0, y: 0 }], enemies: [], spawnRounds: [], objective: { type: 'valves', tiles: [{ x: 1, y: 1 }, { x: 5, y: 1 }] } },
+      1,
+    );
+    const events = endTurn(s);
+    expect(events.some((e) => e.type === 'valve' && e.cutOff)).toBe(true);
+    expect(s.shut).toContainEqual({ x: 5, y: 1 });
+    expect(s.phase).toBe('player');
+    performMove(s, s.units[0].id, { x: 1, y: 1 });
+    expect(s.phase).toBe('won');
   });
 });
 

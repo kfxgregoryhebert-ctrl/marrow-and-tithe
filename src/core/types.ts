@@ -172,7 +172,7 @@ export type GameEvent =
   | { type: 'spawnBlocked'; at: Pos; by: number }
   | { type: 'quieting'; unit: number; level: number; byEnemy?: boolean }
   | { type: 'unmoved'; unit: number }
-  | { type: 'valve'; at: Pos }
+  | { type: 'valve'; at: Pos; /** Shut from below because the Spasms cut it off from the squad. */ cutOff?: boolean }
   | { type: 'warded'; unit: number }
   | { type: 'hushed'; unit: number }
   | { type: 'strikeTurned'; by: number; from: Pos; to: Pos }

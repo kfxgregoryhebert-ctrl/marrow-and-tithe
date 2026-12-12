@@ -236,8 +236,10 @@ export function endTurn(s: BattleState): GameEvent[] {
   // 4. Enemies move and declare their next strikes.
   planEnemies(c);
 
-  // 4b. Enemies the Wound has cut off from the whole squad flee, so a battle can't stall.
+  // 4b. Enemies the Wound has cut off from the whole squad flee, and cut-off valves are shut from below,
+  // so a battle can't stall.
   strandedFlee(c);
+  strandedValves(c);
   if (checkEnd(c)) return c.events;
 
   // 5. Cracks appear one full round before the Spasm.
@@ -296,21 +298,58 @@ function breakEnemy(c: Ctx, share: number): void {
   s.spawnRounds = [];
 }
 
-/** Floor tiles (cracked ones too) reachable on foot from `from`, ignoring who stands where. */
-function walkRegion(s: BattleState, from: Pos): Set<string> {
+/**
+ * Floor tiles reachable on foot from `from`, ignoring who stands where. Cracked tiles count as ground,
+ * unless `cracksBlock`: they will be pits after the next Spasm.
+ */
+function walkRegion(s: BattleState, from: Pos, cracksBlock = false): Set<string> {
   const seen = new Set<string>([key(from)]);
   const queue: Pos[] = [from];
   while (queue.length) {
     const p = queue.shift()!;
     for (const n of neighbours(p)) {
       const t = inBounds(s, n) ? s.tiles[n.y][n.x] : 'wall';
-      if ((t === 'floor' || t === 'crack') && !seen.has(key(n))) {
+      if ((t === 'floor' || (t === 'crack' && !cracksBlock)) && !seen.has(key(n))) {
         seen.add(key(n));
         queue.push(n);
       }
     }
   }
   return seen;
+}
+
+/**
+ * Whether the squad can still do what the battle asks on foot: every open valve, and the row to reach,
+ * within walking distance of the squad (every member, for the row), and a tile beside the boss.
+ */
+export function objectiveInReach(s: BattleState, cracksBlock = false): boolean {
+  const squad = living(s, 'squad');
+  if (!squad.length) return true;
+  const regions = squad.map((u) => walkRegion(s, u, cracksBlock));
+  const o = s.objective;
+  if (o.type === 'valves') return o.tiles.every((v) => hasPos(s.shut ?? [], v) || regions.some((r) => r.has(key(v))));
+  if (o.type === 'reach') return regions.every((r) => [...r].some((k) => Number(k.split(',')[1]) === o.row));
+  const boss = bossOf(s);
+  if (o.type === 'boss' && boss && !boss.dead) return regions.some((r) => neighbours(boss).some((n) => r.has(key(n))));
+  return true;
+}
+
+/**
+ * A valve the Spasms have cut off from the whole squad is shut from below by the tappers, so a battle
+ * can't be left with no way to win.
+ */
+export function strandedValves(c: Ctx): void {
+  const s = c.s;
+  const o = s.objective;
+  if (o.type !== 'valves') return;
+  const squad = living(s, 'squad');
+  if (!squad.length) return;
+  const regions = squad.map((u) => walkRegion(s, u));
+  for (const v of o.tiles) {
+    if (hasPos(s.shut ?? [], v) || regions.some((r) => r.has(key(v)))) continue;
+    (s.shut ??= []).push({ ...v });
+    c.events.push({ type: 'valve', at: { ...v }, cutOff: true });
+  }
 }
 
 /**
@@ -354,9 +393,15 @@ function crackTiles(c: Ctx): void {
   const picked: Pos[] = [];
   // Bigger boards crack more: the count is set for 8×8.
   const count = Math.round((RULES.cracksPerSpasm * s.width * s.height) / 64);
-  for (let i = 0; i < count && candidates.length; i++) {
+  // A crack never cuts the squad off from what the battle asks of it (valves, the row, the boss).
+  const guard = objectiveInReach(s, true);
+  while (picked.length < count && candidates.length) {
     const p = candidates.splice(Math.floor(random(s) * candidates.length), 1)[0];
     s.tiles[p.y][p.x] = 'crack';
+    if (guard && !objectiveInReach(s, true)) {
+      s.tiles[p.y][p.x] = 'floor';
+      continue;
+    }
     picked.push(p);
   }
   c.events.push({ type: 'crack', tiles: picked });

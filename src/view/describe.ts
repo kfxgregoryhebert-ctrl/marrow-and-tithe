@@ -62,7 +62,7 @@ export function describe(e: GameEvent, s: BattleState, names: Record<number, str
     case 'ichorGain':
       return `${name(e.unit)} falls: +${e.amount} battle Ichor.`;
     case 'valve':
-      return 'A valve is shut. The chalk stops rising there.';
+      return e.cutOff ? 'The Spasm has cut the squad off from a valve. Tappers below shut it by hand.' : 'A valve is shut. The chalk stops rising there.';
     case 'phase':
       return e.phase === 'won' ? 'The field is quiet.' : e.phase === 'lost' ? 'The company is gone.' : null;
     default:
