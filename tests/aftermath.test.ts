@@ -34,6 +34,18 @@ describe('the end of a battle in words', () => {
     expect(e.line).toBe('Hester struck the last blow on round 6. Aldo fell into the Wound on round 2. Tobin turned to chalk on round 4.');
   });
 
+  it('keeps how each member ended the fight: Quieting, Dread and kills, the fallen too', () => {
+    const s = field();
+    const [a, b] = s.units.filter((u) => u.side === 'squad');
+    Object.assign(a, { quieting: 3, dread: 2, kills: 2 });
+    Object.assign(b, { dead: true, deathCause: 'fell', diedRound: 3, kills: 1 });
+    s.phase = 'won';
+    const e = ending(s, names);
+    expect(e.stats?.['Hester Grieve']).toEqual({ quieting: 3, dread: 2, kills: 2 });
+    expect(e.stats?.['Tobin Hale']?.kills).toBe(1);
+    expect(e.hp['Tobin Hale']).toBeUndefined();
+  });
+
   it('says everyone came back, and who shut the last valve', () => {
     const s = field({ type: 'valves', tiles: [{ x: 3, y: 1 }] });
     s.phase = 'won';

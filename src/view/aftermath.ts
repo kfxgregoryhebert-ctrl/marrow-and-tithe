@@ -1,7 +1,7 @@
 // The end of a battle, before the report: a held moment on the board, then a card with one line about
 // this fight and a roll call of the squad, then the way back to the gate.
 import type { Report } from '../core/campaign';
-import { SQUAD } from '../core/data';
+import { RULES, SQUAD } from '../core/data';
 import type { BattleState, SquadKind, Unit } from '../core/types';
 import { spriteUrl } from './pixelArt';
 
@@ -15,6 +15,8 @@ export interface Ending {
   line: string;
   /** Health as the fight ended, by member name (the report shows it after the rest). */
   hp: Record<string, [number, number]>;
+  /** How each member ended the fight, by name: Quieting, Dread and kills, before the rest at the gate. */
+  stats?: Record<string, { quieting: number; dread: number; kills: number }>;
   /** The act's last battle, won: words held over the still board before the card. */
   held?: string;
 }
@@ -52,21 +54,55 @@ export function ending(s: BattleState, names: Record<number, string>): Ending {
   if (won && !fallen.length) parts.push(`${WORDS[squad.length] ?? 'Everyone'} came back.`.replace(/^./, (c) => c.toUpperCase()));
   const title = won ? 'The field is quiet' : standing.length ? 'The Wound takes the field' : 'The company is gone';
   const hp: Record<string, [number, number]> = {};
-  for (const u of standing) if (u.memberId !== undefined && names[u.memberId]) hp[names[u.memberId]] = [u.hp, u.maxHp];
-  return { won, title, line: parts.join(' '), hp };
+  const stats: NonNullable<Ending['stats']> = {};
+  for (const u of squad) {
+    const n = u.memberId !== undefined ? names[u.memberId] : undefined;
+    if (!n) continue;
+    if (!u.dead) hp[n] = [u.hp, u.maxHp];
+    stats[n] = { quieting: u.quieting, dread: u.dread, kills: u.kills ?? 0 };
+  }
+  return { won, title, line: parts.join(' '), hp, stats };
 }
 
-/** The roll call: who stands, who fell, who rose in rank, who carries an injury now. */
-function rollCall(r: Report, hpAtEnd: Ending['hp']): string {
+/** A row of small marks, filled up to `v` of `max`, as the battle's own pips draw them. */
+function pips(v: number, max: number, cls: string): string {
+  return `<span class="dots ${cls}">${Array.from({ length: max }, (_, i) => `<i class="${i < v ? 'on' : ''}"></i>`).join('')}</span>`;
+}
+
+/**
+ * The roll call: for each who came back, health, Quieting and Dread as the fight ended, kills, and
+ * anything that needs seeing to (one Ichor from chalk, shaken, a new injury, a new rank); then the fallen.
+ */
+function rollCall(r: Report, end: Ending): string {
   const rows = [
     ...r.back.map((m) => {
       const up = r.promoted?.find((p) => p.name === m.name);
       const hurt = r.wounded.find((w) => w.name === m.name);
-      const [hp, max] = hpAtEnd[m.name] ?? [m.hp, m.maxHp];
+      const [hp, max] = end.hp[m.name] ?? [m.hp, m.maxHp];
+      const st = end.stats?.[m.name] ?? { quieting: 0, dread: m.dread, kills: 0 };
       const pct = Math.max(0, Math.min(100, (hp / max) * 100));
-      return `<li><img src="${spriteUrl(m.kind)}" alt="" width="44" height="44"><span class="who"><b>${esc(m.name)}</b><span class="hp"><i style="width:${pct}%"></i></span><span class="note">${hp}/${max} HP${up ? ` · <b class="promoted">${up.rank}</b>` : ''}${hurt ? ` · injured: ${esc(hurt.wound)}` : ''}</span></span></li>`;
+      const flags = [
+        st.quieting >= RULES.maxQuieting - 1 ? '<span class="rflag bad">One more Ichor turns them to chalk</span>' : '',
+        // r.back holds Dread after the rest at the gate: what they carry into the next battle.
+        m.dread >= RULES.shakenAt
+          ? '<span class="rflag bad">Still shaken after the rest: one action less next battle</span>'
+          : st.dread >= RULES.shakenAt
+            ? '<span class="rflag">Shaken in this fight; the rest at the gate steadies them</span>'
+            : '',
+        hurt ? `<span class="rflag bad">Injured: ${esc(hurt.wound)}</span>` : '',
+        up ? `<span class="rflag up">Now ${esc(up.rank)}: choose an upgrade at the gate</span>` : '',
+      ].join('');
+      return `<li><img src="${spriteUrl(m.kind)}" alt="" width="44" height="44"><span class="who">
+        <span class="top"><b>${esc(m.name)}</b><span class="note">${st.kills ? `${st.kills} kill${st.kills === 1 ? '' : 's'}` : ''}</span></span>
+        <span class="hp"><i style="width:${pct}%"></i></span>
+        <span class="stats"><span>${hp}/${max} HP</span><span title="Quieting">Quieting ${pips(st.quieting, RULES.maxQuieting, 'quiet')}</span><span title="Dread">Dread ${pips(st.dread, RULES.maxDread, 'dread')}</span></span>
+        ${flags ? `<span class="flags">${flags}</span>` : ''}
+      </span></li>`;
     }),
-    ...r.fallen.map((m) => `<li class="fallen"><img src="${spriteUrl(m.kind)}" alt="" width="44" height="44"><span class="who"><b>${esc(m.name)}</b><span class="note">${esc(m.how)}</span></span></li>`),
+    ...r.fallen.map((m) => {
+      const k = end.stats?.[m.name]?.kills ?? 0;
+      return `<li class="fallen"><img src="${spriteUrl(m.kind)}" alt="" width="44" height="44"><span class="who"><b>${esc(m.name)}</b><span class="note">${esc(m.how)}${k ? ` · ${k} kill${k === 1 ? '' : 's'}` : ''}</span></span></li>`;
+    }),
   ];
   return rows.map((h, i) => h.replace('<li', `<li style="--i:${i}"`)).join('');
 }
@@ -100,7 +136,7 @@ export function playAftermath(
     if (shown) return;
     shown = true;
     timers.forEach((t) => window.clearTimeout(t));
-    const rows = report ? rollCall(report, end.hp) : '';
+    const rows = report ? rollCall(report, end) : '';
     const n = (report?.back.length ?? 0) + (report?.fallen.length ?? 0);
     el.className = `end card ${end.won ? 'won' : 'lost'}`;
     el.style.setProperty('--step', `${step}ms`);

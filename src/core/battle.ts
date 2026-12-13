@@ -172,7 +172,11 @@ export function performAbility(s: BattleState, unitId: number, ability: AbilityI
   s.ichor -= cost;
   const before = living(s, 'enemy').length;
   ABILITY_IMPL[ability].apply(c, u, target);
-  if (living(s, 'enemy').length < before) s.lastBlow = { by: u.id, round: s.round, what: 'kill' };
+  const killed = before - living(s, 'enemy').length;
+  if (killed > 0) {
+    s.lastBlow = { by: u.id, round: s.round, what: 'kill' };
+    u.kills = (u.kills ?? 0) + killed;
+  }
   if (cost && !u.dead) addQuieting(c, u, 1);
   checkEnd(c);
   return c.events;

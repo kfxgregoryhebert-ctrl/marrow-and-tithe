@@ -75,6 +75,8 @@ export interface Unit {
   dead: boolean;
   deathCause?: DeathCause;
   /** The round it died in. */
+  /** Enemies this unit's own actions killed this battle (pushes into the Wound included), for the roll call. */
+  kills?: number;
   diedRound?: number;
 }
 

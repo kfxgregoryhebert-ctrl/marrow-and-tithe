@@ -865,6 +865,8 @@ describe('what the end of a battle remembers', () => {
     h.hp = 1;
     performAbility(s, w.id, 'strike', { x: 1, y: 0 });
     expect(s.lastBlow).toEqual({ by: w.id, round: 1, what: 'kill' });
+    // The roll call counts who killed what.
+    expect(w.kills).toBe(1);
     expect(h.diedRound).toBe(1);
   });
 });

@@ -40,6 +40,26 @@ function ness(): Grid {
   return g.outline();
 }
 
+function mother(): Grid {
+  const g = frame();
+  // The founder's mother, as you remember her: an old woman with grey hair pinned back under a dark
+  // kerchief tied at the nape, a rust shawl crossed at the throat, lines at the eyes and mouth.
+  shoulders(g, 'r');
+  g.ellipse(12, 11.6, 4.3, 5.2, 'S');
+  g.ellipse(12, 6.4, 6, 3.4, 'x');
+  g.shade();
+  // The kerchief's knot at the side.
+  g.rect(17, 7, 2, 2, 'r', true);
+  // Grey hair showing at the temples, below the kerchief.
+  g.rect(7, 8, 1, 5, 'c', true).rect(16, 9, 1, 4, 'c', true).line(8, 8, 9, 8, 'c', true).line(14, 8, 16, 8, 'c', true);
+  g.set(10, 11, 'k', true).set(14, 11, 'k', true);
+  g.set(9, 10, 's', true).set(15, 10, 's', true);
+  g.line(11, 15, 13, 15, 's', true);
+  // The shawl crossed at the throat.
+  g.line(9, 18, 12, 21, 'x', true).line(15, 18, 12, 21, 'x', true);
+  return g.outline();
+}
+
 function wren(): Grid {
   const g = frame();
   // Fourteen, a grey shawl, chalk at the throat, her father's jaw.
@@ -95,11 +115,12 @@ function odile(): Grid {
   return g.outline();
 }
 
-export const PORTRAITS: Record<string, () => Grid> = { penn, ness, wren, tam, brannoc, odile };
+export const PORTRAITS: Record<string, () => Grid> = { penn, ness, mother, wren, tam, brannoc, odile };
 
 /** Who appears on each scene card. */
 export const EVENT_PORTRAIT: Record<string, string> = {
-  origin: 'ness',
+  origin: 'mother',
+  keepsake: 'mother',
   arrival: 'penn',
   foundling: 'ness',
   tamAsk: 'tam',
@@ -113,7 +134,8 @@ export const EVENT_PORTRAIT: Record<string, string> = {
 
 export const PORTRAIT_NAMES: Record<string, string> = {
   penn: 'Brother Mattias Penn',
-  ness: 'Ness',
+  ness: 'Ness, your daughter',
+  mother: 'Your mother, two days buried',
   wren: 'Wren Coyle',
   tam: 'Tam Coyle',
   brannoc: 'Brannoc Reede',

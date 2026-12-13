@@ -777,6 +777,15 @@ body[data-screen='title'] .title-band { height: auto; min-height: 0; }
 .roll .hp { height: 6px; background: #3b2b26; border-radius: 3px; overflow: hidden; }
 .roll .hp i { display: block; height: 100%; background: var(--bone); }
 .roll .note { font-size: 14px; color: var(--muted); }
+.roll .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.roll .stats { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 13px; color: var(--muted); }
+.roll .stats > span { display: inline-flex; align-items: center; gap: 6px; }
+.roll .stats .dots { gap: 3px; }
+.roll .stats .dots i { width: 8px; height: 8px; border-width: 1px; }
+.roll .flags { display: flex; flex-wrap: wrap; gap: 4px; }
+.roll .rflag { font-size: 12.5px; line-height: 1.3; padding: 2px 7px; border-radius: 4px; border: 1px solid var(--line); }
+.roll .rflag.bad { color: #ffb4a6; border-color: rgba(184, 50, 31, 0.6); background: rgba(184, 50, 31, 0.14); }
+.roll .rflag.up { color: var(--ichor); border-color: rgba(240, 184, 50, 0.5); background: rgba(240, 184, 50, 0.1); }
 .roll li.fallen { opacity: 0.6; }
 .roll li.fallen img { filter: grayscale(1) brightness(0.6); }
 .roll li.fallen b { text-decoration: line-through; text-decoration-thickness: 1px; }

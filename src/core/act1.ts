@@ -401,7 +401,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
   origin: {
     title: 'Your mother\'s trade',
     text: () => [
-      'Your mother is two days buried in the Rib Quarter. She left you a cot, a daughter to raise, and a debt to the Church that grew every season she was alive.',
+      'Your mother is two days buried in the Rib Quarter. She left you her cot and a debt to the Church that grew every season she was alive. She helped you raise Ness, your daughter, who is nine. Now it is only you.',
       'The clerks at the Tithe-house will want to know what she did with her life. It decides what they say she owed, and who on the Limb still remembers her name.',
     ],
     choices: [
