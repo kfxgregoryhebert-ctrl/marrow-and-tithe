@@ -18,6 +18,12 @@ export interface Settings {
   tips?: string[];
   /** Classes opened by the story in any company on this browser: offered among the first three of later companies. */
   classes?: string[];
+  /** Sound level, 0–100 (default 80). */
+  volume?: number;
+  /** 'reduce' calms the page's own motion; 'system' follows the device's setting. */
+  motion?: 'system' | 'reduce';
+  /** How large the page's text and controls are drawn. */
+  textSize?: 'normal' | 'large' | 'larger';
 }
 
 export function loadSettings(): Settings {
@@ -45,6 +51,18 @@ class Audio {
   private beatTimer: number | null = null;
   private droneOn = false;
   enabled = true;
+  /** 0–1: the level the master gain sits at while sound is on. */
+  private level = 0.8;
+
+  private gainNow(): number {
+    return this.enabled ? this.level : 0;
+  }
+
+  /** Set the sound level, 0–100. */
+  setVolume(v: number): void {
+    this.level = Math.max(0, Math.min(100, v)) / 100;
+    if (this.ctx) this.master.gain.setTargetAtTime(this.gainNow(), this.ctx.currentTime, 0.05);
+  }
 
   /** Call from a click or tap: creates the audio context the first time. */
   unlock(): void {
@@ -61,7 +79,7 @@ class Audio {
     }
     const c = this.ctx;
     this.master = c.createGain();
-    this.master.gain.value = this.enabled ? 0.8 : 0;
+    this.master.gain.value = this.gainNow();
     this.master.connect(c.destination);
     this.music = c.createGain();
     this.music.gain.value = 0.32;
@@ -77,7 +95,7 @@ class Audio {
 
   setEnabled(on: boolean): void {
     this.enabled = on;
-    if (this.ctx) this.master.gain.setTargetAtTime(on ? 0.8 : 0, this.ctx.currentTime, 0.1);
+    if (this.ctx) this.master.gain.setTargetAtTime(this.gainNow(), this.ctx.currentTime, 0.1);
   }
 
   // ---- Music ----------------------------------------------------------------

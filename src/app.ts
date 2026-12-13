@@ -41,9 +41,7 @@ export class App {
     $('title').hidden = false;
     $('gate').addEventListener('click', (e) => this.onGateClick(e));
     $('title').addEventListener('click', (e) => this.onTitleClick(e));
-    $('sound-btn').addEventListener('click', () => this.toggleSound());
     $('menu-btn').addEventListener('click', () => this.showTitle());
-    this.updateSoundLabel();
     $('glossary').innerHTML = glossaryList();
     ctl.onAction = (kind) => this.guide.signal(kind);
     ctl.onChange(() => {
@@ -95,6 +93,23 @@ export class App {
     }
   }
 
+  /** The company in play, or the one kept in this browser: what the settings save to a file. */
+  companySave(): SaveData | null {
+    if (document.body.dataset.screen !== 'title') this.save();
+    return this.load();
+  }
+
+  /** Play a company read from a file: it replaces the one kept in this browser. */
+  openSave(data: SaveData) {
+    this.campaign = data.campaign;
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    } catch {
+      /* storage unavailable: the company plays for this visit only */
+    }
+    this.resume(data);
+  }
+
   private save() {
     rememberClasses(this.campaign);
     try {
@@ -104,25 +119,11 @@ export class App {
     }
   }
 
-  private toggleSound() {
-    const s = loadSettings();
-    s.sound = !s.sound;
-    saveSettings(s);
-    sound.setEnabled(s.sound);
-    if (s.sound) sound.play('ui');
-    this.updateSoundLabel();
-    if (document.body.dataset.screen === 'title') this.showTitle();
-  }
-
-  private updateSoundLabel() {
-    $('sound-btn').textContent = `Sound: ${loadSettings().sound ? 'on' : 'off'}`;
-  }
-
   showTitle() {
     document.body.dataset.screen = 'title';
     document.body.removeAttribute('data-fit');
     const saved = this.load();
-    renderTitle($('title'), saved?.campaign ?? null, loadSettings().sound);
+    renderTitle($('title'), saved?.campaign ?? null);
     window.scrollTo({ top: 0 });
   }
 
@@ -133,7 +134,6 @@ export class App {
     const d = t.dataset;
     const confirmBox = $('title').querySelector<HTMLElement>('.confirm');
     if (d.continue !== undefined) this.resume();
-    else if (d.sound !== undefined) this.toggleSound();
     else if (d.help !== undefined) document.body.classList.add('help-open');
     else if (d.newrun !== undefined) {
       const saved = this.load();

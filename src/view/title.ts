@@ -6,7 +6,7 @@ import { sceneTitle } from './pixelScenes';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function renderTitle(el: HTMLElement, saved: CampaignState | null, soundOn: boolean): void {
+export function renderTitle(el: HTMLElement, saved: CampaignState | null): void {
   const resume = saved && saved.phase !== 'over' && saved.phase !== 'complete';
   const where = saved
     ? saved.phase === 'complete'
@@ -33,7 +33,7 @@ export function renderTitle(el: HTMLElement, saved: CampaignState | null, soundO
         <button class="btn" type="button" data-newrun-no>Keep it</button>
       </div>
       <button class="btn" type="button" data-help>How to play</button>
-      <button class="btn" type="button" data-sound>Sound: ${soundOn ? 'on' : 'off'}</button>
+      <button class="btn" type="button" data-open-settings>Settings</button>
     </div>
     <section class="title-about">
       <p><b>How it plays.</b> Lead a squad of three debtors through turn-based battles on small grids. Every enemy shows its next strike a turn ahead: step aside, shove it into a pit, or take the hit. Between battles, rest at Lantern Gate, sign new recruits, and pay the Church's Tithe: in Ichor, or in blood.</p>

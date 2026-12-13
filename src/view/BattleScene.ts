@@ -41,6 +41,8 @@ export interface Highlights {
   forecast?: { events: GameEvent[]; after: BattleState } | null;
   /** Tiles any enemy could strike next round, when the player asks to see them. */
   zone?: Pos[] | null;
+  /** The keyboard's aim, drawn on any tile while the keys are in use. */
+  cursor?: Pos | null;
 }
 
 interface Token {
@@ -251,6 +253,18 @@ export class BattleScene extends Phaser.Scene {
     if (h.aim && h.tiles.some((p) => p.x === h.aim!.x && p.y === h.aim!.y)) {
       const px = h.aim.x * TILE + 4, py = h.aim.y * TILE + 4, w = TILE - 8;
       g.lineStyle(4, h.kind === 'move' ? C.ichor : C.white, 1).strokeRoundedRect(px, py, w, w, 6);
+    }
+    if (h.cursor) {
+      // The keyboard's aim: four white corners, so it reads on any tile and under any highlight.
+      const x0 = h.cursor.x * TILE + 2, y0 = h.cursor.y * TILE + 2, w = TILE - 4, k = 18;
+      g.lineStyle(5, 0x0b0807, 0.9);
+      for (const pass of [0, 1]) {
+        if (pass) g.lineStyle(3, C.white, 1);
+        g.beginPath().moveTo(x0, y0 + k).lineTo(x0, y0).lineTo(x0 + k, y0).strokePath();
+        g.beginPath().moveTo(x0 + w - k, y0).lineTo(x0 + w, y0).lineTo(x0 + w, y0 + k).strokePath();
+        g.beginPath().moveTo(x0, y0 + w - k).lineTo(x0, y0 + w).lineTo(x0 + k, y0 + w).strokePath();
+        g.beginPath().moveTo(x0 + w - k, y0 + w).lineTo(x0 + w, y0 + w).lineTo(x0 + w, y0 + w - k).strokePath();
+      }
     }
     const f = h.forecast;
     if (!f) return;

@@ -92,7 +92,7 @@ export class Controller {
     const aimed = this.aim && tiles.some((t) => samePos(t, this.aim!)) ? this.aim : null;
     const forecast = aimed && this.mode && this.mode !== 'move' && this.selected !== null ? forecastAbility(this.state, this.selected, this.mode, aimed) : null;
     const zone = this.showZone && !this.busy && this.state.phase === 'player' ? dangerZone(cloneState(this.state)) : null;
-    return { tiles, kind: this.mode === 'move' ? 'move' : this.mode ? 'target' : null, selected: this.selected, aim: aimed, forecast, zone };
+    return { tiles, kind: this.mode === 'move' ? 'move' : this.mode ? 'target' : null, selected: this.selected, aim: aimed, forecast, zone, cursor: this.busy ? null : this.cursor };
   }
 
   /** The forecast for the current aim, for the panel. */
@@ -100,8 +100,33 @@ export class Controller {
     return this.highlights().forecast ?? null;
   }
 
+  /** The keyboard's aim, while the keys are in use; the mouse or a tap puts it away. */
+  cursor: Pos | null = null;
+
+  /** Move the keyboard's aim a step, starting from the chosen member. */
+  moveCursor(dx: number, dy: number) {
+    if (this.busy || this.state.phase !== 'player') return;
+    const u = this.selected !== null ? unitById(this.state, this.selected) : undefined;
+    const from = this.cursor ?? (u ? { x: u.x, y: u.y } : { x: 0, y: 0 });
+    const p = { x: Math.max(0, Math.min(this.state.width - 1, from.x + dx)), y: Math.max(0, Math.min(this.state.height - 1, from.y + dy)) };
+    this.cursor = p;
+    this.armed = false;
+    this.aim = p;
+    this.changed();
+  }
+
+  /** Enter: confirm a forecast that asks first, else act on the aimed tile as a click would. */
+  async enter() {
+    if (this.armed) return this.confirm();
+    if (this.cursor) await this.clickTile(this.cursor, false);
+  }
+
   hover(p: Pos | null) {
     if (this.busy) return;
+    if (this.cursor && p) {
+      // The mouse is back: the keyboard's aim goes away.
+      this.cursor = null;
+    }
     if (this.armed) return; // a tap's forecast stays until the next tap
     const same = (!p && !this.aim) || (p && this.aim && samePos(p, this.aim));
     if (same) return;

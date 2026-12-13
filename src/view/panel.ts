@@ -62,7 +62,14 @@ export function bindPanel(ctl: Controller): void {
       document.body.classList.remove('info-open');
       ctl.cancel();
     }
-    else if (k === 'enter') void ctl.confirm();
+    else if (k === 'enter') {
+      e.preventDefault();
+      void ctl.enter();
+    } else if (k.startsWith('arrow')) {
+      e.preventDefault();
+      const [dx, dy] = k === 'arrowleft' ? [-1, 0] : k === 'arrowright' ? [1, 0] : k === 'arrowup' ? [0, -1] : [0, 1];
+      ctl.moveCursor(dx, dy);
+    }
     else if (k === 'tab') {
       e.preventDefault();
       const alive = squad.filter((u) => !u.dead);

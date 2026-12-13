@@ -9,6 +9,9 @@ import { Controller } from './view/controller';
 import { statusCard, bindPanel } from './view/panel';
 import { unitAt } from './core/board';
 import { ICHOR_TIP, SPASM_TIP } from './view/tips';
+import { settingsHtml, type SettingsView } from './view/settings';
+import { readSaveFile, saveFileName, saveFileText } from './saveFile';
+import type { SaveData } from './app';
 
 const scene = new BattleScene();
 const size = TILE * 8; // most maps are 8×8; the scene resizes for wider ones
@@ -70,32 +73,6 @@ function sfxFor(e: GameEvent): Sfx | null {
 sound.enabled = loadSettings().sound;
 scene.art = loadSettings().art;
 
-// The pixel-art sample can be switched off to compare with the original drawn art.
-const artBtn = document.getElementById('art-btn')!;
-const showArt = () => (artBtn.textContent = `Art: ${scene.art === 'pixel' ? 'pixel' : 'old'}`);
-showArt();
-artBtn.addEventListener('click', () => {
-  const st = loadSettings();
-  st.art = st.art === 'pixel' ? 'classic' : 'pixel';
-  saveSettings(st);
-  scene.setArt(st.art);
-  showArt();
-});
-// Battle animation speed.
-const speedBtn = document.getElementById('speed-btn')!;
-const SPEEDS = { normal: 1, fast: 0.45, slow: 2 } as const;
-const applySpeed = () => {
-  const s = loadSettings().speed ?? 'normal';
-  scene.speed = SPEEDS[s] ?? 1;
-  speedBtn.textContent = `Speed: ${s}`;
-};
-applySpeed();
-speedBtn.addEventListener('click', () => {
-  const st = loadSettings();
-  st.speed = st.speed === 'normal' ? 'fast' : st.speed === 'fast' ? 'slow' : 'normal';
-  saveSettings(st);
-  applySpeed();
-});
 // How to play: an overlay over any screen.
 const help = (open: boolean) => document.body.classList.toggle('help-open', open);
 document.getElementById('help-btn')!.addEventListener('click', () => help(true));
@@ -125,9 +102,13 @@ scene.onEvent = (e) => {
   if (s) sound.play(s);
 };
 
+/** The app, once the board is ready (the settings dialog needs it for the save file). */
+let appRef: App | null = null;
+
 scene.whenReady().then(() => {
   const ctl = new Controller(scene);
   const app = new App(ctl);
+  appRef = app;
   scene.onTileClick = (p, touch) => {
     if (document.body.dataset.screen === 'battle') void ctl.clickTile(p, touch);
   };
@@ -163,6 +144,19 @@ scene.whenReady().then(() => {
     pop.hidden = true;
     popState = 'closed';
   };
+  // I: everything about the unit under the keyboard's aim, as a press-and-hold shows it.
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !pop.hidden) return closePop();
+    if (document.body.dataset.screen !== 'battle' || e.key.toLowerCase() !== 'i' || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!pop.hidden) return closePop();
+    const sel = ctl.selected !== null ? ctl.state.units.find((u) => u.id === ctl.selected) : undefined;
+    const p = ctl.cursor ?? (sel ? { x: sel.x, y: sel.y } : null);
+    const canvas = document.querySelector<HTMLCanvasElement>('#board canvas');
+    if (!p || !canvas) return;
+    const r = canvas.getBoundingClientRect();
+    scene.onTileHold?.(p, { x: r.left + ((p.x + 0.5) / ctl.state.width) * r.width, y: r.top + ((p.y + 0.5) / ctl.state.height) * r.height });
+    popState = 'open';
+  });
   document.addEventListener('pointerup', (e) => {
     if (popState === 'opening') popState = 'open';
     else if (popState === 'closing') {
@@ -210,7 +204,9 @@ scene.whenReady().then(() => {
     const cs = getComputedStyle(root);
     const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
     const h = Math.min(window.innerHeight, window.visualViewport?.height ?? Infinity) - pad;
-    root.style.setProperty('--app-h', `${Math.max(320, Math.floor(h))}px`);
+    // With larger text the page is zoomed: its own pixels are bigger, so the same room holds fewer of them.
+    const zoom = parseFloat(cs.getPropertyValue('--zoom')) || 1;
+    root.style.setProperty('--app-h', `${Math.max(320, Math.floor(h / zoom))}px`);
     // A page that can't scroll must start at the top.
     if (document.body.dataset.screen === 'battle' || document.body.dataset.fit !== undefined) window.scrollTo(0, 0);
   };
@@ -218,4 +214,202 @@ scene.whenReady().then(() => {
   window.addEventListener('resize', fitHeight);
   window.visualViewport?.addEventListener('resize', fitHeight);
   new MutationObserver(fitHeight).observe(document.body, { attributes: true, attributeFilter: ['data-screen', 'data-fit'] });
+}
+
+// ---- Settings: one dialog over any screen -------------------------------------------------------
+
+const SPEEDS = { normal: 1, fast: 0.45, slow: 2 } as const;
+const TEXT_ZOOM = { normal: 1, large: 1.15, larger: 1.3 } as const;
+
+/** Put every setting into effect: speed, sound, motion and text size. */
+function applySettings(): void {
+  const st = loadSettings();
+  scene.speed = SPEEDS[st.speed ?? 'normal'] ?? 1;
+  sound.setEnabled(st.sound);
+  sound.setVolume(st.volume ?? 80);
+  document.body.classList.toggle('reduce-motion', st.motion === 'reduce');
+  // Larger text zooms the whole page; the fitted pages divide their height by it (see fitHeight).
+  const z = TEXT_ZOOM[st.textSize ?? 'normal'] ?? 1;
+  const root = document.documentElement;
+  root.style.zoom = z === 1 ? '' : String(z);
+  root.style.setProperty('--zoom', String(z));
+  window.dispatchEvent(new Event('resize'));
+}
+applySettings();
+
+// The viewer's file saving, when this page is opened in one that offers it; elsewhere a plain download.
+type Downloads = { save(r: { filename: string; data: string }): Promise<{ status: string }> };
+let downloads: Downloads | null = null;
+{
+  const host = (window as unknown as { claude?: { use?: (n: string) => Promise<unknown> } }).claude;
+  host?.use?.('downloads').then((d) => (downloads = (d as Downloads | null) ?? null)).catch(() => {});
+}
+
+{
+  const dlg = document.getElementById('settings')!;
+  const back = document.getElementById('settings-back')!;
+  let view: Omit<SettingsView, 'settings' | 'canFullscreen' | 'isFullscreen' | 'company'> = {};
+  let pendingSave: SaveData | null = null;
+  let opener: HTMLElement | null = null;
+
+  const who = (d: SaveData | null) => {
+    if (!d) return null;
+    const c = d.campaign;
+    const where = c.phase === 'complete' ? 'Act 1 complete' : c.phase === 'over' ? 'fallen' : `day ${c.day}`;
+    return `${c.founder ?? 'the Tally'} (${where})`;
+  };
+  const render = () => {
+    const keep = (document.activeElement as HTMLElement | null)?.dataset;
+    const focusKey = keep ? Object.entries(keep).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())}="${v}"]`).join('') : '';
+    const save = (appRef?.companySave() ?? null);
+    dlg.innerHTML = settingsHtml({
+      ...view,
+      settings: loadSettings(),
+      canFullscreen: !!document.fullscreenEnabled,
+      isFullscreen: !!document.fullscreenElement,
+      company: save && save.campaign.founder ? save.campaign.founder : save ? 'the company' : null,
+    });
+    // Keep the keyboard where it was across a re-render.
+    if (focusKey) (dlg.querySelector<HTMLElement>(focusKey) ?? null)?.focus();
+  };
+  const open = (keys = false) => {
+    opener = document.activeElement as HTMLElement | null;
+    view = {};
+    pendingSave = null;
+    render();
+    dlg.hidden = false;
+    document.body.classList.add('settings-open');
+    if (keys) dlg.querySelector('.set-keys')?.scrollIntoView({ block: 'start' });
+    else dlg.scrollTop = 0;
+    dlg.querySelector<HTMLElement>('[data-set-close]')?.focus();
+  };
+  const close = () => {
+    dlg.hidden = true;
+    document.body.classList.remove('settings-open');
+    opener?.focus?.();
+  };
+  const note = (text: string, bad = false) => {
+    view = { ...view, note: { text, bad } };
+    render();
+  };
+
+  document.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('[data-open-settings]')) open();
+  });
+  back.addEventListener('click', close);
+  document.addEventListener('keydown', (e) => {
+    const typing = (e.target as HTMLElement).closest?.('input[type=text], input:not([type]), textarea');
+    if (e.key === 'Escape' && !dlg.hidden) {
+      e.stopImmediatePropagation();
+      close();
+    } else if (e.key === '?' && !typing && dlg.hidden) {
+      e.preventDefault();
+      open(true);
+    }
+  }, true);
+  document.addEventListener('fullscreenchange', () => !dlg.hidden && render());
+
+  dlg.addEventListener('input', (e) => {
+    const r = (e.target as HTMLElement).closest<HTMLInputElement>('[data-set-volume]');
+    if (!r) return;
+    const st = loadSettings();
+    st.volume = Number(r.value);
+    saveSettings(st);
+    sound.setVolume(st.volume);
+    const out = r.parentElement?.querySelector('output');
+    if (out) out.textContent = r.value;
+  });
+  dlg.addEventListener('change', async (e) => {
+    const input = (e.target as HTMLElement).closest<HTMLInputElement>('[data-set-file]');
+    const file = input?.files?.[0];
+    if (!input || !file) return;
+    input.value = '';
+    const read = readSaveFile(await file.text());
+    if (!read.ok) return note(read.why, true);
+    const current = (appRef?.companySave() ?? null);
+    const playing = current && (current.campaign.phase === 'gate' || current.campaign.phase === 'battle');
+    if (playing) {
+      pendingSave = read.data;
+      view = { pending: { who: who(read.data)!, replaces: who(current)! } };
+      return render();
+    }
+    close();
+    appRef?.openSave(read.data);
+  });
+  dlg.addEventListener('click', async (e) => {
+    const t = (e.target as HTMLElement).closest<HTMLElement>('button');
+    if (!t || (t as HTMLButtonElement).disabled) return;
+    sound.unlock();
+    const d = t.dataset;
+    const st = loadSettings();
+    if (d.setClose !== undefined) return close();
+    if (d.set) {
+      if (d.set === 'sound') st.sound = d.val === 'on';
+      else if (d.set === 'speed') st.speed = d.val as typeof st.speed;
+      else if (d.set === 'textSize') st.textSize = d.val as typeof st.textSize;
+      else if (d.set === 'motion') st.motion = d.val as typeof st.motion;
+      else if (d.set === 'art') {
+        st.art = d.val as typeof st.art;
+        scene.setArt(st.art);
+      }
+      saveSettings(st);
+      applySettings();
+      sound.play('ui');
+      return render();
+    }
+    if (d.setFullscreen !== undefined) {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch {
+        note('This page isn\'t allowed to go fullscreen here.', true);
+      }
+      return;
+    }
+    if (d.setTips !== undefined) {
+      st.tips = [];
+      st.guideDone = false;
+      saveSettings(st);
+      return note('The tips will show again as things come up, and the guide in the next first battle.');
+    }
+    if (d.setImport !== undefined) return dlg.querySelector<HTMLInputElement>('[data-set-file]')?.click();
+    if (d.setImportNo !== undefined) {
+      pendingSave = null;
+      view = {};
+      return render();
+    }
+    if (d.setImportYes !== undefined && pendingSave) {
+      const data = pendingSave;
+      pendingSave = null;
+      close();
+      appRef?.openSave(data);
+      return;
+    }
+    if (d.setExport !== undefined) {
+      const data = (appRef?.companySave() ?? null);
+      if (!data) return;
+      const filename = saveFileName(data);
+      const text = saveFileText(data);
+      if (downloads) {
+        try {
+          await downloads.save({ filename, data: text });
+          note(`Saved as “${filename}”.`);
+        } catch (err) {
+          const code = (err as { code?: string }).code;
+          if (code === 'declined') note('Not saved.');
+          else if (code === 'rate_limited') note('A save is already waiting for an answer. Try again in a moment.', true);
+          else note('Files can\'t be saved here. Open the game in a browser or on a computer to save it.', true);
+        }
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      a.download = filename;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      note(`Saving “${filename}” to your downloads.`);
+    }
+  });
 }

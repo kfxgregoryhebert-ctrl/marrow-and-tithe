@@ -18,7 +18,7 @@
         </div>
         <div class="hdr-right">
           <div class="status" id="status"></div>
-          <div class="hdr-ctl"><button class="link" type="button" id="art-btn">Art: pixel</button><button class="link" type="button" id="speed-btn">Speed: normal</button><button class="link" type="button" id="sound-btn">Sound: on</button><button class="link" type="button" id="help-btn">How to play</button><button class="link" type="button" id="menu-btn">Title screen</button></div>
+          <div class="hdr-ctl"><button class="link" type="button" id="settings-btn" data-open-settings>Settings</button><button class="link" type="button" id="help-btn">How to play</button><button class="link" type="button" id="menu-btn">Title screen</button></div>
           <button class="link menu-toggle" type="button" id="hdr-menu" aria-expanded="false">Menu</button>
         </div>
       </div>
@@ -49,6 +49,8 @@
         </aside>
       </div>
       <div class="help-back" id="help-back"></div>
+      <div class="settings-back" id="settings-back"></div>
+      <section class="settings" id="settings" role="dialog" aria-modal="true" aria-label="Settings" hidden></section>
       <section class="help" id="help">
         <button class="btn small help-close" type="button" id="help-close">Close</button>
         <h2>How a round works</h2>
@@ -60,7 +62,7 @@
         <p><b>Ichor and Quieting.</b> Gold abilities spend the battle's own Ichor: 2 to start, +1 for each kill, never the company's stock. Each use adds 1 Quieting to whoever used it. At 2 they deal +1 damage; at 4 they turn to chalk for good.</p>
         <p><b>Dread.</b> +1 at half health, +2 when a squad member falls, −1 for each enemy killed. At 3 a member is shaken and gets 1 action instead of 2.</p>
         <p><b>Reinforcements</b> claw out of dashed circles, one or two at a time. Stand on a circle to block it (you take 1 damage).</p>
-        <p><b>Keys.</b> <kbd>1</kbd>–<kbd>3</kbd> or <kbd>Tab</kbd> pick a member · <kbd>A</kbd> move, <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> abilities · <kbd>T</kbd> threats · <kbd>Esc</kbd> cancel · <kbd>Z</kbd> undo · <kbd>Space</kbd> or <kbd>E</kbd> end turn.</p>
+        <p><b>Keys.</b> <kbd>1</kbd>–<kbd>3</kbd> or <kbd>Tab</kbd> pick a member · <kbd>A</kbd> move, <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> abilities · arrow keys aim, <kbd>Enter</kbd> acts · <kbd>I</kbd> about the aimed unit · <kbd>T</kbd> threats · <kbd>Esc</kbd> cancel · <kbd>Z</kbd> undo · <kbd>Space</kbd> or <kbd>E</kbd> end turn · <kbd>?</kbd> all keys and settings.</p>
         <details class="glossary-box"><summary>Words of the Limb</summary><dl id="glossary"></dl></details>
       </section>
     </div>
