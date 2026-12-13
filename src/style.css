@@ -873,3 +873,10 @@ body.settings-open { overflow: hidden; }
 
 /* Reduce motion, as a setting as well as the device's own preference. */
 body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+
+/* Striking a member from the Ledger: a quiet button, and its cost before it is done. */
+.strike { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.strike .quiet-btn { color: var(--muted); }
+.strike-confirm { border: 1px solid var(--threat); border-radius: 8px; padding: 10px 12px; background: rgba(40, 12, 9, 0.9); }
+.strike-confirm p { margin: 0 0 8px; font-size: 14px; line-height: 1.45; }
+.strike-confirm[hidden], .strike .quiet-btn[hidden] { display: none; }

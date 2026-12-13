@@ -49,6 +49,12 @@ export const CAMPAIGN = {
   /** Ichor tonic cost for a Gutter-Born member. */
   gutterTonicCost: 2,
   orphanBloodDread: 2,
+  /** Striking a member from the Ledger: their debt goes back on the Church's rolls, and this much lands on yours. */
+  strikeDebt: 20,
+  /** Added to that for each rank they reached (Blooded, Hardened): the Church knows what they were worth. */
+  strikeDebtPerRank: 10,
+  /** Those who stay start the next battle with this much more Dread: they wonder who is next. */
+  strikeDread: 1,
   optionalEnemies: 6,
   /** Barrels to bring out in a salvage job; each pays 1 Ichor. */
   barrels: 3,
@@ -181,6 +187,8 @@ export interface CampaignState {
   unlocked?: SquadKind[];
   /** Dread added at the start of the current battle by traits and wounds, taken off again afterwards. */
   battleDread?: Record<number, number>;
+  /** Extra Dread for everyone in the next battle, after someone was struck from the Ledger. */
+  unsettled?: number;
   offers: Contract[];
   active: Contract | null;
   ledger: LedgerEntry[];
@@ -369,10 +377,10 @@ export function recapLines(c: CampaignState): string[] {
   const pick = (...pairs: [boolean | undefined, string][]) => pairs.find(([ok]) => ok)?.[1] ?? '';
   return [
     `${f.originTapper ? 'The founder, a ledge-tapper\'s child,' : f.originServant ? 'The founder, child of a Tithe-house servant,' : f.originPilgrim ? 'The founder, child of a Pilgrims\' seamstress,' : f.originSmuggler ? 'The founder, a smuggler\'s child,' : 'The founder, child of a refinery hand,'} signed the family debt over to the Tally. Ness was held at Lantern Gate as surety.`,
-    pick([f.tamDied, 'Tam Coyle died on the ledges in the first contract.'], [f.accusedTam, 'Tam Coyle joined the Tally, and was wrongly accused of the leak.'], [f.tamJoined, 'Tam Coyle joined the Tally.'], [f.tamSentHome, 'Tam Coyle was sent home to his uncle.']),
+    pick([f.tamDied, 'Tam Coyle died on the ledges in the first contract.'], [f.accusedTam, 'Tam Coyle joined the Tally, and was wrongly accused of the leak.'], [f.tamStruck, 'Tam Coyle joined the Tally, and was struck from its Ledger.'], [f.tamJoined, 'Tam Coyle joined the Tally.'], [f.tamSentHome, 'Tam Coyle was sent home to his uncle.']),
     pick([f.roadRace, 'The Tally raced Vell\'s Lanterns to Rib Hollow.'], [f.wrenTaken, 'The Tally defended Coyle\'s holdfast, and the Pilgrims carried Wren off.'], [f.roadHoldfast, 'The Tally defended Coyle\'s holdfast and kept Wren safe.']),
     pick([f.reportedCoyle, 'Coyle\'s untithed barrels were reported to the Church.'], [f.tookBribe, 'The Tally took Coyle\'s share and kept his secret.']),
-    pick([f.brannocTaken, 'Brannoc Reede, the informer, was handed to the inquisitor.'], [f.brannocTurned, 'Brannoc Reede, the informer, was turned against Odile.'], [f.brannocCast, 'Brannoc Reede, the informer, was cast out.'], [f.brannocJoined && f.leakIgnored, 'Brannoc Reede joined the Tally. The leak was never named.'], [f.brannocTurnedAway, 'Brannoc Reede was turned away at the gate.']),
+    pick([f.brannocTaken, 'Brannoc Reede, the informer, was handed to the inquisitor.'], [f.brannocTurned, 'Brannoc Reede, the informer, was turned against Odile.'], [f.brannocCast, 'Brannoc Reede, the informer, was cast out.'], [f.brannocStruck, 'Brannoc Reede joined the Tally, and was struck from its Ledger.'], [f.brannocJoined && f.leakIgnored, 'Brannoc Reede joined the Tally. The leak was never named.'], [f.brannocTurnedAway, 'Brannoc Reede was turned away at the gate.']),
     pick([f.roadLines, 'The Tally went down the tapping lines with Coyle\'s guides.'], [f.roadJoint, 'The Tally took Ser Odile\'s truce for the assault on the shrine.'], [f.roadDeep, f.brokeStatue ? 'The Tally took the deep path, and broke some of the Quieted on the way.' : 'The Tally took the deep path through the Quieted, and broke none of them.']),
     pick([f.motherSpared, 'The Chalk Mother was let go into the deep Wound.'], [f.motherKilled, 'The Chalk Mother died at her altar.']),
     pick([f.paidInBlood, 'The first Tithe was paid in blood.'], [c.deferUsed, 'The first Tithe was deferred.'], [true, 'The first Tithe was paid in Ichor.']),
@@ -950,6 +958,52 @@ export function payTitheBlood(c: CampaignState, memberId: number): boolean {
   return true;
 }
 
+/** What striking this member from the Ledger adds to the debt. */
+export function strikeCost(m: Member): number {
+  return CAMPAIGN.strikeDebt + CAMPAIGN.strikeDebtPerRank * rankOf(m);
+}
+
+/** Why this member can't be struck from the Ledger now, or null when they can. */
+export function cantStrike(c: CampaignState, m: Member): string | null {
+  if (c.phase !== 'gate') return 'Only at the gate.';
+  if (c.titheDue) return 'Not while the Tithe is waiting.';
+  if (c.members.length <= CAMPAIGN.squadSize) return `The Tally needs at least ${CAMPAIGN.squadSize} to fight.`;
+  if (!c.members.includes(m)) return 'They are not on the Ledger.';
+  return null;
+}
+
+/**
+ * Strike a member from the Ledger: they walk out of the gate. Their debt goes back on the Church's rolls
+ * and part of it lands on the company's; those who stay are unsettled for the next battle. They leave any
+ * keepsake they carried behind, and nothing of their own: they are not dead.
+ */
+export function strikeFromLedger(c: CampaignState, memberId: number): boolean {
+  const m = c.members.find((x) => x.id === memberId);
+  if (!m || cantStrike(c, m)) return false;
+  const cost = strikeCost(m);
+  c.members = c.members.filter((x) => x.id !== m.id);
+  remember(c, m, 'was struck from the Ledger');
+  c.debt += cost;
+  noteDebt(c, `${m.name} struck`);
+  const words: Record<string, string> = {
+    tam: `${m.name} is struck from the Ledger. He goes home to his uncle, and does not look back.`,
+    brannoc: `${m.name} is struck from the Ledger. He shrugs, as if he expected it, and walks toward the Lantern camp.`,
+  };
+  log(c, `${words[m.story ?? ''] ?? `${m.name} is struck from the Ledger and walks out of Lantern Gate.`} Their debt goes back to the Church: ${cost} marks of it land on the Tally.`, true);
+  if (m.relic) {
+    c.relics.push(m.relic);
+    log(c, `They leave the ${m.relic} behind.`);
+  }
+  if (m.story) {
+    // The story treats them as gone from the company, as if they had died, and remembers why.
+    c.flags[`${m.story}Dead`] = true;
+    c.flags[`${m.story}Struck`] = true;
+  }
+  c.unsettled = CAMPAIGN.strikeDread;
+  fillSquad(c);
+  return true;
+}
+
 export function deferTithe(c: CampaignState): boolean {
   if (!c.titheDue || c.deferUsed) return false;
   c.deferUsed = true;
@@ -1012,13 +1066,14 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
         // Any Former Executioner in the squad unsettles the others by 1; more than one doesn't add up.
         const executioners = members.some((o) => o.id !== m.id && o.trait === 'executioner') ? 1 : 0;
         const woundDread = m.wounds.reduce((n, w) => n + (WOUNDS[w].dread ?? 0), 0);
-        c.battleDread[m.id] = executioners + woundDread;
+        const unsettled = c.unsettled ?? 0;
+        c.battleDread[m.id] = executioners + woundDread + unsettled;
         return {
           memberId: m.id,
           kind: m.kind,
           hp: m.hp,
           maxHp: m.maxHp,
-          dread: m.dread + executioners + woundDread,
+          dread: m.dread + executioners + woundDread + unsettled,
           quieting: m.quieting,
           mods: mergeMods(TRAITS[m.trait].mods, ...m.wounds.map((w) => WOUNDS[w].mods), ...(m.upgrades ?? []).map((u) => UPGRADES[u].mods), c.keepsake === 'knife' ? { ichorDamage: 1 } : undefined, c.keepsake === 'beads' ? { quietWard: 1 } : undefined),
           upgrades: m.upgrades,
@@ -1037,6 +1092,8 @@ export function takeContract(c: CampaignState, contractId: number): { scenario: 
   c.phase = 'battle';
   c.battleDread = {};
   const { scenario, options } = battleFor(c, contract);
+  // The unease lasts one battle.
+  c.unsettled = 0;
   return { scenario, options, seed: Math.floor(rand(c) * 2147483646) + 1 };
 }
 

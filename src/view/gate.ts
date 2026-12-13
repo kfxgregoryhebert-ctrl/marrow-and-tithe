@@ -1,6 +1,6 @@
 // Lantern Gate: the company, the contracts on offer, the Tithe and the Ledger. Plain DOM.
 import { ACT_END, BRANCHES, EVENTS, TITHE_SCENE } from '../core/act1';
-import { waitingPromotion, treatCost, recruitCost, relicHp, currentSetup, CAMPAIGN, FACTION_NAMES, battleInterest, canTakeContract, chapterOf, eventVars, charterSeals, storyDef, currentBranch, nessLine, currentEvent, currentStep, fielded, recapLines, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
+import { cantStrike, strikeCost, waitingPromotion, treatCost, recruitCost, relicHp, currentSetup, CAMPAIGN, FACTION_NAMES, battleInterest, canTakeContract, chapterOf, eventVars, charterSeals, storyDef, currentBranch, nessLine, currentEvent, currentStep, fielded, recapLines, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
 import { TRAITS, WOUNDS } from '../core/traits';
 import { Grid, gridUrl, spriteUrl } from './pixelArt';
 import { ICONS } from './icons';
@@ -59,8 +59,25 @@ function memberCard(c: CampaignState, m: Member, going: boolean): string {
       <p class="trait">${m.battles} battle${m.battles === 1 ? '' : 's'} with the Tally.${m.relic ? ` Carries the ${esc(m.relic)} (+${relicHp(c)} HP).` : ''}</p>
       ${wounds}
       ${m.hp < m.maxHp ? `<div class="member-acts"><button class="btn small" type="button" data-tonic="${m.id}" ${canTonic ? '' : 'disabled'}>Tonic: full heal, +1 Quieting · ${cost} Ichor</button></div>` : ''}
+      ${strikeBlock(c, m)}
     </div>
   </details>`;
+}
+
+/**
+ * Letting a member go: offered only when the Tally would still have enough to fight. The first press
+ * shows what it costs; the second does it.
+ */
+function strikeBlock(c: CampaignState, m: Member): string {
+  if (cantStrike(c, m)) return '';
+  const first = m.name.split(' ')[0];
+  return `<div class="strike">
+    <button class="btn small quiet-btn" type="button" data-strike-ask="${m.id}">Strike ${esc(first)} from the Ledger</button>
+    <div class="strike-confirm" data-strike-box="${m.id}" hidden>
+      <p>${esc(m.name)} walks out of Lantern Gate. Their debt goes back to the Church, and <b>${strikeCost(m)} marks</b> of it land on the Tally. Everyone who stays starts the next battle uneasy: <b>+${CAMPAIGN.strikeDread} Dread</b>.${m.relic ? ` They leave the ${esc(m.relic)} behind.` : ''} This can't be undone.</p>
+      <div class="set-acts"><button class="btn small danger" type="button" data-strike="${m.id}">Strike ${esc(first)}</button><button class="btn small" type="button" data-strike-no="${m.id}">Keep ${esc(first)}</button></div>
+    </div>
+  </div>`;
 }
 
 function recruitCard(c: CampaignState, open: number): string {

@@ -29,6 +29,9 @@ import {
   debtPaid,
   battleFor,
   payTitheBlood,
+  strikeFromLedger,
+  cantStrike,
+  strikeCost,
   payTitheIchor,
   recruit,
   skipOptional,
@@ -1006,3 +1009,67 @@ function ready(c: CampaignState): CampaignState {
   for (const m of c.members) while (promotionChoices(m).length) promote(c, m.id, promotionChoices(m)[0]);
   return c;
 }
+
+describe('striking a member from the Ledger', () => {
+  /** A company at the gate with a full roster of four. */
+  function four(seed = 31): CampaignState {
+    const c = fresh(seed);
+    // Through the opening to the first contract.
+    for (let i = 0; i < 12; i++) if (!plainOpening(c) && !choose(c, 0)) break;
+    c.ichor = 99;
+    refreshCandidates(c);
+    while (c.members.length < CAMPAIGN.rosterSize && c.candidates.length) recruit(c, c.candidates[0].id);
+    return c;
+  }
+
+  it('lets one go at the gate: the debt grows by their worth, the rest are unsettled for one battle', () => {
+    const c = four();
+    expect(c.members).toHaveLength(CAMPAIGN.rosterSize);
+    const m = c.members[1];
+    const debt = c.debt;
+    expect(cantStrike(c, m)).toBeNull();
+    expect(strikeFromLedger(c, m.id)).toBe(true);
+    expect(c.members.some((x) => x.id === m.id)).toBe(false);
+    expect(c.debt).toBe(debt + CAMPAIGN.strikeDebt);
+    expect(c.gone?.at(-1)).toMatchObject({ name: m.name, how: 'was struck from the Ledger' });
+    expect(c.relics).toHaveLength(0);
+    // The next battle starts with a point more Dread for everyone; the one after doesn't.
+    const offer = c.offers[0];
+    const { options } = battleFor(c, offer);
+    const plain = c.members.find((x) => x.inSquad)!;
+    expect(options.members!.find((o) => o.memberId === plain.id)!.dread).toBeGreaterThanOrEqual(plain.dread + CAMPAIGN.strikeDread);
+    takeContract(c, offer.id);
+    expect(c.unsettled).toBe(0);
+  });
+
+  it('costs more for a member who rose in rank, and leaves their keepsake behind', () => {
+    const c = four(32);
+    const m = c.members[2];
+    m.upgrades = [CLASS_UPGRADES[m.kind][0][0]];
+    m.relic = 'bone dice of Aldo Marl';
+    expect(strikeCost(m)).toBe(CAMPAIGN.strikeDebt + CAMPAIGN.strikeDebtPerRank);
+    strikeFromLedger(c, m.id);
+    expect(c.relics).toContain('bone dice of Aldo Marl');
+  });
+
+  it('never leaves fewer than three to fight, and waits while the Tithe is due', () => {
+    const c = four(33);
+    c.titheDue = true;
+    expect(cantStrike(c, c.members[0])).toMatch(/Tithe/);
+    c.titheDue = false;
+    strikeFromLedger(c, c.members[0].id);
+    expect(c.members).toHaveLength(CAMPAIGN.squadSize);
+    expect(cantStrike(c, c.members[0])).toMatch(/at least 3/);
+    expect(strikeFromLedger(c, c.members[0].id)).toBe(false);
+  });
+
+  it('a story member struck from the Ledger is gone from the story too, and remembered that way', () => {
+    const c = four(34);
+    const m = c.members[0];
+    m.story = 'tam';
+    strikeFromLedger(c, m.id);
+    expect(c.flags.tamDead).toBe(true);
+    expect(c.flags.tamStruck).toBe(true);
+    expect(c.ledger.some((e) => e.text.startsWith(`${m.name} is struck from the Ledger. He goes home to his uncle`))).toBe(true);
+  });
+});

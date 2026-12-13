@@ -1,6 +1,6 @@
 // The app: one company (campaign) moving between Lantern Gate and battles.
 // Saves to the browser after every change so a reload picks up where you left off.
-import { promote, dismissReport, pickStarters, sign, choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, recruit, skipOptional, takeContract, tonic, type CampaignState } from './core/campaign';
+import { promote, dismissReport, pickStarters, sign, choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, strikeFromLedger, recruit, skipOptional, takeContract, tonic, type CampaignState } from './core/campaign';
 import type { BattleState, SquadKind, UpgradeId } from './core/types';
 import { TRAITS, WOUNDS, type WoundId } from './core/traits';
 import type { Controller } from './view/controller';
@@ -352,6 +352,16 @@ export class App {
       for (const p of screen.querySelectorAll<HTMLElement>('.pane')) p.classList.toggle('on', p.dataset.pane === d.paneTab);
       return;
     }
+    // Striking someone from the Ledger shows its cost first, in their card.
+    if (d.strikeAsk !== undefined || d.strikeNo !== undefined) {
+      const id = d.strikeAsk ?? d.strikeNo;
+      const box = $('gate').querySelector<HTMLElement>(`[data-strike-box="${id}"]`);
+      if (box) box.hidden = d.strikeNo !== undefined;
+      const ask = $('gate').querySelector<HTMLElement>(`[data-strike-ask="${id}"]`);
+      if (ask) ask.hidden = d.strikeAsk !== undefined;
+      sound.play('ui');
+      return;
+    }
     // Giving someone to the Church asks again first, in the page.
     if (d.give !== undefined || d.giveNo !== undefined) {
       const box = $('gate').querySelector<HTMLElement>('.give-confirm');
@@ -421,6 +431,10 @@ export class App {
     else if (d.tithe === 'ichor') payTitheIchor(c);
     else if (d.tithe === 'defer') deferTithe(c);
     else if (d.blood) payTitheBlood(c, Number(d.blood));
+    else if (d.strike) {
+      const name = c.members.find((m) => m.id === Number(d.strike))?.name;
+      if (strikeFromLedger(c, Number(d.strike))) this.gateNotice = `${name} is struck from the Ledger.`;
+    }
     else if (d.treat) treatWound(c, Number(d.treat), d.wound as WoundId);
     else if (d.choice !== undefined) choose(c, Number(d.choice));
     else if (d.skip !== undefined) skipOptional(c);
