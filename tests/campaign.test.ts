@@ -31,7 +31,7 @@ import {
   payTitheBlood,
   strikeFromLedger,
   cantStrike,
-  strikeCost,
+  strikeTerms,
   payTitheIchor,
   recruit,
   skipOptional,
@@ -1022,32 +1022,71 @@ describe('striking a member from the Ledger', () => {
     return c;
   }
 
-  it('lets one go at the gate: the debt grows by their worth, the rest are unsettled for one battle', () => {
+  /** Make the others plain (no Orphan, no Executioner) and steady, so the numbers read straight. */
+  const plain = (c: CampaignState) => c.members.forEach((m) => ((m.trait = 'drunkard' as typeof m.trait), (m.dread = 1), (m.quieting = 0), (m.wounds = [])));
+
+  it('a member who fought: 20 marks, and the rest take 1 Dread at once; no keepsake is made', () => {
     const c = four();
-    expect(c.members).toHaveLength(CAMPAIGN.rosterSize);
+    plain(c);
     const m = c.members[1];
+    m.battles = 2;
     const debt = c.debt;
     expect(cantStrike(c, m)).toBeNull();
+    expect(strikeTerms(c, m).leaving).toBe('member');
     expect(strikeFromLedger(c, m.id)).toBe(true);
     expect(c.members.some((x) => x.id === m.id)).toBe(false);
     expect(c.debt).toBe(debt + CAMPAIGN.strikeDebt);
+    expect(c.members.every((o) => o.dread === 2)).toBe(true);
     expect(c.gone?.at(-1)).toMatchObject({ name: m.name, how: 'was struck from the Ledger' });
     expect(c.relics).toHaveLength(0);
-    // The next battle starts with a point more Dread for everyone; the one after doesn't.
-    const offer = c.offers[0];
-    const { options } = battleFor(c, offer);
-    const plain = c.members.find((x) => x.inSquad)!;
-    expect(options.members!.find((o) => o.memberId === plain.id)!.dread).toBeGreaterThanOrEqual(plain.dread + CAMPAIGN.strikeDread);
-    takeContract(c, offer.id);
-    expect(c.unsettled).toBe(0);
   });
 
-  it('costs more for a member who rose in rank, and leaves their keepsake behind', () => {
-    const c = four(32);
-    const m = c.members[2];
+  it('a stranger who never fought costs little and unsettles no one', () => {
+    const c = four(35);
+    plain(c);
+    const m = c.members[3];
+    m.battles = 0;
+    const t = strikeTerms(c, m);
+    expect(t.leaving).toBe('stranger');
+    expect(t.debt).toBe(CAMPAIGN.strikeDebtStranger);
+    expect(Object.values(t.dread).every((d) => d === 0)).toBe(true);
+  });
+
+  it('a veteran costs by rank and shakes the company; an Orphan takes it harder, an Executioner not at all', () => {
+    const c = four(36);
+    plain(c);
+    const [m, orphan, exec] = c.members;
+    m.battles = 6;
     m.upgrades = [CLASS_UPGRADES[m.kind][0][0]];
+    orphan.trait = 'orphan';
+    exec.trait = 'executioner';
+    const t = strikeTerms(c, m);
+    expect(t.leaving).toBe('veteran');
+    expect(t.debt).toBe(CAMPAIGN.strikeDebt + CAMPAIGN.strikeDebtPerRank);
+    expect(t.dread[orphan.id]).toBe(CAMPAIGN.strikeDread.veteran + CAMPAIGN.strikeOrphanDread);
+    expect(t.dread[exec.id]).toBe(0);
+    expect(t.dread[c.members[3].id]).toBe(CAMPAIGN.strikeDread.veteran);
+  });
+
+  it('letting go someone one Ichor from chalk, or badly hurt, is a mercy: the rest are steadied', () => {
+    const c = four(37);
+    plain(c);
+    const m = c.members[0];
+    m.battles = 3;
+    m.quieting = RULES.maxQuieting - 1;
+    expect(strikeTerms(c, m).leaving).toBe('mercy');
+    strikeFromLedger(c, m.id);
+    expect(c.members.every((o) => o.dread === 0)).toBe(true);
+  });
+
+  it('the Church takes the Faithless back cheaper, and a carried keepsake is left behind', () => {
+    const c = four(32);
+    plain(c);
+    const m = c.members[2];
+    m.battles = 2;
+    m.trait = 'faithless';
     m.relic = 'bone dice of Aldo Marl';
-    expect(strikeCost(m)).toBe(CAMPAIGN.strikeDebt + CAMPAIGN.strikeDebtPerRank);
+    expect(strikeTerms(c, m).debt).toBe(CAMPAIGN.strikeDebt - CAMPAIGN.strikeDebtFaithless);
     strikeFromLedger(c, m.id);
     expect(c.relics).toContain('bone dice of Aldo Marl');
   });

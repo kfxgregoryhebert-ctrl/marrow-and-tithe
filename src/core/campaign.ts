@@ -53,8 +53,14 @@ export const CAMPAIGN = {
   strikeDebt: 20,
   /** Added to that for each rank they reached (Blooded, Hardened): the Church knows what they were worth. */
   strikeDebtPerRank: 10,
-  /** Those who stay start the next battle with this much more Dread: they wonder who is next. */
-  strikeDread: 1,
+  /** A recruit who never fought is barely on the books; the Church is glad to be rid of the Faithless (this much less). */
+  strikeDebtStranger: 10,
+  strikeDebtFaithless: 10,
+  /** Dread for those who stay, by who left: a stranger, a member, a veteran (Hardened or this many battles), or a mercy. */
+  strikeDread: { stranger: 0, member: 1, veteran: 2, mercy: -1 },
+  strikeVeteranBattles: 5,
+  /** An Orphan takes this much more whenever someone they fought beside is let go. */
+  strikeOrphanDread: 1,
   optionalEnemies: 6,
   /** Barrels to bring out in a salvage job; each pays 1 Ichor. */
   barrels: 3,
@@ -187,8 +193,6 @@ export interface CampaignState {
   unlocked?: SquadKind[];
   /** Dread added at the start of the current battle by traits and wounds, taken off again afterwards. */
   battleDread?: Record<number, number>;
-  /** Extra Dread for everyone in the next battle, after someone was struck from the Ledger. */
-  unsettled?: number;
   offers: Contract[];
   active: Contract | null;
   ledger: LedgerEntry[];
@@ -958,9 +962,61 @@ export function payTitheBlood(c: CampaignState, memberId: number): boolean {
   return true;
 }
 
+/** How the company sees someone let go. */
+export type Leaving = 'stranger' | 'member' | 'veteran' | 'mercy';
+
+/** What striking a member from the Ledger costs, and why: shown before it is done, applied when it is. */
+export interface StrikeTerms {
+  leaving: Leaving;
+  debt: number;
+  /** The reasons behind the debt, in words. */
+  debtWhy: string[];
+  /** Dread change for each member who stays, by member id (can be negative: a mercy steadies them). */
+  dread: Record<number, number>;
+}
+
+export function strikeTerms(c: CampaignState, m: Member): StrikeTerms {
+  const rank = rankOf(m);
+  const leaving: Leaving =
+    m.battles === 0
+      ? 'stranger'
+      : m.quieting >= RULES.maxQuieting - 1 || m.wounds.length > 0
+        ? 'mercy'
+        : rank >= 2 || m.battles >= CAMPAIGN.strikeVeteranBattles
+          ? 'veteran'
+          : 'member';
+  const debtWhy: string[] = [];
+  let debt: number;
+  if (leaving === 'stranger') {
+    debt = CAMPAIGN.strikeDebtStranger;
+    debtWhy.push(`${CAMPAIGN.strikeDebtStranger} marks: they never fought for the Tally`);
+  } else {
+    debt = CAMPAIGN.strikeDebt + CAMPAIGN.strikeDebtPerRank * rank;
+    debtWhy.push(`${CAMPAIGN.strikeDebt} marks`);
+    if (rank) debtWhy.push(`+${CAMPAIGN.strikeDebtPerRank * rank} for ${RANKS[rank].name}`);
+  }
+  if (m.trait === 'faithless') {
+    const off = Math.min(CAMPAIGN.strikeDebtFaithless, debt - CAMPAIGN.strikeDebtStranger);
+    if (off > 0) {
+      debt -= off;
+      debtWhy.push(`−${off}: the Church is glad to be rid of the Faithless`);
+    }
+  }
+  const dread: Record<number, number> = {};
+  for (const o of c.members) {
+    if (o.id === m.id) continue;
+    if (o.trait === 'executioner') {
+      dread[o.id] = 0;
+      continue;
+    }
+    dread[o.id] = CAMPAIGN.strikeDread[leaving] + (o.trait === 'orphan' && leaving !== 'stranger' ? CAMPAIGN.strikeOrphanDread : 0);
+  }
+  return { leaving, debt, debtWhy, dread };
+}
+
 /** What striking this member from the Ledger adds to the debt. */
-export function strikeCost(m: Member): number {
-  return CAMPAIGN.strikeDebt + CAMPAIGN.strikeDebtPerRank * rankOf(m);
+export function strikeCost(c: CampaignState, m: Member): number {
+  return strikeTerms(c, m).debt;
 }
 
 /** Why this member can't be struck from the Ledger now, or null when they can. */
@@ -980,7 +1036,8 @@ export function cantStrike(c: CampaignState, m: Member): string | null {
 export function strikeFromLedger(c: CampaignState, memberId: number): boolean {
   const m = c.members.find((x) => x.id === memberId);
   if (!m || cantStrike(c, m)) return false;
-  const cost = strikeCost(m);
+  const terms = strikeTerms(c, m);
+  const cost = terms.debt;
   c.members = c.members.filter((x) => x.id !== m.id);
   remember(c, m, 'was struck from the Ledger');
   c.debt += cost;
@@ -999,7 +1056,18 @@ export function strikeFromLedger(c: CampaignState, memberId: number): boolean {
     c.flags[`${m.story}Dead`] = true;
     c.flags[`${m.story}Struck`] = true;
   }
-  c.unsettled = CAMPAIGN.strikeDread;
+  // Those who stay take it as it was: a stranger shrugged off, a veteran's going felt, a mercy a relief.
+  for (const o of c.members) {
+    const d = terms.dread[o.id] ?? 0;
+    o.dread = Math.max(0, Math.min(RULES.maxDread, o.dread + d));
+  }
+  const mood: Record<Leaving, string> = {
+    stranger: 'Hardly anyone knew their name.',
+    member: 'The others watch them go, and wonder who is next.',
+    veteran: 'If they can be let go, anyone can. The company is shaken.',
+    mercy: 'They are let go before the Limb could take them. The others breathe a little easier.',
+  };
+  log(c, mood[terms.leaving]);
   fillSquad(c);
   return true;
 }
@@ -1066,14 +1134,13 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
         // Any Former Executioner in the squad unsettles the others by 1; more than one doesn't add up.
         const executioners = members.some((o) => o.id !== m.id && o.trait === 'executioner') ? 1 : 0;
         const woundDread = m.wounds.reduce((n, w) => n + (WOUNDS[w].dread ?? 0), 0);
-        const unsettled = c.unsettled ?? 0;
-        c.battleDread[m.id] = executioners + woundDread + unsettled;
+        c.battleDread[m.id] = executioners + woundDread;
         return {
           memberId: m.id,
           kind: m.kind,
           hp: m.hp,
           maxHp: m.maxHp,
-          dread: m.dread + executioners + woundDread + unsettled,
+          dread: m.dread + executioners + woundDread,
           quieting: m.quieting,
           mods: mergeMods(TRAITS[m.trait].mods, ...m.wounds.map((w) => WOUNDS[w].mods), ...(m.upgrades ?? []).map((u) => UPGRADES[u].mods), c.keepsake === 'knife' ? { ichorDamage: 1 } : undefined, c.keepsake === 'beads' ? { quietWard: 1 } : undefined),
           upgrades: m.upgrades,
@@ -1092,8 +1159,6 @@ export function takeContract(c: CampaignState, contractId: number): { scenario: 
   c.phase = 'battle';
   c.battleDread = {};
   const { scenario, options } = battleFor(c, contract);
-  // The unease lasts one battle.
-  c.unsettled = 0;
   return { scenario, options, seed: Math.floor(rand(c) * 2147483646) + 1 };
 }
 

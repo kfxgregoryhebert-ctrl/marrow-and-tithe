@@ -1,6 +1,6 @@
 // Lantern Gate: the company, the contracts on offer, the Tithe and the Ledger. Plain DOM.
 import { ACT_END, BRANCHES, EVENTS, TITHE_SCENE } from '../core/act1';
-import { cantStrike, strikeCost, waitingPromotion, treatCost, recruitCost, relicHp, currentSetup, CAMPAIGN, FACTION_NAMES, battleInterest, canTakeContract, chapterOf, eventVars, charterSeals, storyDef, currentBranch, nessLine, currentEvent, currentStep, fielded, recapLines, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
+import { cantStrike, strikeTerms, type Leaving, waitingPromotion, treatCost, recruitCost, relicHp, currentSetup, CAMPAIGN, FACTION_NAMES, battleInterest, canTakeContract, chapterOf, eventVars, charterSeals, storyDef, currentBranch, nessLine, currentEvent, currentStep, fielded, recapLines, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
 import { TRAITS, WOUNDS } from '../core/traits';
 import { Grid, gridUrl, spriteUrl } from './pixelArt';
 import { ICONS } from './icons';
@@ -71,10 +71,35 @@ function memberCard(c: CampaignState, m: Member, going: boolean): string {
 function strikeBlock(c: CampaignState, m: Member): string {
   if (cantStrike(c, m)) return '';
   const first = m.name.split(' ')[0];
+  const t = strikeTerms(c, m);
+  const lead: Record<Leaving, string> = {
+    stranger: `${m.name} never fought for the Tally. They walk out of Lantern Gate and hardly anyone notices.`,
+    member: `${m.name} walks out of Lantern Gate.`,
+    veteran: `${m.name} has fought beside the others for a long time. Letting them go will shake the company.`,
+    mercy: `${m.name} is ${m.quieting >= RULES.maxQuieting - 1 ? 'one Ichor from chalk' : 'carrying an injury that won\'t heal'}. Letting them go now is a mercy, and the others will see it as one.`,
+  };
+  // Those who stay, grouped by how it takes them.
+  const groups = new Map<number, string[]>();
+  for (const o of c.members) {
+    if (o.id === m.id) continue;
+    const d = t.dread[o.id] ?? 0;
+    const note = o.trait === 'orphan' && d !== CAMPAIGN.strikeDread[t.leaving] ? ' (an Orphan)' : o.trait === 'executioner' && CAMPAIGN.strikeDread[t.leaving] ? ' (a Former Executioner)' : '';
+    groups.set(d, [...(groups.get(d) ?? []), `${o.name.split(' ')[0]}${note}`]);
+  }
+  const join = (n: string[]) => (n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : n[0]);
+  const dreadLines = [...groups.entries()]
+    .sort((x, y) => y[0] - x[0])
+    .map(([d, names]) => `${esc(join(names))}: ${d > 0 ? `<b>+${d} Dread</b>` : d < 0 ? `<b>${-d} Dread less</b>` : 'unmoved'}`);
   return `<div class="strike">
     <button class="btn small quiet-btn" type="button" data-strike-ask="${m.id}">Strike ${esc(first)} from the Ledger</button>
     <div class="strike-confirm" data-strike-box="${m.id}" hidden>
-      <p>${esc(m.name)} walks out of Lantern Gate. Their debt goes back to the Church, and <b>${strikeCost(m)} marks</b> of it land on the Tally. Everyone who stays starts the next battle uneasy: <b>+${CAMPAIGN.strikeDread} Dread</b>.${m.relic ? ` They leave the ${esc(m.relic)} behind.` : ''} This can't be undone.</p>
+      <p>${esc(lead[t.leaving])}</p>
+      <ul>
+        <li>Their debt goes back to the Church, and <b>${t.debt} marks</b> of it land on the Tally${t.debtWhy.length > 1 ? ` (${esc(t.debtWhy.join(', '))})` : ''}.</li>
+        ${dreadLines.map((l) => `<li>${l}</li>`).join('')}
+        ${m.relic ? `<li>They leave the ${esc(m.relic)} behind.</li>` : ''}
+      </ul>
+      <p>This can't be undone.</p>
       <div class="set-acts"><button class="btn small danger" type="button" data-strike="${m.id}">Strike ${esc(first)}</button><button class="btn small" type="button" data-strike-no="${m.id}">Keep ${esc(first)}</button></div>
     </div>
   </div>`;
