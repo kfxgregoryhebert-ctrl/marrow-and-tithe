@@ -136,6 +136,8 @@ export interface BattleState {
   /** Valve tiles already shut (the valves objective). */
   shut?: Pos[];
   /** The squad member whose own action last killed an enemy or shut a valve, and the round: for the end of battle. */
+  /** Squad members who turned to chalk: their tiles are walls, drawn as statues of them. */
+  chalked?: { x: number; y: number; kind: UnitKind; unit: number }[];
   /** Barrels taken and barrels lost, in a salvage battle. */
   salvaged?: Pos[];
   lostBarrels?: Pos[];

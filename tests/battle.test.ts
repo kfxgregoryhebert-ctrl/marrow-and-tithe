@@ -170,6 +170,8 @@ describe('Ichor, Quieting and Dread', () => {
     expect(t.dead).toBe(true);
     expect(t.deathCause).toBe('quiet');
     expect(s.tiles[0][0]).toBe('wall');
+    // The board remembers who the wall is.
+    expect(s.chalked).toEqual([{ x: 0, y: 0, kind: 'tithe', unit: t.id }]);
   });
 
   it('Quieting 2 adds a point of damage', () => {

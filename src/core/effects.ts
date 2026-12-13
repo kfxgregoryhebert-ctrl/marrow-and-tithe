@@ -37,6 +37,8 @@ export function addQuieting(c: Ctx, u: Unit, amount: number, byEnemy = false): v
   c.events.push({ type: 'quieting', unit: u.id, level: u.quieting, byEnemy });
   if (u.quieting >= RULES.maxQuieting) {
     c.s.tiles[u.y][u.x] = 'wall';
+    // The wall is them: the board draws it as a chalk statue of who stood there.
+    (c.s.chalked ??= []).push({ x: u.x, y: u.y, kind: u.kind, unit: u.id });
     kill(c, u, 'quiet');
   }
 }

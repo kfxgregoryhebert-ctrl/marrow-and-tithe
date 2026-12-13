@@ -351,6 +351,8 @@ export class BattleScene extends Phaser.Scene {
     this.endDim = undefined;
     for (const t of this.tokens.values()) t.root.destroy();
     this.tokens.clear();
+    for (const st of this.statues.values()) st.destroy();
+    this.statues.clear();
     // The board may have been hidden behind Lantern Gate; re-measure it now that it shows.
     requestAnimationFrame(() => this.scale.refresh());
   }
@@ -434,6 +436,67 @@ export class BattleScene extends Phaser.Scene {
 
   /** Pixel-art tiles: one image per tile, under everything else. */
   private boardImg?: Phaser.GameObjects.Image;
+  /** Chalk statues of squad members who went Quiet, by unit id. */
+  private statues = new Map<number, Phaser.GameObjects.Container>();
+
+  /** The ground as it is painted: a member turned to chalk stands on floor; the statue is drawn over it. */
+  private ground(s: BattleState): BattleState['tiles'] {
+    if (!s.chalked?.length) return s.tiles;
+    const t = s.tiles.map((r) => [...r]);
+    for (const c of s.chalked) if (t[c.y]?.[c.x] === 'wall') t[c.y][c.x] = 'floor';
+    return t;
+  }
+
+  /**
+   * The unit's sprite redrawn in chalk: every colour becomes the chalk grey of the same lightness, so the
+   * statue keeps the person's shape, gear and face. Made once per sprite.
+   */
+  private chalkTexture(key: string): string {
+    const out = `${key}-chalk`;
+    if (this.textures.exists(out)) return out;
+    const src = this.textures.get(key).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+    const tex = this.textures.createCanvas(out, src.width, src.height);
+    if (!tex) return key;
+    const ctx = tex.getContext();
+    ctx.drawImage(src, 0, 0);
+    const img = ctx.getImageData(0, 0, src.width, src.height);
+    const d = img.data;
+    // Darkest to lightest: the outline, then the chalk ramp.
+    const ramp = [[38, 34, 30], [95, 87, 76], [148, 138, 122], [201, 192, 176], [241, 235, 223]];
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const l = (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255;
+      const c = ramp[l < 0.1 ? 0 : l < 0.22 ? 1 : l < 0.38 ? 2 : l < 0.56 ? 3 : 4];
+      [d[i], d[i + 1], d[i + 2]] = c;
+    }
+    ctx.putImageData(img, 0, 0);
+    tex.refresh();
+    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    return out;
+  }
+
+  /** Keep a chalk statue on each tile where a squad member went Quiet (undo can take one back). */
+  private syncStatues(s: BattleState): void {
+    const want = new Map((s.chalked ?? []).map((c) => [c.unit, c]));
+    for (const [id, img] of this.statues)
+      if (!want.has(id)) {
+        img.destroy();
+        this.statues.delete(id);
+      }
+    for (const [id, c] of want) {
+      if (this.statues.has(id)) continue;
+      const u = { kind: c.kind } as Unit;
+      const base = this.add.graphics();
+      // The chalk spread from the feet into a low slab: the tile is stone now, and blocks like a wall.
+      const pw = TILE * 0.7;
+      base.fillStyle(0x000000, 0.45).fillEllipse(0, 31, TILE * 0.8, 14);
+      base.fillStyle(0x5f574c).fillRoundedRect(-pw / 2, 16, pw, 16, 4);
+      base.fillStyle(0xc9c0b0).fillRoundedRect(-pw / 2, 14, pw, 11, 4);
+      base.fillStyle(0xf1ebdf, 0.7).fillRect(-pw / 2 + 4, 15, pw - 8, 2);
+      const fig = this.add.image(0, -8, this.chalkTexture(this.textureFor(u))).setScale(this.tokenScale(u));
+      this.statues.set(id, this.add.container(this.cx(c.x), this.cy(c.y), [base, fig]).setDepth(9));
+    }
+  }
   private boardKey = '';
   private boardN = 0;
 
@@ -444,15 +507,16 @@ export class BattleScene extends Phaser.Scene {
       return false;
     }
     const theme = s.theme ?? 'flesh';
-    const key = `${theme}|${s.tiles.map((r) => r.join(',')).join(';')}`;
+    const tiles = this.ground(s);
+    const key = `${theme}|${tiles.map((r) => r.join(',')).join(';')}`;
     if (key === this.boardKey && this.boardImg) {
       this.boardImg.setVisible(true);
       return true;
     }
     // The pattern is seeded by where the walls stand, which never changes in a battle.
     let seed = 7;
-    s.tiles.forEach((row, y) => row.forEach((t, x) => t === 'wall' && (seed = (seed * 31 + x * 17 + y * 131) % 2147483647)));
-    const g = paintBoard(theme, s.tiles, seed);
+    tiles.forEach((row, y) => row.forEach((t, x) => t === 'wall' && (seed = (seed * 31 + x * 17 + y * 131) % 2147483647)));
+    const g = paintBoard(theme, tiles, seed);
     if (!g) {
       this.boardImg?.setVisible(false);
       return false;
@@ -480,6 +544,7 @@ export class BattleScene extends Phaser.Scene {
   private drawPixelTiles(s: BattleState): void {
     const painted = this.drawPaintedBoard(s);
     const on = this.art === 'pixel' && !painted;
+    const ground = this.ground(s);
     for (let y = 0; y < s.height; y++)
       for (let x = 0; x < s.width; x++) {
         const i = y * s.width + x;
@@ -489,7 +554,7 @@ export class BattleScene extends Phaser.Scene {
           this.tileImgs[i] = img;
         }
         img.setVisible(on);
-        if (on) img.setTexture(pixelTileKey(s.tiles[y][x], x, y, s.theme ?? 'flesh'));
+        if (on) img.setTexture(pixelTileKey(ground[y][x], x, y, s.theme ?? 'flesh'));
       }
   }
 
@@ -497,6 +562,8 @@ export class BattleScene extends Phaser.Scene {
     this.last = structuredClone(s);
     const g = this.tilesG.clear();
     this.drawPixelTiles(s);
+    this.syncStatues(s);
+    const ground = this.ground(s);
     const pixel = this.art === 'pixel';
     // A painted board has no seams, so mark the squares with faint corner ticks instead.
     if (pixel && this.boardImg?.visible) {
@@ -526,7 +593,7 @@ export class BattleScene extends Phaser.Scene {
         const px = x * TILE + GAP / 2;
         const py = y * TILE + GAP / 2;
         const w = TILE - GAP;
-        const tile = s.tiles[y][x];
+        const tile = ground[y][x];
         if (pixel) {
           // Broken ground is drawn over the board, undimmed, so it can't be missed.
           if (tile === 'crack') this.drawCrack(g, px, py, w, x, y);
@@ -1026,7 +1093,9 @@ export class BattleScene extends Phaser.Scene {
             await this.tween({ targets: t.root, scale: 0.1, alpha: 0, angle: 90, duration: 380, ease: 'Cubic.easeIn' });
           } else if (e.cause === 'quiet') {
             // Turned to chalk: the colour drains, cracks show, dust falls.
-            t.sprite.setTintFill(0xeeeae2);
+            t.sprite.setTexture(this.chalkTexture(t.sprite.texture.key));
+            t.chalk.setVisible(false);
+            t.hp.setVisible(false);
             const cracks = this.add.graphics().lineStyle(2, 0x6b625a, 0.9).setDepth(11);
             cracks.lineBetween(t.root.x - 8, t.root.y - 24, t.root.x + 2, t.root.y - 4).lineBetween(t.root.x + 2, t.root.y - 4, t.root.x - 4, t.root.y + 14).lineBetween(t.root.x + 10, t.root.y - 14, t.root.x + 4, t.root.y + 2);
             this.dust(t.root.x, t.root.y);
