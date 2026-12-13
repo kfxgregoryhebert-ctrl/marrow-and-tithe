@@ -513,6 +513,7 @@ export class BattleScene extends Phaser.Scene {
         const w = TILE - GAP;
         const tile = s.tiles[y][x];
         if (pixel) {
+          // Broken ground is drawn over the board, undimmed, so it can't be missed.
           if (tile === 'crack') this.drawCrack(g, px, py, w, x, y);
         } else if (tile === 'wall') {
           g.fillStyle(C.wallShade).fillRoundedRect(px, py, w, w, 4);

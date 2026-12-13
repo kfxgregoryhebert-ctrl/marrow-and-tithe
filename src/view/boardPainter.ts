@@ -88,24 +88,6 @@ function pick(r: () => number, picks: [string, number][]): string {
   return picks[0][0];
 }
 
-/** Walls joined to their neighbours: one top face across a run, edges only where it ends. */
-function joinedWalls(g: Grid, b: Board, seed: number, st: WallStyle): void {
-  const r = rng(seed + 7);
-  for (let ty = 0; ty < b.h; ty++)
-    for (let tx = 0; tx < b.w; tx++) {
-      if (!isWall(b, tx, ty)) continue;
-      const x0 = tx * T, y0 = ty * T;
-      const left = isWall(b, tx - 1, ty), right = isWall(b, tx + 1, ty), up = isWall(b, tx, ty - 1), down = isWall(b, tx, ty + 1);
-      for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) g.set(x0 + x, y0 + y, !down && y >= 12 ? pick(r, st.front) : pick(r, st.top), true);
-      const top = down ? T : 12;
-      st.dress?.(g, x0, y0, top, r, tx, ty);
-      if (!up) for (let x = 0; x < T; x++) g.set(x0 + x, y0, st.light, true);
-      if (!left) for (let y = 0; y < top; y++) g.set(x0, y0 + y, st.light, true);
-      if (!right) for (let y = 0; y < top; y++) g.set(x0 + T - 1, y0 + y, st.edge, true);
-      if (!down) for (let x = 0; x < T; x++) g.set(x0 + x, y0 + 11, st.edge, true).set(x0 + x, y0 + T - 1, 'm', true);
-    }
-}
-
 const WALLS: Record<Theme, WallStyle> = {
   // Crates and scaffold timber: an X brace and four nails per crate.
   ledges: {
@@ -298,42 +280,226 @@ const FLOORS: Record<Theme, (g: Grid, b: Board, seed: number) => void> = {
   shrine: shrineFloor,
 };
 
-// ---- Shared: pits, wall shadows ------------------------------------------------------
+// ---- Shared: the shapes of pits and walls -------------------------------------------
+//
+// Pits and walls are worked out per art pixel, not per tile. Each starts as the union of its tiles'
+// squares; outer corners are rounded, inner corners filled, and the outline is pushed in and out a
+// pixel or two by smooth noise, so a chasm reads as torn flesh and a wall as broken stone. The
+// shapes never wander more than about two art pixels (of sixteen) from the grid, so which tile is
+// which stays plain. Out past the board's edge, the edge tiles carry on, so nothing rounds off there.
 
-/** Pits join into one chasm. Where a pit meets floor at its far (top) side, the torn rim and the
- *  drop's far wall show; along its other sides only a dark lip. */
-function chasm(g: Grid, b: Board): void {
+const PAD = 8;
+
+interface Field {
+  /** In the shape. */
+  in: Uint8Array;
+  /** Distance (art pixels) from each pixel outside the shape to it; 0 inside. */
+  out: Float32Array;
+  /** Distance from each pixel inside the shape to its edge; 0 outside. */
+  depth: Float32Array;
+  /** Pixels of the shape straight above (0 at its top edge), for the drop's far wall and a wall's top. */
+  up: Int16Array;
+  /** Pixels of the shape straight below (0 at its bottom edge), for a wall's front face. */
+  down: Int16Array;
+}
+
+/** Distance to the nearest set pixel, by two passes over the grid (a close match to straight-line distance). */
+function distanceTo(mask: Uint8Array, w: number, h: number): Float32Array {
+  const INF = 1e6, D = 1, E = Math.SQRT2;
+  const d = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) d[i] = mask[i] ? 0 : INF;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (x > 0) d[i] = Math.min(d[i], d[i - 1] + D);
+      if (y > 0) {
+        d[i] = Math.min(d[i], d[i - w] + D);
+        if (x > 0) d[i] = Math.min(d[i], d[i - w - 1] + E);
+        if (x < w - 1) d[i] = Math.min(d[i], d[i - w + 1] + E);
+      }
+    }
+  for (let y = h - 1; y >= 0; y--)
+    for (let x = w - 1; x >= 0; x--) {
+      const i = y * w + x;
+      if (x < w - 1) d[i] = Math.min(d[i], d[i + 1] + D);
+      if (y < h - 1) {
+        d[i] = Math.min(d[i], d[i + w] + D);
+        if (x < w - 1) d[i] = Math.min(d[i], d[i + w + 1] + E);
+        if (x > 0) d[i] = Math.min(d[i], d[i + w - 1] + E);
+      }
+    }
+  return d;
+}
+
+/** Smooth noise in [-1, 1]: random heights on a coarse lattice, blended between. */
+function smoothNoise(seed: number, step: number): (x: number, y: number) => number {
+  const at = (i: number, j: number) => {
+    let h = (i * 374761393 + j * 668265263 + seed * 2246822519) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+    return ((h ^ (h >>> 16)) / 4294967295) * 2 - 1;
+  };
+  return (x, y) => {
+    const fx = x / step, fy = y / step;
+    const i = Math.floor(fx), j = Math.floor(fy);
+    const u = fx - i, v = fy - j;
+    const s = (t: number) => t * t * (3 - 2 * t);
+    const a = at(i, j) + (at(i + 1, j) - at(i, j)) * s(u);
+    const c = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * s(u);
+    return a + (c - a) * s(v);
+  };
+}
+
+/**
+ * The shape of every tile of a kind, per art pixel: corners rounded by `round` pixels outside and
+ * `fill` inside, then its outline moved by up to `rough` pixels of noise.
+ */
+function field(b: Board, is: (t: Tile | 'out') => boolean, seed: number, round: number, fill: number, rough: number, grow = 0): Field {
+  const W = b.w * T, H = b.h * T;
+  const w = W + PAD * 2, h = H + PAD * 2;
+  const tileAt = (px: number, py: number) => {
+    const tx = Math.min(b.w - 1, Math.max(0, Math.floor((px - PAD) / T)));
+    const ty = Math.min(b.h - 1, Math.max(0, Math.floor((py - PAD) / T)));
+    return b.at(tx, ty);
+  };
+  const m = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m[y * w + x] = is(tileAt(x, y)) ? 1 : 0;
+  const not = (a: Uint8Array) => a.map((v) => 1 - v);
+  // Opening (erode, then grow back) rounds the outer corners.
+  const toOut = distanceTo(not(m), w, h);
+  const core = toOut.map((d) => (d > round ? 1 : 0)) as unknown as Uint8Array;
+  const toCore = distanceTo(Uint8Array.from(core), w, h);
+  const opened = Uint8Array.from(toCore, (d, i) => (m[i] && d <= round + 0.5 ? 1 : 0));
+  // Closing (grow, then erode back) fills the inner corners.
+  const toOpened = distanceTo(opened, w, h);
+  const grown = Uint8Array.from(toOpened, (d) => (d <= fill ? 1 : 0));
+  const toNotGrown = distanceTo(not(grown), w, h);
+  const closed = Uint8Array.from(toNotGrown, (d) => (d > fill ? 1 : 0));
+  // Rough the outline: a signed distance, moved by noise.
+  const dOut = distanceTo(closed, w, h);
+  const dIn = distanceTo(not(closed), w, h);
+  const nz = smoothNoise(seed, 5);
+  const fine = smoothNoise(seed + 11, 2);
+  const inner = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const sd = closed[i] ? -dIn[i] + 0.5 : dOut[i] - 0.5;
+      inner[i] = sd < (nz(x, y) * 0.75 + fine(x, y) * 0.25) * rough + grow ? 1 : 0;
+    }
+  const out = distanceTo(inner, w, h);
+  const depth = distanceTo(not(inner), w, h);
+  // Crop the padding away, and count the shape's pixels above and below each pixel.
+  const f: Field = { in: new Uint8Array(W * H), out: new Float32Array(W * H), depth: new Float32Array(W * H), up: new Int16Array(W * H), down: new Int16Array(W * H) };
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = (y + PAD) * w + x + PAD, o = y * W + x;
+      f.in[o] = inner[i];
+      f.out[o] = out[i];
+      f.depth[o] = depth[i];
+    }
+  for (let x = 0; x < W; x++) {
+    let run = 0;
+    for (let y = 0; y < H; y++) {
+      const o = y * W + x;
+      run = f.in[o] ? run + 1 : 0;
+      f.up[o] = f.in[o] ? run - 1 : -1;
+    }
+    run = 0;
+    for (let y = H - 1; y >= 0; y--) {
+      const o = y * W + x;
+      run = f.in[o] ? run + 1 : 0;
+      f.down[o] = f.in[o] ? run - 1 : -1;
+    }
+  }
+  return f;
+}
+
+/**
+ * Pits join into one chasm with a torn rim. Its far (top) side shows the drop's far wall falling away
+ * into the dark; its other sides a dark lip. The floor at its rim crumbles a little.
+ */
+function chasm(g: Grid, b: Board, pits: Field, seed: number): void {
+  const W = b.w * T, H = b.h * T;
+  const r = rng(seed + 29);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (!pits.in[i]) {
+        // Floor at the rim: loose crumbs, and the lit lip where the floor drops away below it.
+        const d = pits.out[i];
+        if (d < 1.2 && y + 1 < H && pits.in[i + W]) g.set(x, y, r() < 0.75 ? 'h' : 'j', true);
+        else if (d < 1.2 && r() < 0.4) g.set(x, y, 'j', true);
+        continue;
+      }
+      const u = pits.up[i];
+      const edge = pits.depth[i] < 1.2;
+      let c = 'o';
+      if (u === 0) c = 'h';
+      else if (u < 4) c = (x + y) % 2 ? 'O' : 'v';
+      else if (u < 7) c = (x + y) % 2 ? 'O' : 'o';
+      else if (u < 10 && (x + y) % 3 === 0) c = 'O';
+      if (edge && u > 0) c = 'j';
+      g.set(x, y, c, true);
+    }
+  // Now and then Ichor glints far down.
   for (let ty = 0; ty < b.h; ty++)
     for (let tx = 0; tx < b.w; tx++) {
-      if (!isPit(b, tx, ty)) continue;
-      const x0 = tx * T, y0 = ty * T;
-      const farOpen = !isPit(b, tx, ty - 1);
-      for (let y = 0; y < T; y++)
-        for (let x = 0; x < T; x++) {
-          let c = 'o';
-          if (farOpen) {
-            const lip = 2 + ((x * 7 + tx * 3) % 3 === 0 ? 1 : 0);
-            if (y < lip) continue; // the floor's own edge stays
-            if (y === lip) c = 'h';
-            else if (y < lip + 4) c = (x + y) % 2 ? 'O' : 'v';
-            else if (y < lip + 7) c = (x + y) % 2 ? 'O' : 'o';
-          }
-          g.set(x0 + x, y0 + y, c, true);
-        }
-      if (!isPit(b, tx - 1, ty)) for (let y = 0; y < T; y++) g.set(x0, y0 + y, 'j', true);
-      if (!isPit(b, tx + 1, ty)) for (let y = 0; y < T; y++) g.set(x0 + T - 1, y0 + y, 'j', true);
-      if (farOpen && (tx * 5 + ty) % 3 === 0) g.set(x0 + 11, y0 + 5, 'g', true).set(x0 + 11, y0 + 6, 'g', true);
+      if (!isPit(b, tx, ty) || (tx * 5 + ty * 3) % 4) continue;
+      const x = tx * T + 6 + ((tx * 7 + ty) % 5), y = ty * T + 9 + ((ty * 3 + tx) % 4);
+      if (pits.in[y * W + x] && pits.up[y * W + x] > 6) g.set(x, y, 'g', true).set(x, y + 1, 'G', true);
     }
 }
 
-/** Walls throw a short shadow onto the floor in front of them. */
-function wallShadows(g: Grid, b: Board): void {
+/**
+ * Walls: one solid shape per run, with a lit top-left edge, a darker right edge, and a front face where
+ * the wall ends toward the viewer. A wall at a pit's edge carries its face on down into the dark.
+ * The floor at its foot takes a shadow and a few fallen chips.
+ */
+function walls(g: Grid, b: Board, wf: Field, pits: Field, seed: number, st: WallStyle): void {
+  const W = b.w * T, H = b.h * T;
+  const r = rng(seed + 7);
+  // The wall's own dressing, painted per tile on a layer, then kept only inside the shape.
+  const layer = new Grid(W, H);
   for (let ty = 0; ty < b.h; ty++)
     for (let tx = 0; tx < b.w; tx++) {
-      if (!isWall(b, tx, ty) || b.at(tx, ty + 1) !== 'floor' && b.at(tx, ty + 1) !== 'crack') continue;
-      const x0 = tx * T, y0 = (ty + 1) * T;
-      for (let y = 0; y < 4; y++)
-        for (let x = 0; x < T; x++) if (y < 2 || (x + y) % 2 === 0) g.set(x0 + x, y0 + y, y < 2 ? 'j' : 'f', true);
+      if (!isWall(b, tx, ty)) continue;
+      const x0 = tx * T, y0 = ty * T;
+      for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) layer.set(x0 + x, y0 + y, pick(r, st.top), true);
+      st.dress?.(layer, x0, y0, isWall(b, tx, ty + 1) ? T : 12, r, tx, ty);
+    }
+  // Shadow and fallen chips on the floor below and around.
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (wf.in[i] || pits.in[i]) continue;
+      // How far straight up to the wall, for the cast shadow.
+      let k = 0;
+      while (k < 4 && y - k - 1 >= 0 && !wf.in[i - (k + 1) * W]) k++;
+      const above = k < 4 && y - k - 1 >= 0;
+      if (above && k < 2) g.set(x, y, 'j', true);
+      else if (above && (x + y) % 2 === 0) g.set(x, y, 'f', true);
+      else if (wf.out[i] < 1.2 && r() < 0.2) g.set(x, y, 'j', true);
+      // A few chips fallen at the wall's foot.
+      if (above && k >= 2 && r() < 0.05) g.set(x, y, pick(r, st.front), true);
+    }
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (!wf.in[i]) continue;
+      const down = wf.down[i];
+      let c = layer.get(x, y) || pick(r, st.top);
+      if (down >= 0 && down < 4) c = down === 0 ? 'm' : down === 3 ? st.edge : pick(r, st.front);
+      else if (wf.up[i] === 0) c = st.light;
+      else if (x === 0 || !wf.in[i - 1]) c = st.light;
+      else if (x === W - 1 || !wf.in[i + 1]) c = st.edge;
+      g.set(x, y, c, true);
+      // A wall on a pit's edge: its face drops on into the chasm, fading to dark.
+      if (down === 0)
+        for (let k = 1; k <= 7 && y + k < H; k++) {
+          const j = i + k * W;
+          if (!pits.in[j]) break;
+          g.set(x, y + k, k < 3 ? pick(r, st.front) : k < 5 ? ((x + k) % 2 ? 'm' : 'o') : (x + k) % 3 ? 'o' : 'm', true);
+        }
     }
 }
 
@@ -343,8 +509,9 @@ export function paintBoard(theme: Theme, tiles: Tile[][], seed: number): Grid | 
   const b = board(tiles);
   const g = new Grid(b.w * T, b.h * T);
   FLOORS[theme](g, b, seed);
-  wallShadows(g, b);
-  chasm(g, b);
-  joinedWalls(g, b, seed, WALLS[theme]);
+  const pits = field(b, (t) => t === 'pit', seed + 1, 2, 2, 1.3, 0.7);
+  const wf = field(b, (t) => t === 'wall', seed + 2, 2, 1, 0.9);
+  chasm(g, b, pits, seed);
+  walls(g, b, wf, pits, seed, WALLS[theme]);
   return g;
 }

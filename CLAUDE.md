@@ -28,6 +28,7 @@ When a rule changes, change `src/core/data.ts` (or the core logic), add or updat
 - `src/view/screens.ts` the pages between battles: after-action report, pre-battle briefing and the debt chart. `limbMap.ts` paints the map of the Limb in pixel art and lays the places and the company's road over it. A story event gets its own page (`gate.ts`); the gate itself is the hub.
 - `src/view/places.ts` paints each place's board tiles (floors, walls, pits) for the map's `theme` in `scenarios.ts`; `portraits.ts` and `icons.ts` paint the scene portraits and Lantern Gate icons.
 - `tests/` — Vitest tests for the rules.
+- `scripts/boards.ts` — renders every battle map's painted board (at the start and after some Spasms) to image files, for reviewing art changes: `npx vite-node scripts/boards.ts <out-dir>`.
 - `scripts/bot.ts` — a greedy bot that plays every Act 1 battle and whole Act 1 runs across many seeds, for balance and to catch stalls: `npx vite-node scripts/bot.ts 200`.
 
 ## Commands
