@@ -7,6 +7,7 @@ import type { Controller } from './view/controller';
 import { gateStatus, mapThumb, renderGate } from './view/gate';
 import { renderBriefing, renderReport } from './view/screens';
 import { MAPS } from './core/scenarios';
+import { STORY } from './core/act1';
 import { renderTitle } from './view/title';
 import { Guide } from './view/guide';
 import { suggestName, type Difficulty } from './core/opening';
@@ -252,6 +253,13 @@ export class App {
   private endBattle() {
     const s = this.ctl.state;
     const ending = endingOf(s, this.ctl.names);
+    // The act's last battle, won, ends on its own words.
+    const finale = this.campaign.active?.story ? STORY[this.campaign.active.story].finale : undefined;
+    if (finale && ending.won) {
+      ending.held = finale.held;
+      ending.title = finale.title;
+      ending.line = `${ending.line} ${finale.line}`;
+    }
     if (s.phase === 'won' && this.campaign.active?.story === 'ledges' && this.guide.active) this.guide.finish();
     this.guide.stop();
     finishBattle(this.campaign, s);
@@ -342,6 +350,23 @@ export class App {
         b.setAttribute('aria-selected', String(b === t));
       }
       for (const p of screen.querySelectorAll<HTMLElement>('.pane')) p.classList.toggle('on', p.dataset.pane === d.paneTab);
+      return;
+    }
+    // Giving someone to the Church asks again first, in the page.
+    if (d.give !== undefined || d.giveNo !== undefined) {
+      const box = $('gate').querySelector<HTMLElement>('.give-confirm');
+      if (!box) return;
+      for (const b of $('gate').querySelectorAll<HTMLElement>('[data-give]')) b.classList.toggle('on', b === t);
+      box.hidden = d.giveNo !== undefined;
+      if (d.give !== undefined) {
+        const first = (c.members.find((m) => m.id === Number(d.give))?.name ?? '').split(' ')[0];
+        box.querySelector<HTMLElement>('[data-ask-text]')!.textContent = d.ask ?? '';
+        const yes = box.querySelector<HTMLButtonElement>('[data-blood]')!;
+        yes.dataset.blood = d.give;
+        yes.textContent = `Give ${first}`;
+        box.querySelector<HTMLButtonElement>('[data-give-no]')!.textContent = `Keep ${first}`;
+      }
+      sound.play('ui');
       return;
     }
     sound.play(d.tonic || d.treat || d.tithe === 'ichor' ? 'ichor' : d.choice !== undefined || d.contract ? 'page' : 'ui');

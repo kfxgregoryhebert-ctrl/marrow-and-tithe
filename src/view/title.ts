@@ -25,6 +25,7 @@ export function renderTitle(el: HTMLElement, saved: CampaignState | null, soundO
     </div>
     <div class="title-menu">
       ${resume ? `<button class="btn primary" type="button" data-continue>Continue the Tally<small>${esc(where)}</small></button>` : ''}
+      ${saved && !resume ? `<button class="btn" type="button" data-continue>${saved.phase === 'complete' ? 'Read how Act 1 ended' : 'Read how the Tally fell'}<small>${esc(saved.founder ?? 'The Tally')} · ${esc(where)}</small></button>` : ''}
       <button class="btn ${resume ? '' : 'primary'}" type="button" data-newrun>Found a new company${saved && resume ? '<small>Your current company will be lost</small>' : ''}</button>
       <div class="confirm" hidden>
         <p>Strike your current company from the Ledger and start again?</p>

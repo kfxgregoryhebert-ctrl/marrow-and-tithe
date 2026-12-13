@@ -295,6 +295,8 @@ describe('battles carry over', () => {
     expect(c.members).toHaveLength(2);
     expect(c.ledger.some((e) => e.struck)).toBe(true);
     expect(c.relics).toHaveLength(1);
+    expect(c.gone).toHaveLength(1);
+    expect(c.gone![0].how).toMatch(/^fell into the Wound/);
     recruit(c, c.candidates.find((m) => m.kind === 'warden')!.id);
     expect(c.members[2].relic).not.toBeNull();
     expect(c.members[2].maxHp).toBe(12 + CAMPAIGN.relicHp);
@@ -338,10 +340,13 @@ describe('the Tithe', () => {
     const c = atTithe();
     const before = c.members.length;
     const church = c.trust.church;
-    payTitheBlood(c, c.members.find((m) => m.trait !== 'faithless')!.id);
+    const given = c.members.find((m) => m.trait !== 'faithless')!;
+    payTitheBlood(c, given.id);
     expect(c.members).toHaveLength(before - 1);
     expect(c.trust.church).toBe(church + 1);
     expect(c.relics).toHaveLength(0);
+    // The end of the act remembers who was given.
+    expect(c.gone?.at(-1)).toMatchObject({ name: given.name, kind: given.kind, how: 'was given to the Church for the Tithe' });
   });
 
   it('deferring works once, doubles the next Tithe and sends an inquisitor after the company', () => {

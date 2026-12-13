@@ -15,6 +15,8 @@ export interface Ending {
   line: string;
   /** Health as the fight ended, by member name (the report shows it after the rest). */
   hp: Record<string, [number, number]>;
+  /** The act's last battle, won: words held over the still board before the card. */
+  held?: string;
 }
 
 /** The title and the one line for the end of a battle, from what happened in it. */
@@ -81,7 +83,8 @@ export function playAftermath(
   hooks: { moment(won: boolean, ms: number): void; dim(alpha: number): void; onReturn(): void },
 ): void {
   const company = !end.won && !report?.back.length;
-  const hold = (end.won ? 2200 : company ? 3400 : 2800) * k;
+  // The act's last battle holds longer, with a line of its own over the still board.
+  const hold = (end.held ? 4200 : end.won ? 2200 : company ? 3400 : 2800) * k;
   const step = 450 * k;
   // Out from the board's box to the page itself, so the card and its bar sit over the whole screen
   // (the board's box contains anything fixed inside it).
@@ -89,7 +92,7 @@ export function playAftermath(
   document.body.classList.add('battle-over');
   el.hidden = false;
   el.className = 'end held';
-  el.innerHTML = '';
+  el.innerHTML = end.held ? `<p class="held-line">${esc(end.held)}</p>` : '';
   hooks.moment(end.won, hold);
   let shown = false;
   const timers: number[] = [];

@@ -148,6 +148,11 @@ export interface StoryBattle {
   /** Changes to the battle that follow earlier choices. */
   vary?: (f: Flags) => Partial<Pick<StoryBattle, 'intro' | 'goal' | 'enemies'>>;
   /** Win within this many rounds for the bonus (the Lantern race). */
+  /**
+   * The act's last battle, won, ends on a longer held moment: `held` shows over the still board, then the card
+   * takes `title` and adds `line` to what happened in the fight.
+   */
+  finale?: { held: string; title: string; line: string };
   par?: number;
   parBonus?: number;
 }
@@ -327,6 +332,11 @@ export const STORY: Record<StoryId, StoryBattle> = {
           },
     intro: 'The Sleeper convulses as it has not in forty years. The Limb is splitting open, Coyle\'s men are fleeing through you, and the only way out is down.',
     goal: 'Survive 6 rounds. The ground gives way every 2 rounds.',
+    finale: {
+      held: 'The Sleeper is still.',
+      title: 'The Limb is open',
+      line: 'Where the ledge was, the dark goes all the way down, and far below it there is lamplight.',
+    },
     enemies: ['pikeman', 'pikeman', 'husk', 'husk', 'inquisitor', 'penitent'],
     spawnRounds: [2, 3, 4, 5],
     spawnKinds: ['husk', 'pikeman'],
@@ -746,4 +756,41 @@ export const JOB_GOALS: Record<JobKind, string> = {
   seal: 'Shut both valves: move a squad member onto each gold wheel. If an enemy stands on one, shove or hook it off. Killing every enemy doesn\'t win it.',
   hold: 'Hold out until round {n} ends. Enemies keep coming out of the Wound; staying alive is the job.',
   salvage: 'Bring out the {n} Ichor barrels: step onto a barrel to take it. Each one taken pays 1 Ichor. The ground here is rotten and the Spasm comes every other round; it swallows any barrel on ground that gives way, and if every barrel is lost the job fails.',
+};
+
+/**
+ * The Tithe at Lantern Gate: Penn collects it in person. `amount` is what is owed now, `doubled` whether it is
+ * the doubled Tithe of one deferred before.
+ */
+export const TITHE_SCENE = {
+  title: 'The Tithe',
+  text: (amount: number, doubled: boolean): string[] => [
+    `Brother Penn sets the Church's book on the gate-post and opens it at the Tally's page. He does not look up. "${doubled ? 'Doubled, as was written. ' : ''}${amount} Ichor," he says. "Or one of yours, for Church service. Those are the ways it can be paid."`,
+    'Behind him the collector\'s men wait with the cart. Across the square, Ness is at the foundling-house window.',
+  ],
+  ichor: 'Pay in Ichor',
+  ichorNote: (amount: number, have: number): string =>
+    have >= amount ? `${amount} Ichor from the stock: ${have} → ${have - amount}.` : `The company holds ${have} Ichor. It is not enough.`,
+  defer: 'Ask Penn to write it down against you',
+  deferNote: (next: number, battles: number): string =>
+    `The next Tithe is doubled, to ${next}. An inquisitor follows the Tally into the next ${battles} battles. The Church will remember. Only once.`,
+  blood: 'Pay in blood',
+  bloodNote: 'The one you give goes into Church service and is not seen again. The Church will not take the Faithless.',
+  confirm: (name: string): string => `Give ${name} to the Church? Penn writes the name in the book. This can't be undone.`,
+  orphan: (names: string): string => `${names} will watch them go.`,
+};
+
+/** The page that closes Act 1 (and the one for a company that fell): headings, and what comes next. */
+export const ACT_END = {
+  kicker: 'End of Act 1',
+  title: 'The Debt',
+  lostKicker: 'The end',
+  lostTitle: 'The Tally is gone',
+  company: 'The Tally at the end of the Limb',
+  gone: 'Those the Limb kept',
+  noneGone: 'No one was lost. On the Limb, that is rarer than a paid debt.',
+  next: {
+    title: 'Act 2: The Lie',
+    text: 'Down in the Gut, the Church keeps its refinery, its lamplight and its secrets. The Tally goes down with a debt that cannot be paid and a daughter still held at the gate. Act 2 comes in a later build.',
+  },
 };

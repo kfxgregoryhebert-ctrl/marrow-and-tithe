@@ -1,12 +1,12 @@
 // Lantern Gate: the company, the contracts on offer, the Tithe and the Ledger. Plain DOM.
-import { BRANCHES, EVENTS } from '../core/act1';
+import { ACT_END, BRANCHES, EVENTS, TITHE_SCENE } from '../core/act1';
 import { waitingPromotion, treatCost, recruitCost, relicHp, currentSetup, CAMPAIGN, FACTION_NAMES, battleInterest, canTakeContract, chapterOf, eventVars, charterSeals, storyDef, currentBranch, nessLine, currentEvent, currentStep, fielded, recapLines, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
 import { TRAITS, WOUNDS } from '../core/traits';
 import { Grid, gridUrl, spriteUrl } from './pixelArt';
 import { ICONS } from './icons';
 import { SCENES } from './pixelScenes';
 import { EVENT_PORTRAIT, PORTRAITS, PORTRAIT_NAMES } from './portraits';
-import { debtCard, fitScreen } from './screens';
+import { debtCard, debtChart, fitScreen } from './screens';
 import { gloss, glossPage } from './glossary';
 import { gateTip } from './tips';
 import { ACT_1, STORY_MEMBERS, type ChoiceEffect } from '../core/act1';
@@ -16,6 +16,7 @@ import { BASE_CLASSES, ENEMIES, RULES, SQUAD } from '../core/data';
 import { promotionPicker, rankLine, rankMark } from './ranks';
 import { MAPS, type BattleMap } from '../core/scenarios';
 import type { EnemyKind, SquadKind } from '../core/types';
+import { RANKS } from '../core/growth';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -183,6 +184,51 @@ function titheCard(c: CampaignState): string {
       <div class="blood">${c.members.map((m) => `<button class="btn" type="button" data-blood="${m.id}" ${m.trait === 'faithless' ? 'disabled title="The Church will not take the Faithless"' : ''}>Give ${esc(m.name)}</button>`).join('')}</div>
     </div>
   </article>`;
+}
+
+/**
+ * The Tithe gets the page to itself: Penn at the gate with the Church's book, and the three ways to settle it,
+ * each with what it costs. Giving someone asks again before it is done.
+ */
+function tithePage(c: CampaignState): string {
+  const amount = tithe(c);
+  const canPay = c.ichor >= amount;
+  const ch = chapterOf(c);
+  const head = `<p class="kicker">Act 1 · Chapter ${ch.index} of ${ch.total}: ${esc(ch.title)}</p><p class="purse-line"><span><b>${c.ichor}</b> Ichor</span><span><b>${c.debt}</b> marks owed</span><span>Day <b>${c.day}</b></span></p>`;
+  const orphans = (m: Member) => c.members.filter((o) => o.id !== m.id && o.trait === 'orphan').map((o) => o.name.split(' ')[0]);
+  const give = c.members
+    .map((m) => {
+      const no = m.trait === 'faithless';
+      const watch = orphans(m);
+      const ask = `${TITHE_SCENE.confirm(m.name)}${watch.length ? ` ${TITHE_SCENE.orphan(watch.join(' and '))}` : ''}`;
+      return `<button class="give" type="button" data-give="${m.id}" data-ask="${esc(ask)}" ${no ? 'disabled' : ''}>
+        <img src="${spriteUrl(m.kind)}" alt="" width="40" height="40">
+        <span><span class="nm"><b>${esc(m.name)}</b>${rankMark(m)}</span><small>${esc(SQUAD[m.kind].name)} · ${m.battles} battle${m.battles === 1 ? '' : 's'} · ${m.hp}/${m.maxHp} HP</small><small class="${no ? 'warn' : ''}">${esc(TRAITS[m.trait].name)}${no ? ': the Church will not take them' : ''}</small></span>
+      </button>`;
+    })
+    .join('');
+  const body = `<img class="scene" src="${gridUrl('scene-arrival', SCENES.arrival)}" alt="" width="448" height="224">
+    ${eventHeading('arrival', TITHE_SCENE.title)}
+    ${TITHE_SCENE.text(amount, !!c.titheDoubled).map((p) => `<p>${gloss(p)}</p>`).join('')}
+    <div class="tithe-ways">
+      <section class="way">
+        <h4>${esc(TITHE_SCENE.ichor)}</h4>
+        <p class="cost">${esc(TITHE_SCENE.ichorNote(amount, c.ichor))}</p>
+        <button class="btn primary" type="button" data-tithe="ichor" ${canPay ? '' : 'disabled'}>Pay ${amount} Ichor</button>
+      </section>
+      ${c.deferUsed ? '' : `<section class="way">
+        <h4>${esc(TITHE_SCENE.defer)}</h4>
+        <p class="cost">${esc(TITHE_SCENE.deferNote(amount * 2, CAMPAIGN.shadowBattles))}</p>
+        <button class="btn" type="button" data-tithe="defer">Defer the Tithe</button>
+      </section>`}
+      <section class="way blood">
+        <h4>${esc(TITHE_SCENE.blood)}</h4>
+        <p class="cost">${esc(TITHE_SCENE.bloodNote)}</p>
+        <div class="gives">${give}</div>
+      </section>
+    </div>`;
+  const foot = `<div class="give-confirm" hidden><p data-ask-text></p><div class="choices"><button class="btn danger" type="button" data-blood="">Give them</button><button class="btn" type="button" data-give-no>Keep them</button></div></div>`;
+  return fitScreen('scene-fit tithe-scene', head, [], [{ tab: 0, area: 'auto', cls: 'event', html: body }], foot);
 }
 
 /** The scene's title, with a portrait of who it is about. */
@@ -405,21 +451,40 @@ function keepOpen(el: HTMLElement, render: () => void): void {
   for (const d of el.querySelectorAll<HTMLDetailsElement>('details')) if (open.has(d.dataset.key)) d.open = true;
 }
 
+/**
+ * The page that closes the act, or the run: what became of the company, who it lost and how, the roads it took,
+ * where it stands, the debt, and what comes next. It can be read again from the title screen.
+ */
+function finalPage(c: CampaignState): string {
+  const won = c.phase === 'complete';
+  const head = `<p class="kicker">${won ? ACT_END.kicker : ACT_END.lostKicker}</p><h2>${won ? ACT_END.title : ACT_END.lostTitle}</h2>
+    <p class="result">${won ? `The Tally survived the Limb: ${c.contractsDone} battles, ${c.day} days.` : `The company fell after ${c.contractsDone} battle${c.contractsDone === 1 ? '' : 's'}, on day ${c.day}.`}</p>`;
+  const start = c.debtHistory?.[0]?.debt;
+  const end = `${won ? `<img class="scene" src="${gridUrl('scene-actEnd', SCENES.actEnd)}" alt="" width="448" height="224">` : ''}
+    <div class="who-row"><img class="portrait face" src="${gridUrl('face-ness', PORTRAITS.ness)}" alt="Ness" width="56" height="56"><p>${esc(nessLine(c))}</p></div>
+    <h3>The roads you took</h3>
+    <ol class="recap">${recapLines(c).map((l) => `<li>${esc(l)}</li>`).join('')}</ol>
+    ${won ? `<section class="next-act"><h3>${esc(ACT_END.next.title)}</h3><p>${gloss(ACT_END.next.text)}</p></section>` : ''}`;
+  const standingRow = (m: Member) => `<li><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span><span class="nm"><b>${esc(m.name)}</b>${rankMark(m)}</span><small>${esc(SQUAD[m.kind].name)} · ${m.battles} battle${m.battles === 1 ? '' : 's'} · ${esc(TRAITS[m.trait].name)}</small></span></li>`;
+  const goneRow = (g: NonNullable<CampaignState['gone']>[number]) => `<li class="gone"><img src="${spriteUrl(g.kind)}" alt="" width="40" height="40"><span><b>${esc(g.name)}</b><small>${esc(SQUAD[g.kind].name)}${g.rank ? `, ${esc(RANKS[g.rank].name)}` : ''} · ${esc(g.how)}, day ${g.day}</small></span></li>`;
+  const company = `${c.members.length ? `<h3>${esc(ACT_END.company)}</h3><p class="note">${esc(c.founder ?? 'The founder')} and ${c.members.length} under the Ledger.</p><ul class="roll-end">${c.members.map(standingRow).join('')}</ul>` : ''}
+    ${c.gone ? `<h3>${esc(ACT_END.gone)}</h3>${c.gone.length ? `<ul class="roll-end">${c.gone.map(goneRow).join('')}</ul>` : `<p>${esc(ACT_END.noneGone)}</p>`}` : ''}`;
+  const debt = `<h3>The debt</h3>
+    <p>${start !== undefined ? `Signed at <b>${start}</b> marks. ` : ''}Owed now: <b>${c.debt}</b> marks. Ichor left: <b>${c.ichor}</b>.</p>
+    ${debtChart(c)}`;
+  const panes = [
+    { tab: 0, area: 'end', cls: 'final', html: end },
+    { tab: 1, area: 'company', cls: 'final', html: company },
+    { tab: 2, area: 'standing', cls: 'final', html: `${debt}${standing(c)}` },
+    { tab: 3, area: 'ledger', html: ledger(c, true) },
+  ];
+  return fitScreen(`final-fit ${won ? 'won' : 'lost'}`, head, [won ? 'The end' : 'How it went', 'The company', 'The debt', 'The Ledger'], panes, '<span></span><button class="btn primary big" type="button" data-new>Found a new company</button>');
+}
+
 export function renderGate(el: HTMLElement, c: CampaignState, notice = ''): void {
   glossPage();
   if (c.phase === 'over' || c.phase === 'complete') {
-    const won = c.phase === 'complete';
-    const head = `<p class="kicker">${won ? 'End of Act 1' : 'The end'}</p><h2>${won ? 'The Debt' : 'The Tally is gone'}</h2>
-      <p class="result">${won ? `The Tally survived the Limb: ${c.contractsDone} battles, ${c.day} days. Act 2, the Gut and the Church's lie, comes in a later build.` : `The company fell after ${c.contractsDone} battle${c.contractsDone === 1 ? '' : 's'}, on day ${c.day}.`}</p>`;
-    const panes = [
-      { tab: 0, area: 'end', cls: 'final', html: `<div class="who-row"><img class="portrait face" src="${gridUrl('face-ness', PORTRAITS.ness)}" alt="Ness" width="56" height="56"><p>${esc(nessLine(c))}</p></div>
-        <p>Debt at the end: <b>${c.debt}</b> marks. Ichor left: <b>${c.ichor}</b>. Members standing: <b>${c.members.length}</b>.</p>
-        <h3>The roads you took</h3>
-        <ol class="recap">${recapLines(c).map((l) => `<li>${esc(l)}</li>`).join('')}</ol>` },
-      { tab: 1, area: 'standing', html: standing(c) },
-      { tab: 2, area: 'ledger', html: ledger(c, true) },
-    ];
-    el.innerHTML = fitScreen('final-fit', head, ['The roads', 'Standing', 'The Ledger'], panes, '<span></span><button class="btn primary big" type="button" data-new>Found a new company</button>');
+    el.innerHTML = finalPage(c);
     return;
   }
   // The opening's own pages: the signing and the first three.
@@ -428,8 +493,12 @@ export function renderGate(el: HTMLElement, c: CampaignState, notice = ''): void
     el.innerHTML = setup === 'signing' ? signingPage(c) : squadPage(c);
     return;
   }
-  // A story scene gets the page to itself, so the story never hides among the gate's business.
-  if (currentEvent(c) && !c.titheDue) {
+  // The Tithe, and each story scene, gets the page to itself, so it never hides among the gate's business.
+  if (c.titheDue) {
+    el.innerHTML = tithePage(c);
+    return;
+  }
+  if (currentEvent(c)) {
     el.innerHTML = scenePage(c);
     return;
   }

@@ -101,6 +101,17 @@ export interface Contract {
   road?: { branch: BranchId; index: number };
 }
 
+/** A member the company lost: who they were, and how they left it. */
+export interface Gone {
+  name: string;
+  kind: SquadKind;
+  rank: number;
+  battles: number;
+  day: number;
+  /** A few words: "fell into the Wound at the Pilgrim shrine", "was given to the Church for the Tithe". */
+  how: string;
+}
+
 export interface LedgerEntry {
   day: number;
   text: string;
@@ -162,6 +173,8 @@ export interface CampaignState {
   members: Member[];
   /** Relics waiting for a bearer: each is a fallen member's keepsake. */
   relics: string[];
+  /** Everyone the company has lost, in order, for the roll at the end. Missing in saves from before it was kept. */
+  gone?: Gone[];
   /** Recruits waiting at the gate. */
   candidates: Member[];
   /** Classes the story has opened beyond the first three, in the order they opened. */
@@ -448,6 +461,7 @@ export function newCampaign(seed: number, known: SquadKind[] = []): CampaignStat
     flags: {},
     members: [],
     relics: [],
+    gone: [],
     candidates: [],
     offers: [],
     active: null,
@@ -848,7 +862,7 @@ export function tonic(c: CampaignState, memberId: number): boolean {
   c.ichor -= tonicCost(m);
   m.hp = m.maxHp;
   m.quieting++;
-  if (m.quieting >= 4) loseMember(c, m, `${m.name} drank one tonic too many and went Quiet at Lantern Gate.`);
+  if (m.quieting >= 4) loseMember(c, m, `${m.name} drank one tonic too many and went Quiet at Lantern Gate.`, 'went Quiet from a tonic at Lantern Gate');
   else log(c, `${m.name} drinks an Ichor tonic and is whole again.`);
   checkStranded(c);
   return true;
@@ -889,8 +903,9 @@ function addWound(c: CampaignState, m: Member) {
   log(c, `${m.name} comes back injured: ${WOUNDS[w].name.toLowerCase()}. ${WOUNDS[w].effect}`);
 }
 
-function loseMember(c: CampaignState, m: Member, text: string, keepsake = true) {
+function loseMember(c: CampaignState, m: Member, text: string, how: string, keepsake = true) {
   c.members = c.members.filter((x) => x.id !== m.id);
+  remember(c, m, how);
   if (m.story) c.flags[`${m.story}Dead`] = true;
   log(c, text, true);
   if (keepsake) {
@@ -898,6 +913,10 @@ function loseMember(c: CampaignState, m: Member, text: string, keepsake = true) 
     c.relics.push(relic);
     log(c, `The ${relic} is kept for whoever signs next.`);
   }
+}
+
+function remember(c: CampaignState, m: Member, how: string) {
+  (c.gone ??= []).push({ name: m.name, kind: m.kind, rank: rankOf(m), battles: m.battles, day: c.day, how });
 }
 
 /** The interest the debt gathers while the Tally works one battle. Halved once Penn rewrites the paper. */
@@ -919,6 +938,7 @@ export function payTitheBlood(c: CampaignState, memberId: number): boolean {
   const m = c.members.find((x) => x.id === memberId);
   if (!c.titheDue || !m || m.trait === 'faithless') return false;
   c.members = c.members.filter((x) => x.id !== m.id);
+  remember(c, m, 'was given to the Church for the Tithe');
   log(c, `${m.name} is taken into Church service in payment of the Tithe.`, true);
   for (const o of c.members.filter((x) => x.trait === 'orphan')) {
     o.dread = Math.min(5, o.dread + CAMPAIGN.orphanBloodDread);
@@ -1063,7 +1083,7 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
     if (u.dead) {
       const how = u.deathCause === 'fell' ? 'fell into the Wound' : u.deathCause === 'quiet' ? 'went Quiet' : 'was slain';
       report.fallen.push({ name: m.name, kind: m.kind, how });
-      loseMember(c, m, `${m.name}${rankOf(m) ? `, ${RANKS[rankOf(m)].name},` : ''} ${how}: ${contract.title.toLowerCase()}.`);
+      loseMember(c, m, `${m.name}${rankOf(m) ? `, ${RANKS[rankOf(m)].name},` : ''} ${how}: ${contract.title.toLowerCase()}.`, `${how} at ${(MAPS.find((x) => x.id === contract.mapId)?.name ?? 'the Wound').replace(/^The /, 'the ')}`);
       continue;
     }
     m.hp = u.hp;
