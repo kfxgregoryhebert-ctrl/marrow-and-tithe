@@ -724,7 +724,26 @@ export const BRANCHES: Record<BranchId, Branch> = {
   },
 };
 
-export const OPTIONAL_TITLES: Record<'church' | 'barons', string[]> = {
-  church: ['Escort the Tithe-cart', 'Purge a fouled tapping line', 'Clear the shrine squatters'],
-  barons: ['Hold Coyle\'s ledge', 'Break a rival\'s tappers', 'Guard the night barrels'],
+/** The kinds of side work posted at Lantern Gate. Each giver posts the kinds it would want done. */
+export type JobKind = 'cull' | 'seal' | 'hold' | 'salvage';
+
+export const JOBS: Record<'church' | 'barons', { kind: JobKind; titles: string[] }[]> = {
+  church: [
+    { kind: 'cull', titles: ['Clear the shrine squatters', 'Burn out a Pilgrim nest', 'Clean out a tapping gallery'] },
+    { kind: 'seal', titles: ['Purge a fouled tapping line', 'Stop a seep under the Rib Quarter', 'Close the Pilgrims\' tap'] },
+    { kind: 'hold', titles: ['Keep the ward lamps lit', 'Hold the chapel stair', 'Stand watch over a Quieting ward'] },
+  ],
+  barons: [
+    { kind: 'cull', titles: ['Break a rival\'s tappers', 'Run off claim-jumpers', 'Clear a squatted ledge'] },
+    { kind: 'hold', titles: ['Hold Coyle\'s ledge', 'Guard the night barrels', 'Keep the hoist running'] },
+    { kind: 'salvage', titles: ['Bring up a fallen cart\'s barrels', 'Salvage a collapsed tapping', 'Recover a rival\'s stash'] },
+  ],
+};
+
+/** What each kind of job asks, as the briefing says it. `{n}` is the number of valves, barrels or rounds. */
+export const JOB_GOALS: Record<JobKind, string> = {
+  cull: 'Kill every enemy.',
+  seal: 'Shut both valves: move a squad member onto each gold wheel. If an enemy stands on one, shove or hook it off. Killing every enemy doesn\'t win it.',
+  hold: 'Hold out until round {n} ends. Enemies keep coming out of the Wound; staying alive is the job.',
+  salvage: 'Bring out the {n} Ichor barrels: step onto a barrel to take it. Each one taken pays 1 Ichor. The ground here is rotten and the Spasm comes every other round; it swallows any barrel on ground that gives way, and if every barrel is lost the job fails.',
 };

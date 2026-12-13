@@ -48,6 +48,8 @@ export function battleTip(s: BattleState): Tip | null {
         ? { id: 'b-reach', title: 'Get across', text: 'This battle is won when every living squad member stands on the far edge (the gold row). You don\'t have to kill anyone.' }
         : o.type === 'escort'
           ? { id: 'b-escort', title: 'Keep the cart moving', text: 'The cart rolls east on its own each enemy turn if the way is clear. Keep the way clear and keep it alive until it reaches the far side.' }
+          : o.type === 'salvage'
+            ? { id: 'b-salvage', title: 'Bring out the barrels', text: 'Step onto an Ichor barrel to take it; each one pays 1 Ichor after the battle. Watch the cracks: a barrel on ground that gives way is gone, and so is one the Wound cuts off. Once no barrels are left, the job is done.' }
           : o.type === 'survive'
             ? { id: 'b-survive', title: 'Hold out', text: `This battle is won by still standing when round ${o.rounds} ends. Killing enemies helps, but staying alive is the job.` }
             : o.type === 'boss'

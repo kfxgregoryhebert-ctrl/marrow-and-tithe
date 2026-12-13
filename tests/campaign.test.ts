@@ -1,5 +1,6 @@
 import { RULES } from '../src/core/data';
 import { ACT_1, EVENTS, STORY, STORY_MEMBERS } from '../src/core/act1';
+import { MAPS } from '../src/core/scenarios';
 import { CLASS_UPGRADES, RANK_HP, UPGRADES, pendingRank, rankOf } from '../src/core/growth';
 import { createBattle, endTurn } from '../src/core/battle';
 import {
@@ -359,10 +360,39 @@ describe('the Ichor economy', () => {
     for (let i = 0; i < 20; i++) {
       makeOffers(c);
       for (const o of c.offers) {
+        // Salvage pays by the barrel brought out, at most one per barrel.
+        if (o.objective?.type === 'salvage') {
+          expect(o.reward).toBe(0);
+          expect(o.objective.tiles.length).toBeLessThanOrEqual(CAMPAIGN.rewardMax);
+          continue;
+        }
         expect(o.reward).toBeGreaterThanOrEqual(CAMPAIGN.rewardMin);
         expect(o.reward).toBeLessThanOrEqual(CAMPAIGN.rewardMax);
       }
     }
+  });
+
+  it('the two side jobs posted together are different kinds, on different maps, with their goal in words', () => {
+    const c = fresh(12);
+    const seen = new Set<string>();
+    for (let i = 0; i < 30; i++) {
+      makeOffers(c);
+      const [a, b] = c.offers;
+      expect(a.objective?.type ?? 'rout').not.toBe(b.objective?.type ?? 'rout');
+      expect(a.mapId).not.toBe(b.mapId);
+      for (const o of c.offers) {
+        expect(o.goal).toBeTruthy();
+        seen.add(o.objective?.type ?? 'rout');
+        const map = MAPS.find((m) => m.id === o.mapId)!;
+        // Valves and barrels sit on open floor, never on the squad's start.
+        if (o.objective?.type === 'valves' || o.objective?.type === 'salvage')
+          for (const t of o.objective.tiles) {
+            expect(map.map[t.y][t.x]).toBe('.');
+            expect(map.squad.some((p) => p.x === t.x && p.y === t.y)).toBe(false);
+          }
+      }
+    }
+    expect([...seen].sort()).toEqual(['rout', 'salvage', 'survive', 'valves']);
   });
 
   it('at average pay, with nothing spent, the first Tithe takes most of the stock', () => {

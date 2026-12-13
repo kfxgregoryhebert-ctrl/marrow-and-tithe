@@ -245,7 +245,7 @@ export function renderBriefing(el: HTMLElement, c: CampaignState, o: Contract, m
       tab: 0,
       area: 'goal',
       html: `<h3>The goal</h3>
-        <p class="goal">${gloss(story?.goal ?? 'Kill every enemy.')}</p>
+        <p class="goal">${gloss(story?.goal ?? o.goal ?? 'Kill every enemy.')}</p>
         ${!story && o.neutrals?.filter((n) => !n.noPay).length ? `<p><b>Protect:</b> ${esc(o.neutrals.filter((n) => !n.noPay).map((n) => n.name.split(',')[0]).join(', '))}. Each one lost costs 1 Ichor of the pay.</p>` : ''}
         <h3>Against you</h3>
         <ul class="brief-foes">${[...counts].map(([k, n]) => `<li><img src="${spriteUrl(k)}" alt="" width="36" height="36"><span><b>${esc(ENEMIES[k].name)}${n > 1 ? ` ×${n}` : ''}.</b> ${esc(ENEMIES[k].blurb)}</span></li>`).join('')}</ul>
@@ -257,7 +257,7 @@ export function renderBriefing(el: HTMLElement, c: CampaignState, o: Contract, m
       cls: 'brief-map',
       html: `${mapThumb}
         <p><b>${esc(map.name)}.</b> ${esc(map.blurb)}</p>
-        <p class="small">On the map: your squad in red${o.neutrals?.length ? ', people to protect in gold' : ''}${o.objective?.type === 'valves' ? ', valves in yellow' : ''}.</p>`,
+        <p class="small">On the map: your squad in red${o.neutrals?.length ? ', people to protect in gold' : ''}${o.objective?.type === 'valves' ? ', valves in yellow' : o.objective?.type === 'salvage' ? ', barrels in yellow' : ''}.</p>`,
     },
     {
       tab: 2,

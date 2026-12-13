@@ -3,6 +3,7 @@
 import Phaser from 'phaser';
 import { ENEMIES, RULES } from '../core/data';
 import { unitById } from '../core/board';
+import { barrelsLeft } from '../core/battle';
 import type { BattleState, EnemyKind, GameEvent, Pos, Unit } from '../core/types';
 import { makeUnitTextures, TEX } from './textures';
 import { PIXEL_SCALE, makePixelTextures, pixelTileKey } from './pixelTextures';
@@ -536,6 +537,16 @@ export class BattleScene extends Phaser.Scene {
             g.lineBetween(cx - Math.cos(t) * r, cy - Math.sin(t) * r, cx + Math.cos(t) * r, cy + Math.sin(t) * r);
           }
           if (!shut) g.fillStyle(C.ichor, 0.12).fillCircle(cx, cy, r + 6);
+        }
+        if (o.type === 'salvage' && barrelsLeft(s).some((p) => p.x === x && p.y === y)) {
+          // An Ichor barrel: staves, two iron hoops, a gold glow at the bung.
+          const bw = w * 0.46, bh = w * 0.58, bx = px + (w - bw) / 2, by = py + (w - bh) / 2 + 2;
+          g.fillStyle(C.ichor, 0.2).fillCircle(px + w / 2, py + w / 2, w * 0.44);
+          g.fillStyle(0x1a0f0b, 0.6).fillEllipse(px + w / 2, by + bh + 1, bw * 1.2, 8);
+          g.fillStyle(0x6b4527).fillRoundedRect(bx, by, bw, bh, 6);
+          g.fillStyle(0x8a5a33).fillRect(bx + 3, by + 2, 4, bh - 4);
+          g.fillStyle(0x2b211d).fillRect(bx, by + bh * 0.22, bw, 5).fillRect(bx, by + bh * 0.7, bw, 5);
+          g.fillStyle(C.ichor).fillCircle(px + w / 2, by + bh * 0.46, 5);
         }
         if (o.type === 'escort' && x === o.toX) {
           const cart = s.units.find((u) => u.kind === 'cart' && !u.dead);

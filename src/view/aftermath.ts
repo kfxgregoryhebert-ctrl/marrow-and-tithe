@@ -31,12 +31,15 @@ export function ending(s: BattleState, names: Record<number, string>): Ending {
     const blow = s.lastBlow ? s.units.find((u) => u.id === s.lastBlow!.by) : undefined;
     const fled = s.units.some((u) => u.side === 'enemy' && u.deathCause === 'fled');
     if (o.type === 'valves') parts.push(blow && s.lastBlow?.what === 'valve' ? `${first(blow)} shut the last valve on round ${s.lastBlow.round}.` : 'The last valve was shut from below.');
-    else if (o.type === 'reach') parts.push(`They made it across on round ${s.round}.`);
+    else if (o.type === 'salvage') {
+      const got = s.salvaged?.length ?? 0;
+      parts.push(`${blow && s.lastBlow?.what === 'barrel' ? `${first(blow)} took the last barrel on round ${s.lastBlow.round}. ` : ''}${got === o.tiles.length ? `All ${got} barrels came out.` : `${got} of ${o.tiles.length} barrels came out; the Wound has the rest.`}`);
+    } else if (o.type === 'reach') parts.push(`They made it across on round ${s.round}.`);
     else if (o.type === 'survive' || o.type === 'escort') parts.push(`They held until round ${s.round - 1}.`);
     else if (fled) parts.push(blow ? `${first(blow)} struck the last blow that mattered, and the rest of them fled.` : 'The rest of them fled.');
     else if (blow && s.lastBlow?.what === 'kill') parts.push(`${first(blow)} struck the last blow on round ${s.lastBlow.round}.`);
     else parts.push(`The last of them fell on round ${s.round}.`);
-  } else if (standing.length) parts.push('The ground gave way under the fight.');
+  } else if (standing.length) parts.push(s.objective.type === 'salvage' ? 'Every barrel went into the Wound.' : 'The ground gave way under the fight.');
   else {
     const last = fallen[fallen.length - 1];
     parts.push(`${first(last)} was the last to fall, on round ${last?.diedRound ?? s.round}.`);

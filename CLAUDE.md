@@ -16,7 +16,7 @@ When a rule changes, change `src/core/data.ts` (or the core logic), add or updat
 
 - `src/core/` — the rules. Pure TypeScript: no Phaser, no DOM. Functions take a `BattleState`, mutate it and return `GameEvent[]` describing what happened, in order.
   - `data.ts` numbers and unit/ability definitions · `battle.ts` set-up, player actions, enemy phase · `abilities.ts` targeting and effects · `effects.ts` damage, death, push, drag · `enemyAI.ts` enemy choices · `board.ts` grid helpers and the seeded RNG · `scenarios.ts` maps.
-  - `act1.ts` Act 1's script: the order of beats, story battles, events and their choices, and all their words. Writers can edit it without touching rules. `CLASS_UNLOCKS` says which story choices open the classes beyond the first three (Scaffold-Gunner, Chalk-Binder, Lamplighter).
+  - `act1.ts` Act 1's script: the order of beats, story battles, events and their choices, and all their words. Writers can edit it without touching rules. `JOBS` and `JOB_GOALS` are the side work the Church and the Barons post (cull, seal, hold, salvage) and how each is briefed. `CLASS_UNLOCKS` says which story choices open the classes beyond the first three (Scaffold-Gunner, Chalk-Binder, Lamplighter).
   - `traits.ts` traits (from the World Bible) and lasting wounds, as unit modifiers.
   - `growth.ts` ranks (Blooded after 2 battles survived, Hardened after 5) and the two class upgrades offered at each; `abilities.ts` reads a unit's `upgrades`.
   - `opening.ts` the opening's lasting choices: the founder's backgrounds, the mother's keepsakes, how hard the Limb is (Gentle, Hard, Cruel), and the suggested founder names. The mother's trades and the opening's words are in `act1.ts`.
@@ -31,6 +31,7 @@ When a rule changes, change `src/core/data.ts` (or the core logic), add or updat
 - `scripts/boards.ts` — renders every battle map's painted board (at the start and after some Spasms) to image files, for reviewing art changes: `npx vite-node scripts/boards.ts <out-dir>`.
 - `scripts/bot.ts` — a greedy bot that plays every Act 1 battle and whole Act 1 runs across many seeds, for balance and to catch stalls: `npx vite-node scripts/bot.ts 200`.
 - `scripts/sweep.ts` — the bot plays many whole Act 1 runs and reports where companies were lost, how the Tithe was paid, which classes die and how, and any moment a battle couldn't be won on foot: `npx vite-node scripts/sweep.ts 150` (`BOT_DIFF=gentle|hard|cruel`, `BOT_FILL=squad`, `SWEEP_FROM=<seed>`).
+- `scripts/jobs.ts` — plays many of the side jobs posted at Lantern Gate (cull, seal, hold, salvage) with a fresh squad and compares wins, length, losses and pay: `npx vite-node scripts/jobs.ts 150`.
 
 ## Commands
 

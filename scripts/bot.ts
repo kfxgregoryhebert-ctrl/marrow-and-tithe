@@ -4,7 +4,7 @@
 // Run with: npx vite-node scripts/bot.ts [games]
 import { UPGRADES } from '../src/core/growth';
 import { EVENTS, STORY, type StoryId } from '../src/core/act1';
-import { objectiveInReach, abilityTargets, cloneState, createBattle, endTurn, moveTargets, performAbility, performMove } from '../src/core/battle';
+import { barrelsLeft, objectiveInReach, abilityTargets, cloneState, createBattle, endTurn, moveTargets, performAbility, performMove } from '../src/core/battle';
 import { dist, living } from '../src/core/board';
 import {
   choose,
@@ -64,6 +64,11 @@ function score(s: BattleState): number {
     const open = o.tiles.filter((p) => !(s.shut ?? []).some((q) => q.x === p.x && q.y === p.y));
     v += 80 * (o.tiles.length - open.length);
     if (open.length && squad.length) v -= 3 * Math.min(...open.flatMap((p) => squad.map((u) => dist(u, p))));
+  }
+  if (o.type === 'salvage') {
+    v += 80 * (s.salvaged?.length ?? 0);
+    const left = barrelsLeft(s);
+    if (left.length && squad.length) v -= 3 * Math.min(...left.flatMap((p) => squad.map((u) => dist(u, p))));
   }
   if (o.type === 'reach') for (const u of squad) v += u.y === o.row ? 40 : -4 * stepsToRow(s, u, o.row);
   if (o.type === 'escort') {

@@ -185,6 +185,10 @@ function goal(s: Controller['state']): string {
     return cart ? `Wren's cart: ${o.toX - cart.x} tiles to go` : `The cart is lost. Survive: round ${Math.min(s.round, o.rounds)} of ${o.rounds}`;
   }
   if (o.type === 'valves') return `Valves shut: ${s.shut?.length ?? 0} of ${o.tiles.length}`;
+  if (o.type === 'salvage') {
+    const lost = s.lostBarrels?.length ?? 0;
+    return `Barrels taken: ${s.salvaged?.length ?? 0} of ${o.tiles.length}${lost ? `, ${lost} lost` : ''}`;
+  }
   if (o.type === 'reach') {
     const squad = s.units.filter((u) => u.side === 'squad' && !u.dead);
     return `At the far edge: ${squad.filter((u) => u.y === o.row).length} of ${squad.length}`;

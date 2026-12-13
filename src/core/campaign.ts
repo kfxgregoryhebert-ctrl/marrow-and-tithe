@@ -1,14 +1,14 @@
 // The campaign layer: the company between battles, following the Act 1 script in act1.ts.
 // Pure TypeScript, like the rest of src/core. Numbers live in CAMPAIGN below and are
 // recorded in the Combat Rules Sheet's campaign section.
-import { ACT_1, BRANCHES, CLASS_UNLOCKS, EVENTS, OPTIONAL_TITLES, STORY, STORY_MEMBERS, type BranchId, type EventId, type Faction, type Protected, type Step, type StoryId, type StoryMemberId } from './act1';
+import { ACT_1, BRANCHES, CLASS_UNLOCKS, EVENTS, JOBS, JOB_GOALS, STORY, STORY_MEMBERS, type BranchId, type EventId, type Faction, type Protected, type Step, type StoryId, type StoryMemberId } from './act1';
 import type { BattleOptions, Scenario } from './battle';
 import { BASE_CLASSES, RULES, SQUAD } from './data';
 import { MAPS, type BattleMap } from './scenarios';
 import { TRAITS, WOUNDS, mergeMods, type TraitId, type WoundId } from './traits';
-import type { BattleState, EnemyKind, Objective, SquadKind, UpgradeId } from './types';
+import type { BattleState, EnemyKind, Objective, Pos, SquadKind, UpgradeId } from './types';
 import { CLASS_UPGRADES, RANKS, RANK_HP, UPGRADES, pendingRank, rankOf, rankReached } from './growth';
-import { placeOfMap, type TrailStop } from './atlas';
+import { placeOfMap, trailOf, type TrailStop } from './atlas';
 import { FAMILY_NAMES, FIRST_NAMES, FOUNDER_NAMES, cleanName, suggestName, type BackgroundId, type Difficulty, type KeepsakeId } from './opening';
 import type { SetupId } from './act1';
 
@@ -50,6 +50,10 @@ export const CAMPAIGN = {
   gutterTonicCost: 2,
   orphanBloodDread: 2,
   optionalEnemies: 6,
+  /** Barrels to bring out in a salvage job; each pays 1 Ichor. */
+  barrels: 3,
+  /** Rounds to hold out in a hold job. */
+  holdRounds: 5,
   /** Pay lost for each protected person who dies. */
   neutralLossPay: 1,
 } as const;
@@ -91,6 +95,8 @@ export interface Contract {
   neutrals?: Protected[];
   /** Set for story battles; optional contracts have none. */
   story?: StoryId;
+  /** What an optional job asks, for the briefing (story battles keep theirs in the script). */
+  goal?: string;
   /** Set when this contract is one road of a branch. */
   road?: { branch: BranchId; index: number };
 }
@@ -701,23 +707,93 @@ export function fillSquad(c: CampaignState): void {
   for (const m of c.members) if (!m.inSquad && fielded(c).length < CAMPAIGN.squadSize) m.inSquad = true;
 }
 
-/** Two optional contracts from rival factions. Taking one moves trust; skipping moves on. */
+/** Two optional contracts from rival factions, each a different kind of job. Taking one moves trust; skipping moves on. */
 export function makeOffers(c: CampaignState): void {
   const givers: ['church', 'barons'] = ['church', 'barons'];
-  const maps = MAPS.filter((m) => !m.storyOnly);
+  // Side work happens where the company has been: the open maps, and any story map it has fought on.
+  const been = new Set(trailOf(c).map((t) => t.place));
+  const maps = MAPS.filter((m) => m.id !== 'spasm-split' && (!m.storyOnly || been.has(placeOfMap(m.id))));
+  const kinds: string[] = [];
   c.offers = givers.map((giver) => {
+    const jobs = JOBS[giver].filter((j) => !kinds.includes(j.kind));
+    const job = pick(c, jobs);
+    kinds.push(job.kind);
+    const map = pick(c, maps);
+    maps.splice(maps.indexOf(map), 1);
     const pool: EnemyKind[] = giver === 'barons' ? ['pikeman', 'pikeman', 'husk', 'inquisitor'] : ['husk', 'spitter', 'chanter', 'penitent'];
+    const spawnKinds: EnemyKind[] = giver === 'barons' ? ['pikeman', 'husk'] : ['husk', 'chanter'];
+    let count = CAMPAIGN.optionalEnemies;
+    let spawnRounds = [2, 4];
+    let spasmInterval: number | undefined;
+    let objective: Objective | undefined;
+    let n = 0;
+    if (job.kind === 'seal') {
+      objective = { type: 'valves', tiles: spreadTiles(c, map, 2) };
+      n = objective.tiles.length;
+    } else if (job.kind === 'salvage') {
+      objective = { type: 'salvage', tiles: spreadTiles(c, map, CAMPAIGN.barrels) };
+      n = objective.tiles.length;
+      count--;
+      // The ground under a stash is rotten: the Sleeper spasms every other round.
+      spasmInterval = 2;
+    } else if (job.kind === 'hold') {
+      // Fewer at the start, more out of the Wound.
+      n = CAMPAIGN.holdRounds;
+      objective = { type: 'survive', rounds: n };
+      count -= 1;
+      spawnRounds = [2, 3, 4, 5];
+    }
     return tune(c, {
       id: c.nextId++,
-      title: pick(c, OPTIONAL_TITLES[giver]),
+      title: pick(c, job.titles),
       giver,
-      mapId: pick(c, maps).id,
-      enemies: Array.from({ length: CAMPAIGN.optionalEnemies }, () => pick(c, pool)),
-      reward: CAMPAIGN.rewardMin + Math.floor(rand(c) * (CAMPAIGN.rewardMax - CAMPAIGN.rewardMin + 1)),
-      spawnRounds: [2, 4],
-      spawnKinds: giver === 'barons' ? ['pikeman', 'husk'] : ['husk', 'chanter'],
+      mapId: map.id,
+      enemies: Array.from({ length: count }, () => pick(c, pool)),
+      // A salvage job pays by the barrel instead.
+      reward: job.kind === 'salvage' ? 0 : CAMPAIGN.rewardMin + Math.floor(rand(c) * (CAMPAIGN.rewardMax - CAMPAIGN.rewardMin + 1)),
+      spawnRounds,
+      spawnKinds,
+      objective,
+      spasmInterval,
+      goal: JOB_GOALS[job.kind].replace('{n}', String(n)),
     });
   });
+}
+
+/**
+ * `n` floor tiles for valves or barrels, spread across the enemy's half of the map, all within walking distance of
+ * the squad's start.
+ */
+export function spreadTiles(c: CampaignState, map: BattleMap, n: number): Pos[] {
+  const h = map.map.length;
+  const floor = (x: number, y: number) => map.map[y]?.[x] === '.';
+  const start = map.squad[0];
+  const seen = new Set([`${start.x},${start.y}`]);
+  const queue = [start];
+  while (queue.length) {
+    const p = queue.shift()!;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const q = { x: p.x + dx, y: p.y + dy };
+      if (floor(q.x, q.y) && !seen.has(`${q.x},${q.y}`)) seen.add(`${q.x},${q.y}`), queue.push(q);
+    }
+  }
+  const near = (p: Pos) => map.squad.some((s) => Math.abs(s.x - p.x) + Math.abs(s.y - p.y) <= 2);
+  const options: Pos[] = [];
+  // In the enemy's half of the board (the squad starts at the foot), off the very top edge.
+  for (let y = 1; y < Math.floor(h / 2); y++) for (let x = 0; x < map.map[y].length; x++) if (seen.has(`${x},${y}`) && !near({ x, y })) options.push({ x, y });
+  const out: Pos[] = [];
+  while (out.length < n && options.length) {
+    // The candidate farthest from those already chosen, with a little luck to break ties.
+    let best = 0;
+    let bestScore = -1;
+    options.forEach((p, i) => {
+      const d = out.length ? Math.min(...out.map((o) => Math.abs(o.x - p.x) + Math.abs(o.y - p.y))) : 0;
+      const score = d + rand(c);
+      if (score > bestScore) (best = i), (bestScore = score);
+    });
+    out.push(options.splice(best, 1)[0]);
+  }
+  return out;
 }
 
 export function skipOptional(c: CampaignState): boolean {
@@ -890,7 +966,7 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
   const neutrals = contract.neutrals ?? [];
   const slots: { x: number; y: number }[] = [];
   // Enemies never start on a protected person or on an objective tile.
-  const valves = contract.objective?.type === 'valves' ? contract.objective.tiles : [];
+  const valves = contract.objective?.type === 'valves' || contract.objective?.type === 'salvage' ? contract.objective.tiles : [];
   const blocked = (x: number, y: number) => neutrals.some((n) => n.x === x && n.y === y) || valves.some((p) => p.x === x && p.y === y);
   for (const y of map.enemyRows) for (let x = 0; x < map.map[y].length; x++) if (map.map[y][x] === '.' && !blocked(x, y)) slots.push({ x, y });
   const placed = enemies.slice(0, slots.length).map((kind) => ({ kind, ...slots.splice(Math.floor(rand(c) * slots.length), 1)[0] }));
@@ -1013,6 +1089,8 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
   }
 
   c.contractsDone++;
+  // Salvage pays by the barrel brought out.
+  if (contract.objective?.type === 'salvage') report.pay.base = contract.reward = (b.salvaged ?? []).length;
   let reward = contract.reward;
   // Protected people come back in the battle in the order the contract lists them.
   const protectedUnits = b.units.filter((u) => u.side === 'neutral');

@@ -101,7 +101,12 @@ export type Objective =
   /** A cart rolls east each enemy phase; win when it reaches column toX. If it is lost, survive until `rounds` instead. */
   | { type: 'escort'; toX: number; speed: number; rounds: number }
   | { type: 'boss' }
-  | { type: 'survive'; rounds: number };
+  | { type: 'survive'; rounds: number }
+  /**
+   * Bring out the barrels: a squad member who steps onto one takes it. The Spasm can swallow a barrel, and one the
+   * Wound cuts off from the squad is lost. Won when none are left on the ground, if at least one was taken.
+   */
+  | { type: 'salvage'; tiles: Pos[] };
 
 export interface PendingSpawn {
   at: Pos;
@@ -129,7 +134,10 @@ export interface BattleState {
   /** Valve tiles already shut (the valves objective). */
   shut?: Pos[];
   /** The squad member whose own action last killed an enemy or shut a valve, and the round: for the end of battle. */
-  lastBlow?: { by: number; round: number; what: 'kill' | 'valve' };
+  /** Barrels taken and barrels lost, in a salvage battle. */
+  salvaged?: Pos[];
+  lostBarrels?: Pos[];
+  lastBlow?: { by: number; round: number; what: 'kill' | 'valve' | 'barrel' };
   /** Enemies on the field at the start, for objectives that break the enemy. */
   startEnemies?: number;
   /** The look of the place (art only). */
@@ -162,6 +170,8 @@ export type AbilityId =
 /** Everything that happens, in order, so the view can animate it and the log can describe it. */
 export type GameEvent =
   | { type: 'move'; unit: number; from: Pos; to: Pos; forced: boolean; climbed?: boolean }
+  | { type: 'barrel'; at: Pos; by: number }
+  | { type: 'barrelLost'; at: Pos; cutOff?: boolean }
   | { type: 'bump'; unit: number; into: Pos }
   | { type: 'damage'; unit: number; amount: number; hpAfter: number }
   | { type: 'heal'; unit: number; amount: number; hpAfter: number }

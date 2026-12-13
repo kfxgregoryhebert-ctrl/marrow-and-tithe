@@ -113,7 +113,7 @@ export function mapThumb(map: BattleMap, o: Contract): string {
     const g = new Grid(map.map[0].length, map.map.length);
     map.map.forEach((row, y) => [...row].forEach((ch, x) => g.set(x, y, ch === '#' ? 'B' : ch === 'O' ? 'o' : (x + y) % 2 ? 'F' : 'h', true)));
     for (const n of o.neutrals ?? []) g.set(n.x, n.y, n.kind === 'statue' ? 'C' : 'G', true);
-    if (o.objective?.type === 'valves') for (const v of o.objective.tiles) g.set(v.x, v.y, 'Y', true);
+    if (o.objective?.type === 'valves' || o.objective?.type === 'salvage') for (const v of o.objective.tiles) g.set(v.x, v.y, 'Y', true);
     for (const sq of map.squad) g.set(sq.x, sq.y, 'R', true);
     return g;
   };
@@ -159,8 +159,8 @@ function contractCard(c: CampaignState, o: Contract): string {
     <h3>${esc(o.title)}</h3>
     ${story ? `<p class="intro">${gloss(story.intro)}</p>` : ''}
     <div class="contract-map">${mapThumb(map, o)}<div><p><b>${esc(map.name)}${map.map[0].length !== 8 ? ` (${map.map[0].length}×${map.map.length})` : ''}.</b> ${esc(map.blurb)}</p>${enemyRow(o.enemies)}</div></div>
-    ${story ? `<p class="goal"><b>Goal:</b> ${gloss(story.goal)}</p>` : ''}
-    <div class="facts">${c.shadowed > 0 ? '<span><b>The inquisitor who follows you</b> joins the enemy</span>' : ''}<span>Reinforcements: <b>${o.spawnRounds.length}</b></span>${protectSummary(o)}<span>Pay: <span class="reward">+${o.reward} Ichor</span>, ${CAMPAIGN.debtPaidPerContract} marks off the debt, but ${battleInterest(c)}${story ? '' : ` + ${CAMPAIGN.optionalInterest}`} marks of interest for the time</span></div>
+    ${story || o.goal ? `<p class="goal"><b>Goal:</b> ${gloss(story?.goal ?? o.goal!)}</p>` : ''}
+    <div class="facts">${c.shadowed > 0 ? '<span><b>The inquisitor who follows you</b> joins the enemy</span>' : ''}<span>Reinforcements: <b>${o.spawnRounds.length}</b></span>${protectSummary(o)}<span>Pay: <span class="reward">${o.objective?.type === 'salvage' ? `+1 Ichor a barrel (up to ${o.objective.tiles.length})` : `+${o.reward} Ichor`}</span>, ${CAMPAIGN.debtPaidPerContract} marks off the debt, but ${battleInterest(c)}${story ? '' : ` + ${CAMPAIGN.optionalInterest}`} marks of interest for the time</span></div>
     ${goingLine(c)}
     ${waitingPromotion(c) ? `<p class="squad-warn">${esc(waitingPromotion(c)!.name)} has a promotion waiting: choose an upgrade under The company first.</p>` : ''}
     <div class="go-row">

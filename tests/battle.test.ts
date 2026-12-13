@@ -554,6 +554,37 @@ describe('the Spasm never strands the squad from the objective', () => {
   });
 });
 
+describe('salvage', () => {
+  const salvage = (map: string[], tiles: { x: number; y: number }[], seed = 1) =>
+    createBattle({ name: 't', map, squad: [{ kind: 'warden', x: 0, y: 0 }], enemies: [{ kind: 'husk', x: 5, y: 2 }], spawnRounds: [], objective: { type: 'salvage', tiles } }, seed).state;
+
+  it('stepping onto a barrel takes it, and the battle is won when none are left', () => {
+    const s = salvage(['......', '......', '......'], [{ x: 2, y: 0 }, { x: 1, y: 2 }]);
+    performMove(s, s.units[0].id, { x: 2, y: 0 });
+    expect(s.salvaged).toEqual([{ x: 2, y: 0 }]);
+    expect(s.phase).toBe('player');
+    endTurn(s);
+    performMove(s, s.units[0].id, { x: 1, y: 2 });
+    expect(s.phase).toBe('won');
+  });
+
+  it('a barrel cut off from the squad is lost, and losing every barrel loses the battle', () => {
+    const s = salvage(['..O...', '..O...', '..O...'], [{ x: 4, y: 1 }]);
+    const events = endTurn(s);
+    expect(events.some((e) => e.type === 'barrelLost' && e.cutOff)).toBe(true);
+    expect(s.phase).toBe('lost');
+  });
+
+  it('a barrel on ground that gives way is swallowed by the Spasm', () => {
+    const s = salvage(['......', '......', '......'], [{ x: 3, y: 1 }, { x: 0, y: 2 }]);
+    s.tiles[1][3] = 'crack';
+    s.spasmIn = 1;
+    endTurn(s);
+    expect(s.lostBarrels).toContainEqual({ x: 3, y: 1 });
+    expect(s.phase).toBe('player');
+  });
+});
+
 describe('escort', () => {
   const road = () =>
     createBattle(

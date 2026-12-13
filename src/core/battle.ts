@@ -89,6 +89,7 @@ export function createBattle(sc: Scenario, seed: number, opts: BattleOptions = {
   for (const n of sc.neutrals ?? []) s.units.push(makeUnit(s, n.kind, n.x, n.y));
   s.startEnemies = sc.enemies.length;
   if (s.objective.type === 'valves') s.shut = [];
+  if (s.objective.type === 'salvage') (s.salvaged = []), (s.lostBarrels = []);
   const c: Ctx = { s, events: [] };
   planEnemies(c);
   return { state: s, events: c.events };
@@ -152,6 +153,12 @@ export function performMove(s: BattleState, unitId: number, to: Pos): GameEvent[
     c.events.push({ type: 'valve', at: { ...to } });
     s.lastBlow = { by: u.id, round: s.round, what: 'valve' };
   }
+  // Stepping onto a barrel takes it.
+  if (o.type === 'salvage' && barrelsLeft(s).some((b) => samePos(b, to))) {
+    (s.salvaged ??= []).push({ ...to });
+    c.events.push({ type: 'barrel', at: { ...to }, by: u.id });
+    s.lastBlow = { by: u.id, round: s.round, what: 'barrel' };
+  }
   checkEnd(c);
   return c.events;
 }
@@ -214,6 +221,7 @@ export function endTurn(s: BattleState): GameEvent[] {
           collapsed.push({ x, y });
         }
     c.events.push({ type: 'collapse', tiles: collapsed });
+    for (const b of barrelsLeft(s)) if (hasPos(collapsed, b)) loseBarrel(c, b);
     for (const p of collapsed) {
       const u = unitAt(s, p);
       if (u) kill(c, u, 'fell');
@@ -244,6 +252,7 @@ export function endTurn(s: BattleState): GameEvent[] {
   strandedFlee(c);
   strandedValves(c);
   strandedBoss(c);
+  strandedBarrels(c);
   if (checkEnd(c)) return c.events;
 
   // 5. Cracks appear one full round before the Spasm.
@@ -354,6 +363,28 @@ export function strandedValves(c: Ctx): void {
     (s.shut ??= []).push({ ...v });
     c.events.push({ type: 'valve', at: { ...v }, cutOff: true });
   }
+}
+
+/** Barrels still on the ground in a salvage battle. */
+export function barrelsLeft(s: BattleState): Pos[] {
+  const o = s.objective;
+  if (o.type !== 'salvage') return [];
+  return o.tiles.filter((b) => !hasPos(s.salvaged ?? [], b) && !hasPos(s.lostBarrels ?? [], b));
+}
+
+function loseBarrel(c: Ctx, b: Pos, cutOff = false): void {
+  (c.s.lostBarrels ??= []).push({ ...b });
+  c.events.push({ type: 'barrelLost', at: { ...b }, ...(cutOff ? { cutOff } : {}) });
+}
+
+/** A barrel the Wound has cut off from the whole squad slides into the deep: it is lost. */
+export function strandedBarrels(c: Ctx): void {
+  const s = c.s;
+  const squad = living(s, 'squad');
+  if (!squad.length) return;
+  const reach = new Set<string>();
+  for (const u of squad) for (const k of walkRegion(s, u)) reach.add(k);
+  for (const b of barrelsLeft(s)) if (!reach.has(key(b))) loseBarrel(c, b, true);
 }
 
 /**
@@ -474,9 +505,10 @@ function checkEnd(c: Ctx): boolean {
   if (!squad.length) s.phase = 'lost';
   else if (boss && boss.dead) s.phase = 'won';
   else if (o.type === 'valves' && o.tiles.every((p) => hasPos(s.shut ?? [], p))) s.phase = 'won';
+  else if (o.type === 'salvage' && !barrelsLeft(s).length) s.phase = (s.salvaged ?? []).length ? 'won' : 'lost';
   else if (o.type === 'reach' && squad.every((u) => u.y === o.row)) s.phase = 'won';
   else if (o.type === 'escort' && s.units.some((u) => u.kind === 'cart' && !u.dead && u.x >= o.toX)) s.phase = 'won';
-  else if (o.type !== 'valves' && o.type !== 'reach' && o.type !== 'escort' && !enemiesRemaining(s) && !s.spawnRounds.some((r) => r > s.round)) s.phase = 'won';
+  else if (o.type !== 'valves' && o.type !== 'reach' && o.type !== 'escort' && o.type !== 'salvage' && !enemiesRemaining(s) && !s.spawnRounds.some((r) => r > s.round)) s.phase = 'won';
   else return false;
   c.events.push({ type: 'phase', phase: s.phase });
   return true;
