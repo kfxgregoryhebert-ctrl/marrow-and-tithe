@@ -503,6 +503,85 @@ function walls(g: Grid, b: Board, wf: Field, pits: Field, seed: number, st: Wall
     }
 }
 
+// ---- Each place's own edges, and the light --------------------------------------------
+
+/** A shade darker, for the dark gathering in corners and at the foot of walls. */
+const DARKER: Record<string, string> = {
+  F: 'f', f: 'j', h: 'F', v: 'f', V: 'v', l: 'm', L: 'l', m: 'j', n: 'Q', E: 'n', e: 'E', c: 'e', C: 'c',
+  B: 'b', b: 'd', d: 'm', i: 'n', I: 'i', M: 'm', N: 'M', Q: 'D', q: 'Q', g: 'm', G: 'g',
+};
+
+/**
+ * Where the floor meets a pit or a wall, each place breaks up in its own way. `near` is a pixel's
+ * distance to a pit, `foot` to a wall; `n` a little noise so the bands wander.
+ */
+type Dressing = (g: Grid, x: number, y: number, near: number, foot: number, n: number, r: () => number) => void;
+
+const DRESSING: Record<Theme, Dressing> = {
+  // Planks stop short of pits and walls, with bare flesh showing at the ends.
+  ledges: (g, x, y, near, foot, n, r) => {
+    const cut = Math.min(near, foot) - n * 1.2;
+    if (cut < 2.2) g.set(x, y, r() < 0.2 ? 'f' : r() < 0.08 ? 'v' : 'F', true);
+    else if (cut < 3) g.set(x, y, 'm', true);
+  },
+  // Flesh tears raw at a pit's rim, and bone chips gather at the foot of bone.
+  flesh: (g, x, y, near, foot, n, r) => {
+    if (near - n < 2.6 && r() < 0.55) g.set(x, y, r() < 0.3 ? 'V' : 'v', true);
+    if (foot < 3.5 && r() < 0.05) g.set(x, y, 'b', true);
+  },
+  // Flagstones break into rubble at a pit, and grit collects against the walls.
+  holdfast: (g, x, y, near, foot, n, r) => {
+    if (near - n < 3.5) g.set(x, y, pick(r, [['n', 4], ['E', 2], ['j', 2], ['e', 0.4]]), true);
+    else if (foot < 2.5 && r() < 0.25) g.set(x, y, r() < 0.5 ? 'e' : 'E', true);
+  },
+  // Chalk dust drifts against the statues and lies thick at their feet.
+  gallery: (g, x, y, near, foot, n, r) => {
+    const drift = foot - n * 1.5;
+    if (drift < 2) g.set(x, y, r() < 0.6 ? 'c' : 'e', true);
+    else if (drift < 4.5 && r() < (4.5 - drift) / 3.5) g.set(x, y, r() < 0.5 ? 'e' : 'E', true);
+    if (near < 2 && r() < 0.3) g.set(x, y, 'E', true);
+  },
+  // Scrub grows up the verges around boulders; loose soil darkens round a pit.
+  road: (g, x, y, near, foot, n, r) => {
+    if (foot - n < 3 && r() < 0.35) g.set(x, y, r() < 0.4 ? 'N' : 'M', true);
+    if (near - n < 2.8) g.set(x, y, r() < 0.6 ? 'm' : 'l', true);
+  },
+  // Wax runs out from the altar stones and pools; burnt matches and drips at a pit's rim.
+  shrine: (g, x, y, near, foot, n, r) => {
+    const wax = foot - n * 1.4;
+    if (wax < 1.8) g.set(x, y, r() < 0.7 ? 'c' : 'C', true);
+    else if (wax < 3 && r() < 0.3) g.set(x, y, 'c', true);
+    if (near - n < 2.4 && r() < 0.4) g.set(x, y, r() < 0.5 ? 'v' : 'V', true);
+  },
+};
+
+/** The floor's own edges (per place), then the dark gathering at wall feet, in corners and at pit rims. */
+function edgesAndLight(g: Grid, b: Board, pits: Field, wf: Field, theme: Theme, seed: number): void {
+  const W = b.w * T, H = b.h * T;
+  const r = rng(seed + 41);
+  const nz = smoothNoise(seed + 5, 4);
+  const dress = DRESSING[theme];
+  // A pipe or other fixture laid across the floor stays as it is.
+  const fixture = new Set(['I', 'i', 'G']);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (pits.in[i] || wf.in[i]) continue;
+      const near = pits.out[i], foot = wf.out[i];
+      if ((near < 5 || foot < 5) && !fixture.has(g.get(x, y))) dress(g, x, y, near, foot, nz(x, y), r);
+      // The dark: strongest at a wall's foot, stronger again where two walls meet, a little at pit rims.
+      const corner = foot < 4 ? [[-4, 0], [4, 0], [0, -4], [0, 4]].filter(([dx, dy]) => {
+        const xx = x + dx, yy = y + dy;
+        return xx >= 0 && yy >= 0 && xx < W && yy < H && wf.in[yy * W + xx];
+      }).length : 0;
+      const shade = (foot < 4 ? (4 - foot) / 4 : 0) * (corner >= 2 ? 1 : 0.6) + (near < 3 ? (3 - near) / 6 : 0);
+      if (shade > 0 && r() < shade) {
+        const c = g.get(x, y);
+        if (c && DARKER[c] && !fixture.has(c)) g.set(x, y, DARKER[c], true);
+      }
+    }
+}
+
 /** The whole board as one grid, or null if this place still uses separate tiles. */
 export function paintBoard(theme: Theme, tiles: Tile[][], seed: number): Grid | null {
   if (!PAINTED.includes(theme)) return null;
@@ -510,7 +589,8 @@ export function paintBoard(theme: Theme, tiles: Tile[][], seed: number): Grid | 
   const g = new Grid(b.w * T, b.h * T);
   FLOORS[theme](g, b, seed);
   const pits = field(b, (t) => t === 'pit', seed + 1, 2, 2, 1.3, 0.7);
-  const wf = field(b, (t) => t === 'wall', seed + 2, 2, 1, 0.9);
+  const wf = field(b, (t) => t === 'wall', seed + 2, 2, 1, 0.9, 0.9);
+  edgesAndLight(g, b, pits, wf, theme, seed);
   chasm(g, b, pits, seed);
   walls(g, b, wf, pits, seed, WALLS[theme]);
   return g;
