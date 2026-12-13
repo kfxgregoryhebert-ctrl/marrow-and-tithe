@@ -154,7 +154,8 @@ export class Controller {
     const { tiles } = this.highlights();
     if (this.selected !== null && this.mode && tiles.some((t) => samePos(t, p))) {
       // On a phone an ability takes two taps: the first shows what it will do, the second does it.
-      if (touch && this.mode !== 'move' && !(this.armed && this.aim && samePos(this.aim, p))) {
+      // An ability that would turn its user to chalk always asks first, mouse or not.
+      if ((touch || this.chalksSelf(p)) && this.mode !== 'move' && !(this.armed && this.aim && samePos(this.aim, p))) {
         this.aim = p;
         this.armed = true;
         this.changed();
@@ -181,6 +182,14 @@ export class Controller {
       this.inspected = u.id;
       this.changed();
     }
+  }
+
+  /** Whether using the chosen ability on `p` would bring its user to full Quieting. */
+  chalksSelf(p: Pos | null = this.aim): boolean {
+    if (!p || this.selected === null || !this.mode || this.mode === 'move') return false;
+    const f = forecastAbility(this.state, this.selected, this.mode as AbilityId, p);
+    const after = f?.after.units.find((u) => u.id === this.selected);
+    return !!after?.dead && after.deathCause === 'quiet';
   }
 
   private async act(p: Pos) {

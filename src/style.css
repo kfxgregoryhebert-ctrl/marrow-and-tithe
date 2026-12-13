@@ -322,8 +322,9 @@ details.member > summary { grid-template-columns: 36px minmax(0, 1fr) 64px auto 
 /* The forecast bar: what the aimed action will do, over the foot of the board. */
 .fore { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; background: rgba(14, 9, 8, 0.92); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 15px; line-height: 1.35; z-index: 2; pointer-events: none; }
 .fore.top { bottom: auto; top: 8px; }
-.fore .btn { pointer-events: auto; }
+.fore .btn { pointer-events: auto; white-space: nowrap; flex: 0 0 auto; }
 .fore[hidden] { display: none; }
+.fore-btns { display: flex; gap: 8px; margin-left: auto; }
 .fore .what { flex: 1 1 200px; }
 .fore .what b { color: var(--ichor); }
 .fore .kill { color: #ff9b8a; font-weight: 600; }
@@ -773,6 +774,9 @@ body.battle-over #end-turn, body.battle-over #undo, body.battle-over .quick, bod
 .tab.brink small { color: #f3eee4; font-weight: 600; }
 .warn { color: #ff9b8a; font-weight: 600; }
 .chip.chalks { border-color: #e9e2d4; color: #f3eee4 !important; }
+/* An Ichor ability's chip carries a small Quieting diamond: using it adds one. White when it would be the last. */
+.chip.ich::after { content: ''; display: inline-block; width: 5px; height: 5px; margin-left: 6px; vertical-align: 2px; transform: rotate(45deg); background: var(--ichor); }
+.chip.chalks::after { background: #f3eee4; box-shadow: 0 0 5px rgba(255, 255, 255, 0.9); }
 #status-pop { position: fixed; z-index: 60; width: min(300px, calc(100vw - 16px)); background: #1f1613; border: 1px solid #6a5249; border-radius: 8px; padding: 10px 12px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7); font-size: 14px; line-height: 1.4; color: var(--ink); }
 #status-pop .shead { display: flex; flex-direction: column; margin-bottom: 6px; }
 #status-pop .shead b { font-size: 16px; }

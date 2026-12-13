@@ -8,7 +8,7 @@ import { BattleScene, TILE } from './view/BattleScene';
 import { Controller } from './view/controller';
 import { statusCard, bindPanel } from './view/panel';
 import { unitAt } from './core/board';
-import { SPASM_TIP } from './view/tips';
+import { ICHOR_TIP, SPASM_TIP } from './view/tips';
 
 const scene = new BattleScene();
 const size = TILE * 8; // most maps are 8×8; the scene resizes for wider ones
@@ -191,6 +191,7 @@ scene.whenReady().then(() => {
   scene.onEvent = (e) => {
     sfx(e);
     if (e.type === 'crack') app.guide.tip(SPASM_TIP);
+    if (e.type === 'quieting' && !e.byEnemy && e.level > 0) app.guide.tip(ICHOR_TIP);
   };
   hot?.snapshot?.(() => app.snapshot());
   if (hot?.ready) hot.ready((d) => app.boot(d));

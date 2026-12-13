@@ -29,7 +29,7 @@ import {
   tithe,
   type CampaignState,
 } from '../src/core/campaign';
-import { SQUAD } from '../src/core/data';
+import { ABILITIES, RULES, SQUAD } from '../src/core/data';
 import type { AbilityId, BattleState, Pos, SquadKind } from '../src/core/types';
 
 function score(s: BattleState): number {
@@ -40,7 +40,8 @@ function score(s: BattleState): number {
   for (const u of s.units) {
     if (u.side === 'enemy') v += u.dead ? 40 : -4 * u.hp;
     if (u.side === 'squad') {
-      v += u.dead ? -80 : 3 * u.hp - 5 * u.quieting - 2 * u.dread;
+      // Quieting stays between battles, so a careful player saves the last of it.
+      v += u.dead ? -80 : 3 * u.hp - 5 * u.quieting - (u.quieting >= 3 ? 30 : 0) - 2 * u.dread;
       if (!u.dead) {
         // Standing in a telegraphed strike is bad.
         for (const k of s.strikes) {
@@ -114,7 +115,8 @@ function bestAction(s: BattleState): { plan: Plan; value: number } | null {
   };
   for (const u of living(s, 'squad')) {
     if (u.ap <= 0) continue;
-    const abilities = SQUAD[u.kind as SquadKind].abilities as AbilityId[];
+    // Like a careful player, never spend the Ichor that would turn someone to chalk.
+    const abilities = (SQUAD[u.kind as SquadKind].abilities as AbilityId[]).filter((a) => !(ABILITIES[a].ichor && u.quieting >= RULES.maxQuieting - 1));
     const tag = (plan: Plan, acts: Act[]) => Object.assign(plan, { acts });
     for (const a of abilities) for (const p of abilityTargets(s, u.id, a)) consider(tag((t) => performAbility(t, u.id, a, p), [{ unit: u.id, kind: 'ability', ability: a, at: p }]));
     for (const to of moveTargets(s, u.id)) {

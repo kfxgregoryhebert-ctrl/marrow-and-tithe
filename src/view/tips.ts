@@ -57,3 +57,5 @@ export function battleTip(s: BattleState): Tip | null {
 }
 
 export const SPASM_TIP: Tip = { id: 'b-spasm', title: 'The ground is cracking', text: 'Broken ground glowing through its cracks shows where it will give way. Next round the Sleeper spasms and every cracked tile becomes a pit, taking whoever stands on it. Shove enemies onto cracks; keep your own people off them.' };
+
+export const ICHOR_TIP: Tip = { id: 'b-ichor', title: 'The price of Ichor', text: 'Every Ichor ability gives whoever uses it 1 Quieting (the diamonds), and Quieting stays after the battle. From 2, their Ichor abilities hit 1 harder; at 4 they turn to chalk where they stand. A white diamond on an ability means using it would be their last.' };

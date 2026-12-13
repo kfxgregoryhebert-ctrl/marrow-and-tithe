@@ -243,8 +243,8 @@ function render(ctl: Controller): void {
       const noIchor = a.ichor > s.ichor;
       const none = !off && !noIchor && abilityTargets(s, u.id, id).length === 0;
       const chalks = !!a.ichor && u.quieting >= RULES.maxQuieting - 1;
-      quick += `<button type="button" class="chip ${a.ichor ? 'ich' : ''} ${chalks ? 'chalks' : ''} ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" title="${esc(a.description)}" ${off || none || noIchor ? 'disabled' : ''}>${a.name}</button>`;
-      html += `<button type="button" class="act ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" ${off || none || noIchor ? 'disabled' : ''}><b>${a.name}</b><span class="cost ${a.ichor ? 'ich' : ''}">1 action${a.ichor ? ' + 1 Ichor' : ''}<kbd>${KEYS[i + 1]?.toUpperCase() ?? ''}</kbd></span><span class="desc">${a.description}${(u.upgrades ?? []).filter((k) => UPGRADES[k].ability === id).map((k) => ` <span class="up">${UPGRADES[k].name}: ${UPGRADES[k].effect}</span>`).join('')}${chalks ? ' <span class="warn">Using it turns them to chalk.</span>' : ''}${none ? ' No target in reach.' : ''}${noIchor ? ' No Ichor left.' : ''}</span></button>`;
+      quick += `<button type="button" class="chip ${a.ichor ? 'ich' : ''} ${chalks ? 'chalks' : ''} ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" title="${esc(a.description)}${a.ichor ? ' Costs 1 Ichor and gives the user 1 Quieting.' : ''}" ${off || none || noIchor ? 'disabled' : ''}>${a.name}</button>`;
+      html += `<button type="button" class="act ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" ${off || none || noIchor ? 'disabled' : ''}><b>${a.name}</b><span class="cost ${a.ichor ? 'ich' : ''}">1 action${a.ichor ? ' + 1 Ichor, +1 Quieting' : ''}<kbd>${KEYS[i + 1]?.toUpperCase() ?? ''}</kbd></span><span class="desc">${a.description}${(u.upgrades ?? []).filter((k) => UPGRADES[k].ability === id).map((k) => ` <span class="up">${UPGRADES[k].name}: ${UPGRADES[k].effect}</span>`).join('')}${chalks ? ' <span class="warn">Using it turns them to chalk.</span>' : ''}${none ? ' No target in reach.' : ''}${noIchor ? ' No Ichor left.' : ''}</span></button>`;
     }
     const done = playing && ctl.ready().length === 0;
     $('acts').innerHTML = (done ? '<p class="hint">Everyone has acted this round. End the turn.</p>' : '') + html;
@@ -258,7 +258,7 @@ function render(ctl: Controller): void {
     fore.hidden = false;
     // Keep the bar clear of the target: at the top of the board when aiming low, at the foot when aiming high.
     fore.classList.toggle('top', !!ctl.aim && ctl.aim.y >= s.height / 2);
-    fore.innerHTML = `<span class="what"><b>${ABILITIES[ctl.mode].name}:</b> ${forecastText(ctl, f)}</span>` + (ctl.armed ? `<button class="btn" type="button" data-fore="cancel">Cancel</button><button class="btn primary" type="button" data-fore="go">Do it</button>` : '');
+    fore.innerHTML = `<span class="what"><b>${ABILITIES[ctl.mode].name}:</b> ${forecastText(ctl, f)}</span>` + (ctl.armed ? `<span class="fore-btns"><button class="btn" type="button" data-fore="cancel">Cancel</button>${ctl.chalksSelf() ? '<button class="btn danger" type="button" data-fore="go">Turn to chalk</button>' : '<button class="btn primary" type="button" data-fore="go">Do it</button>'}</span>` : '');
   } else fore.hidden = true;
   $('zone-btn').classList.toggle('on', ctl.showZone);
 
