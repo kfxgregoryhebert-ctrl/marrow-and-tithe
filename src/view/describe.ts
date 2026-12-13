@@ -12,6 +12,8 @@ export function describe(e: GameEvent, s: BattleState, names: Record<number, str
     return unitName(u.kind);
   };
   switch (e.type) {
+    case 'move':
+      return e.climbed ? `The Spasm walled ${name(e.unit)} in. It climbs out to open ground.` : null;
     case 'ability':
       return `${name(e.unit)}: ${ABILITIES[e.ability].name}.`;
     case 'damage':

@@ -539,6 +539,19 @@ describe('the Spasm never strands the squad from the objective', () => {
     performMove(s, s.units[0].id, { x: 1, y: 1 });
     expect(s.phase).toBe('won');
   });
+
+  it('a boss walled in by pits climbs out to ground the squad can reach', () => {
+    const { state: s } = createBattle(
+      { name: 't', map: ['....OOO', '....O.O', '....OOO'], squad: [{ kind: 'warden', x: 0, y: 0 }], enemies: [{ kind: 'chalkMother', x: 5, y: 1 }], spawnRounds: [], objective: { type: 'boss' } },
+      1,
+    );
+    expect(objectiveInReach(s)).toBe(false);
+    const events = endTurn(s);
+    expect(events.some((e) => e.type === 'move' && e.climbed)).toBe(true);
+    expect(objectiveInReach(s)).toBe(true);
+    const boss = s.units.find((u) => u.kind === 'chalkMother')!;
+    expect({ x: boss.x, y: boss.y }).toEqual({ x: 3, y: 1 });
+  });
 });
 
 describe('escort', () => {

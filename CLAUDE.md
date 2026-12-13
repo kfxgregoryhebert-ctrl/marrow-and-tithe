@@ -30,6 +30,7 @@ When a rule changes, change `src/core/data.ts` (or the core logic), add or updat
 - `tests/` — Vitest tests for the rules.
 - `scripts/boards.ts` — renders every battle map's painted board (at the start and after some Spasms) to image files, for reviewing art changes: `npx vite-node scripts/boards.ts <out-dir>`.
 - `scripts/bot.ts` — a greedy bot that plays every Act 1 battle and whole Act 1 runs across many seeds, for balance and to catch stalls: `npx vite-node scripts/bot.ts 200`.
+- `scripts/sweep.ts` — the bot plays many whole Act 1 runs and reports where companies were lost, how the Tithe was paid, which classes die and how, and any moment a battle couldn't be won on foot: `npx vite-node scripts/sweep.ts 150` (`BOT_DIFF=gentle|hard|cruel`, `BOT_FILL=squad`, `SWEEP_FROM=<seed>`).
 
 ## Commands
 

@@ -161,7 +161,7 @@ export type AbilityId =
 
 /** Everything that happens, in order, so the view can animate it and the log can describe it. */
 export type GameEvent =
-  | { type: 'move'; unit: number; from: Pos; to: Pos; forced: boolean }
+  | { type: 'move'; unit: number; from: Pos; to: Pos; forced: boolean; climbed?: boolean }
   | { type: 'bump'; unit: number; into: Pos }
   | { type: 'damage'; unit: number; amount: number; hpAfter: number }
   | { type: 'heal'; unit: number; amount: number; hpAfter: number }

@@ -243,6 +243,7 @@ export function endTurn(s: BattleState): GameEvent[] {
   // so a battle can't stall.
   strandedFlee(c);
   strandedValves(c);
+  strandedBoss(c);
   if (checkEnd(c)) return c.events;
 
   // 5. Cracks appear one full round before the Spasm.
@@ -353,6 +354,37 @@ export function strandedValves(c: Ctx): void {
     (s.shut ??= []).push({ ...v });
     c.events.push({ type: 'valve', at: { ...v }, cutOff: true });
   }
+}
+
+/**
+ * A boss the Spasms have walled in, with no tile beside it the squad can walk to, climbs out to the
+ * nearest open ground the squad can reach, so a boss battle can't be left with no way to win.
+ */
+export function strandedBoss(c: Ctx): void {
+  const s = c.s;
+  if (s.objective.type !== 'boss') return;
+  const boss = bossOf(s);
+  const squad = living(s, 'squad');
+  if (!boss || boss.dead || !squad.length) return;
+  const reach = new Set<string>();
+  for (const u of squad) for (const k of walkRegion(s, u)) reach.add(k);
+  if (neighbours(boss).some((n) => reach.has(key(n)))) return;
+  let best: Pos | undefined;
+  let bestD = Infinity;
+  for (let y = 0; y < s.height; y++)
+    for (let x = 0; x < s.width; x++) {
+      const p = { x, y };
+      if (s.tiles[y][x] !== 'floor' || unitAt(s, p) || !neighbours(p).some((n) => reach.has(key(n)))) continue;
+      const d = Math.abs(x - boss.x) + Math.abs(y - boss.y);
+      if (d < bestD) (best = p), (bestD = d);
+    }
+  if (!best) return;
+  const from = { x: boss.x, y: boss.y };
+  boss.x = best.x;
+  boss.y = best.y;
+  // Its strikes were aimed from where it was; it spends the turn climbing.
+  s.strikes = s.strikes.filter((k) => k.by !== boss.id);
+  c.events.push({ type: 'move', unit: boss.id, from, to: { ...best }, forced: false, climbed: true });
 }
 
 /**

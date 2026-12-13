@@ -4,7 +4,7 @@
 // Run with: npx vite-node scripts/bot.ts [games]
 import { UPGRADES } from '../src/core/growth';
 import { EVENTS, STORY, type StoryId } from '../src/core/act1';
-import { abilityTargets, cloneState, createBattle, endTurn, moveTargets, performAbility, performMove } from '../src/core/battle';
+import { objectiveInReach, abilityTargets, cloneState, createBattle, endTurn, moveTargets, performAbility, performMove } from '../src/core/battle';
 import { dist, living } from '../src/core/board';
 import {
   choose,
@@ -30,7 +30,7 @@ import {
   type CampaignState,
 } from '../src/core/campaign';
 import { SQUAD } from '../src/core/data';
-import type { AbilityId, BattleState, SquadKind } from '../src/core/types';
+import type { AbilityId, BattleState, Pos, SquadKind } from '../src/core/types';
 
 function score(s: BattleState): number {
   if (s.phase === 'won') return 1e6;
@@ -100,7 +100,9 @@ function stepsToRow(s: BattleState, from: { x: number; y: number }, row: number)
   return 20;
 }
 
-type Plan = (s: BattleState) => void;
+type Plan = ((s: BattleState) => void) & { acts?: Act[] };
+/** One player action, so a battle the bot plays can be replayed elsewhere (the browser walk-through). */
+export type Act = { unit: number; kind: 'move'; to: Pos } | { unit: number; kind: 'ability'; ability: AbilityId; at: Pos } | { kind: 'end' };
 
 function bestAction(s: BattleState): { plan: Plan; value: number } | null {
   let best: { plan: Plan; value: number } | null = null;
@@ -113,34 +115,47 @@ function bestAction(s: BattleState): { plan: Plan; value: number } | null {
   for (const u of living(s, 'squad')) {
     if (u.ap <= 0) continue;
     const abilities = SQUAD[u.kind as SquadKind].abilities as AbilityId[];
-    for (const a of abilities) for (const p of abilityTargets(s, u.id, a)) consider((t) => performAbility(t, u.id, a, p));
+    const tag = (plan: Plan, acts: Act[]) => Object.assign(plan, { acts });
+    for (const a of abilities) for (const p of abilityTargets(s, u.id, a)) consider(tag((t) => performAbility(t, u.id, a, p), [{ unit: u.id, kind: 'ability', ability: a, at: p }]));
     for (const to of moveTargets(s, u.id)) {
-      consider((t) => performMove(t, u.id, to));
+      consider(tag((t) => performMove(t, u.id, to), [{ unit: u.id, kind: 'move', to }]));
       if (u.ap < 2) continue;
       const after = cloneState(s);
       performMove(after, u.id, to);
       for (const a of abilities)
         for (const p of abilityTargets(after, u.id, a))
-          consider((t) => {
+          consider(tag((t) => {
             performMove(t, u.id, to);
             performAbility(t, u.id, a, p);
-          });
+          }, [{ unit: u.id, kind: 'move', to }, { unit: u.id, kind: 'ability', ability: a, at: p }]));
     }
   }
   return best;
 }
 
+/** Problems BOT_CHECK found, for the sweep. */
+export const CHECKS: string[] = [];
+
 /** Play a battle to the end. Returns rounds taken (or -1 if it never ended). */
-export function playBattle(s: BattleState, maxRounds = 30): number {
+export function playBattle(s: BattleState, maxRounds = 30, log?: Act[]): number {
   while (s.phase === 'player' && s.round <= maxRounds) {
     for (let guard = 0; guard < 20; guard++) {
       const now = score(s);
       const b = bestAction(s);
       if (!b || b.value <= now) break;
       b.plan(s);
+      if (log) log.push(...(b.plan.acts ?? []));
       if (s.phase !== 'player') break;
     }
-    if (s.phase === 'player') endTurn(s);
+    if (s.phase === 'player') {
+      log?.push({ kind: 'end' });
+      endTurn(s);
+      // BOT_CHECK: the battle must stay winnable on foot after every enemy turn.
+      if (process.env.BOT_CHECK && s.phase === 'player' && !objectiveInReach(s)) {
+        CHECKS.push(`round ${s.round}: ${s.objective.type} out of reach on ${s.theme ?? 'flesh'} ${s.width}x${s.height}`);
+        if (process.env.BOT_DUMP_CHECK && CHECKS.length <= 2) dump(s);
+      }
+    }
   }
   return s.phase === 'player' ? -1 : s.round;
 }
@@ -149,8 +164,9 @@ export function playBattle(s: BattleState, maxRounds = 30): number {
 const DIFF = (process.env.BOT_DIFF ?? 'hard') as 'gentle' | 'hard' | 'cruel';
 
 /** A new company signed at the bot's difficulty, with the suggested name. */
-function fresh(seed: number) {
-  const c = newCampaign(seed);
+export function fresh(seed: number) {
+  // BOT_KNOWN=1: a returning player, with every story class remembered from earlier companies.
+  const c = newCampaign(seed, process.env.BOT_KNOWN ? ['gunner', 'binder', 'lamplighter'] : []);
   sign(c, c.founder!, DIFF);
   return c;
 }
@@ -184,7 +200,7 @@ export function playCampaign(seed: number) {
     } else run(c, st.id, c.offers[0].id, battles);
   }
   if (process.env.BOT_DEBUG) console.log(c.titheDue, c.members.map((m) => [m.name, m.trait]));
-  return { phase: c.phase, members: c.members.length, ichor: c.ichor, step: currentStep(c), tithe: tithe(c), battles };
+  return { phase: c.phase, members: c.members.length, ichor: c.ichor, step: currentStep(c), tithe: tithe(c), battles, c };
 }
 
 /** Between battles: refill the roster, then patch up the worst hurt, keeping enough for the Tithe. */
@@ -199,7 +215,7 @@ function promoteAll(c: CampaignState) {
   }
 }
 
-function shop(c: CampaignState) {
+export function shop(c: CampaignState) {
   promoteAll(c);
   if (c.phase !== 'gate') return;
   const reserve = currentStep(c)?.kind === 'tithe' ? tithe(c) : 0;
@@ -218,7 +234,11 @@ function shop(c: CampaignState) {
   }
 }
 
-function run(c: CampaignState, id: string, offer: number, battles: { id: string; won: boolean; rounds: number; lost: number }[]) {
+/** How often each class fights and dies, across every battle the bot plays. */
+export const CAUSES: Record<string, number> = {};
+export const DEATHS: Record<string, { fought: number; died: number }> = {};
+
+export function run(c: CampaignState, id: string, offer: number, battles: { id: string; won: boolean; rounds: number; lost: number }[]) {
   const t = takeContract(c, offer);
   if (!t) throw new Error(`could not take ${id} at step ${c.step}`);
   const b = createBattle(t.scenario, t.seed, t.options).state;
@@ -229,6 +249,11 @@ function run(c: CampaignState, id: string, offer: number, battles: { id: string;
     throw new Error(`battle ${id} never ended (seed ${t.seed})`);
   }
   battles.push({ id, won: b.phase === 'won', rounds, lost: before - living(b, 'squad').length });
+  for (const u of b.units) if (u.side === 'squad' && u.kind in SQUAD) {
+    const k = DEATHS[u.kind] ??= { fought: 0, died: 0 };
+    k.fought++;
+    if (u.dead) { k.died++; const ck = u.kind + ':' + (u.deathCause ?? '?'); CAUSES[ck] = (CAUSES[ck] ?? 0) + 1; }
+  }
   finishBattle(c, b);
 }
 

@@ -155,7 +155,11 @@ export function fitScreen(cls: string, head: string, tabs: string[], panes: Pane
 function promotions(c: CampaignState): string {
   const ids = (c.report?.promoted ?? []).map((p) => p.id);
   const ms = c.members.filter((m) => ids.includes(m.id));
-  const open = ms.map(promotionPicker).join('');
+  // One choice at a time, so three promotions at once don't crowd the pane.
+  const waiting = ms.filter((m) => promotionPicker(m));
+  const open = waiting.length
+    ? promotionPicker(waiting[0]) + (waiting.length > 1 ? `<p class="small">Then ${waiting.slice(1).map((m) => esc(m.name.split(' ')[0])).join(' and ')}.</p>` : '')
+    : '';
   const done = ms.filter((m) => !promotionPicker(m)).map((m) => `<p class="promo-done">${rankMark(m)} <b>${esc(m.name)}</b> is ${RANKS[rankOf(m)].name}.</p>`).join('');
   return open || done ? `<h3>Promotion</h3>${done}${open}` : '';
 }
@@ -219,7 +223,7 @@ export function renderReport(el: HTMLElement, c: CampaignState): void {
   const promo = c.members.some((m) => r.promoted?.some((x) => x.id === m.id) && promotionPicker(m));
   const tabs = r.won ? ['Squad', promo ? 'Promotion ●' : 'Pay & debt', 'Ledger', 'The road'] : ['Squad', 'Ledger', 'The road'];
   const foot = `<p class="next-line">${esc(nextLine(c))}</p><button class="btn primary big" type="button" data-onward>${c.phase === 'over' ? 'Read the end' : c.phase === 'complete' ? 'Continue' : 'Back to Lantern Gate'}</button>`;
-  el.innerHTML = fitScreen(`report ${r.won ? '' : 'lost'}`, head, tabs, panes, foot);
+  el.innerHTML = fitScreen(`report ${r.won ? (promo ? 'promoting' : '') : 'lost'}`, head, tabs, panes, foot);
 }
 
 // ---- The briefing before a battle ------------------------------------------------

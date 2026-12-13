@@ -586,6 +586,8 @@ body[data-fit] #gate { flex: 1; min-height: 0; display: flex; flex-direction: co
 .screen-tabs { display: none; }
 /* Report: squad and Ledger, pay and debt, and the road. */
 .screen.report .fit-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'squad pay road' 'ledger debt road'; }
+/* A promotion to choose takes the whole middle column; the debt moves under the road. */
+.screen.report.promoting .fit-body { grid-template-areas: 'squad pay road' 'ledger pay debt'; }
 .screen.report.lost .fit-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: 'squad ledger road'; }
 .screen.report .onward .next { display: none; }
 .screen.report .debt-chart svg { max-height: 70px; }
@@ -708,7 +710,7 @@ body[data-screen='title'] .title-band { height: auto; min-height: 0; }
 .promo-flag { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--bg); background: var(--ichor); border-radius: 3px; padding: 1px 6px; white-space: nowrap; }
 .promo { border: 1px solid var(--ichor); border-radius: 6px; padding: 10px 12px; margin: 10px 0; background: rgba(240, 183, 47, 0.06); }
 .promo p { margin: 0 0 8px; }
-.promo-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.promo-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 .promo-card { display: flex; flex-direction: column; gap: 2px; text-align: left; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; cursor: pointer; }
 .promo-card:hover, .promo-card:focus-visible { border-color: var(--ichor); outline: none; }
 .promo-card b { color: var(--ichor); }
