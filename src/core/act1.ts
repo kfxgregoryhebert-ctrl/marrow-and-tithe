@@ -794,3 +794,155 @@ export const ACT_END = {
     text: 'Down in the Gut, the Church keeps its refinery, its lamplight and its secrets. The Tally goes down with a debt that cannot be paid and a daughter still held at the gate. Act 2 comes in a later build.',
   },
 };
+
+// ---- Gate events ------------------------------------------------------------
+// Small things that happen at Lantern Gate between contracts: now and then on coming back from a battle, each at
+// most once a run. One choice, a small cost or a small help. `{who}` is the member it happens to, `{first}` the
+// founder's first name.
+
+export type GateEventId = 'debtor' | 'brawl' | 'audit' | 'widow' | 'cistern' | 'apprentice' | 'runner' | 'loudNight';
+
+/** What a gate event can look at, to decide whether it happens and who to. */
+export interface GateView {
+  flags: Record<string, boolean>;
+  ichor: number;
+  debt: number;
+  background?: BackgroundId;
+  members: { id: number; name: string; hp: number; maxHp: number; dread: number; quieting: number }[];
+}
+
+export interface GateEffect {
+  /** Ichor gained (or, negative, paid). A choice the company can't pay for is shown but can't be taken. */
+  ichor?: number;
+  /** Marks added to (or taken off) the debt. */
+  debt?: number;
+  trust?: Partial<Record<Faction, number>>;
+  /** Dread for every member (negative steadies them). */
+  dread?: number;
+  /** Dread for the member it happens to, on top. */
+  whoDread?: number;
+  /** HP the member it happens to loses; never below 1. */
+  whoHurt?: number;
+  /** Quieting taken off the member it happens to. */
+  whoCalm?: number;
+  /** Everyone back to full HP. */
+  heal?: boolean;
+  /** A keepsake for the next recruit to carry (+max HP, like the dead's). */
+  relic?: string;
+  /** The Ledger line. */
+  ledger: string;
+}
+
+export interface GateEvent {
+  title: string;
+  /** Whether it can happen now. */
+  when?: (v: GateView) => boolean;
+  /** Who it happens to: anyone, the most Quieted, or the most hurt. None: it happens to the company. */
+  who?: 'anyone' | 'quietest' | 'hurt';
+  text: string[];
+  choices: { label: string; effect: GateEffect; when?: (v: GateView) => boolean }[];
+}
+
+export const GATE_EVENTS: Record<GateEventId, GateEvent> = {
+  debtor: {
+    title: 'A man at the gate',
+    text: [
+      'A man waits by the Tally\'s door with his hat in both hands. Aldo Prentice: his company went down at the Bleeding Steps, and he is the only one who came back up.',
+      'The Church has put the whole of their debt on him. He doesn\'t ask to sign. He asks for enough Ichor to see a physician about his hands, which shake.',
+    ],
+    choices: [
+      { label: 'Give him 2 Ichor', effect: { ichor: -2, dread: -1, ledger: 'The Tally gave 2 Ichor to Aldo Prentice, last of a fallen company. No one said much about it. Everyone slept better.' } },
+      { label: 'Send him to the Church\'s alms-house', effect: { trust: { church: 1 }, ledger: 'The Tally sent Aldo Prentice to the Church\'s alms-house. The Church thanked the company for its obedience.' } },
+      { label: 'Turn him away', effect: { whoDread: 1, ledger: 'The Tally turned Aldo Prentice away. {who} watched him go.' } },
+    ],
+    who: 'anyone',
+  },
+  brawl: {
+    title: 'A fight in the Rib Quarter',
+    who: 'anyone',
+    text: [
+      'Word comes up from the Rib Quarter before dawn: {who} got into it with two of Vell\'s Lanterns over a spilled cup, and Baron Coyle\'s watch has them in the lock-up.',
+      'The watch will let {who} go for a fine. Or they can sit there until the next contract. Or the Tally can go down and make a point.',
+    ],
+    choices: [
+      { label: 'Pay the fine (3 Ichor)', effect: { ichor: -3, ledger: 'The Tally paid the Baron\'s watch 3 Ichor for {who}, after a fight with Vell\'s Lanterns.' } },
+      { label: 'Leave {who} in the lock-up', effect: { whoDread: 2, trust: { barons: 1 }, ledger: '{who} spent two nights in Baron Coyle\'s lock-up. The watch noted the Tally kept to the Baron\'s law.' } },
+      { label: 'Go down and get {who} out', effect: { whoHurt: 2, dread: -1, trust: { barons: -1 }, ledger: 'The Tally went down to the Rib Quarter and took {who} back from the watch. It cost some blood. The company held its head higher after.' } },
+    ],
+  },
+  audit: {
+    title: 'A Church audit',
+    when: (v) => v.debt > 0,
+    text: [
+      'An auditor of the Church sits at the Tally\'s table with three ledgers and a sand-glass. He is checking the company\'s accounts against the Church\'s, as the contract allows, at the company\'s expense.',
+      'He is finding errors. Every one of them is in the Church\'s favour.',
+    ],
+    choices: [
+      { label: 'Let him correct the books', effect: { debt: 15, trust: { church: 1 }, ledger: 'A Church auditor found errors in the Tally\'s books and corrected them: 15 marks on the debt. He praised the company\'s co-operation.' } },
+      { label: 'Ease his hand (3 Ichor)', effect: { ichor: -3, ledger: 'A Church auditor went over the Tally\'s books and found them in order, after 3 Ichor changed hands.' } },
+      { label: 'Check his sums against yours', when: (v) => v.background === 'clerk', effect: { debt: -10, trust: { church: -1 }, ledger: '{first} went through the auditor\'s sums line by line and found his errors instead: 10 marks off the debt. He left without his sand-glass.' } },
+    ],
+  },
+  widow: {
+    title: 'A widow with something to sell',
+    when: (v) => v.ichor >= 1,
+    text: [
+      'A tapper\'s widow comes to the gate with her husband\'s hook wrapped in sacking. He tapped the Ledges for twenty years and fell on his last morning there.',
+      'She wants 2 Ichor for it. Whoever carries a dead man\'s tool, the tappers say, carries a little of his luck.',
+    ],
+    choices: [
+      { label: 'Buy the hook (2 Ichor)', effect: { ichor: -2, relic: 'Tapping hook of a Ledges man', ledger: 'The Tally bought a dead tapper\'s hook from his widow for 2 Ichor. The next to sign will carry it.' } },
+      { label: 'Give her 1 Ichor, and let her keep it', effect: { ichor: -1, trust: { barons: 1 }, ledger: 'The Tally gave a tapper\'s widow 1 Ichor and let her keep her husband\'s hook. The Ledges heard about it.' } },
+      { label: 'Send her on', effect: { ledger: 'A tapper\'s widow tried to sell the Tally her husband\'s hook. The company sent her on.' } },
+    ],
+  },
+  cistern: {
+    title: 'Pilgrims at the cistern',
+    who: 'quietest',
+    when: (v) => v.members.some((m) => m.quieting > 0),
+    text: [
+      'Two Quiet Pilgrims sit by the gate cistern with their bowls of chalk-water. They watch {who} the way a mother watches a child with a fever.',
+      '"We can take a little of the weight," one says. "Only a little. Only if you want it." The Church\'s men at the gate are watching too.',
+    ],
+    choices: [
+      { label: 'Let them ease {who}', effect: { whoCalm: 1, trust: { pilgrims: 1, church: -1 }, ledger: 'Quiet Pilgrims at the cistern took some of the chalk from {who}, and the Church\'s men saw it.' } },
+      { label: 'Report them to the Church', effect: { trust: { church: 1, pilgrims: -1 }, ledger: 'The Tally reported two Quiet Pilgrims at the gate cistern. They were gone by evening, and not by the road.' } },
+      { label: 'Walk past', effect: { ledger: 'Quiet Pilgrims offered to ease {who}\'s chalk. The Tally walked past.' } },
+    ],
+  },
+  apprentice: {
+    title: 'A physician\'s apprentice',
+    when: (v) => v.members.some((m) => m.hp < m.maxHp),
+    who: 'hurt',
+    text: [
+      'A physician\'s apprentice, not yet sworn to the Church, has been seeing to debtors on the quiet for half the price. She looks at {who}\'s wounds and clicks her tongue.',
+      '"Two Ichor for the lot of you. Don\'t tell my master."',
+    ],
+    choices: [
+      { label: 'Pay her (2 Ichor)', effect: { ichor: -2, heal: true, ledger: 'A physician\'s apprentice patched up the whole Tally for 2 Ichor, on the quiet.' } },
+      { label: 'Thank her, and say no', effect: { ledger: 'A physician\'s apprentice offered the Tally cheap care. The company said no.' } },
+    ],
+  },
+  runner: {
+    title: 'The collector\'s runner',
+    when: (v) => v.debt > 0 && v.ichor >= 5,
+    text: [
+      'The Tithe-collector\'s runner, a boy of twelve with a slate, says his master will take Ichor against the debt today at a better rate than the books allow. Today only.',
+      'It is likely true. It is also likely that the collector keeps the difference.',
+    ],
+    choices: [
+      { label: 'Pay 5 Ichor against the debt', effect: { ichor: -5, debt: -20, ledger: 'The Tally paid 5 Ichor to the Tithe-collector\'s runner: 20 marks off the debt, on a slate.' } },
+      { label: 'Send the boy away', effect: { ledger: 'The Tithe-collector\'s runner offered a better rate on the debt. The Tally sent him away.' } },
+    ],
+  },
+  loudNight: {
+    title: 'A loud night',
+    text: [
+      'The Sleeper\'s heart beats loud tonight, loud enough to shake the cups on the table. No one at the gate sleeps. The old hands say it is nothing. The old hands say it every time.',
+    ],
+    choices: [
+      { label: 'Buy the company a round (1 Ichor)', when: (v) => v.ichor >= 1, effect: { ichor: -1, ledger: 'A loud night at the gate. The Tally drank through it on 1 Ichor\'s worth of spirit.' } },
+      { label: 'Sit it out', effect: { dread: 1, ledger: 'A loud night at the gate. The Tally sat it out, and no one slept.' } },
+    ],
+  },
+};

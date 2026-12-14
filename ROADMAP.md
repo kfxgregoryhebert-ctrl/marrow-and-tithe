@@ -20,9 +20,9 @@ The improvement plan agreed with the project lead on 2026-12-14, in order. Tick 
 - [x] The Chalk Mother changes at half health: she calls a Chanter to her side. (Penitents walled her off and doubled the fight's length in bot runs, so a Chanter it is. The altar cracking was left out.)
 - Each checked with the bot and logged in the Combat Rules Sheet.
 
-## 4. Side-job maps and gate events
-- [ ] Side jobs on layouts put together from hand-made pieces (a ledge, a gallery, a pump room).
-- [ ] Occasional gate events between battles (a debtor asking for help, a fight in the Rib Quarter, a Church audit): one choice, a small cost or reward, written in `act1.ts`.
+## 4. Side-job maps and gate events (shipped 2026-12-14)
+- [x] Side jobs on layouts put together from hand-made pieces: four sets (a hollow, a ledge, a gallery, a pump room), each tied to its place and only once the company has fought there; half of side jobs use one.
+- [x] Occasional gate events between battles: eight (a debtor, a fight in the Rib Quarter, a Church audit, a widow's hook, Pilgrims at the cistern, a physician's apprentice, the collector's runner, a loud night), each once a run, in `act1.ts`.
 
 ## 5. Between runs
 - [ ] A Hall of the Fallen on the title screen: every company founded, how far it got, who it lost and how.

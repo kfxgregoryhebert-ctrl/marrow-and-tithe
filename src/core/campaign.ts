@@ -1,10 +1,11 @@
 // The campaign layer: the company between battles, following the Act 1 script in act1.ts.
 // Pure TypeScript, like the rest of src/core. Numbers live in CAMPAIGN below and are
 // recorded in the Combat Rules Sheet's campaign section.
-import { ACT_1, BRANCHES, CLASS_UNLOCKS, EVENTS, JOBS, JOB_GOALS, STORY, STORY_MEMBERS, type BranchId, type EventId, type Faction, type Protected, type Step, type StoryId, type StoryMemberId } from './act1';
+import { GATE_EVENTS, type GateEventId, type GateView, ACT_1, BRANCHES, CLASS_UNLOCKS, EVENTS, JOBS, JOB_GOALS, STORY, STORY_MEMBERS, type BranchId, type EventId, type Faction, type Protected, type Step, type StoryId, type StoryMemberId } from './act1';
 import type { BattleOptions, Scenario } from './battle';
 import { BASE_CLASSES, RULES, SQUAD } from './data';
 import { MAPS, type BattleMap } from './scenarios';
+import { PIECE_SETS, buildLayout, setsOpen } from './pieces';
 import { TRAITS, WOUNDS, mergeMods, type TraitId, type WoundId } from './traits';
 import type { BattleState, Elite, EnemyKind, Objective, Pos, SquadKind, UpgradeId } from './types';
 import { CLASS_UPGRADES, RANKS, RANK_HP, UPGRADES, pendingRank, rankOf, rankReached } from './growth';
@@ -49,9 +50,14 @@ export const CAMPAIGN = {
   /** Ichor tonic cost for a Gutter-Born member. */
   gutterTonicCost: 2,
   orphanBloodDread: 2,
-  /** Striking a member from the Ledger: their debt goes back on the Church's rolls, and this much lands on yours. */
   /** Side work from this many battles fought on has an elite among the enemies. */
   eliteFrom: 4,
+  /** How often side work is on a board put together from pieces rather than a hand-made map. */
+  piecedChance: 0.5,
+  /** Chance that something happens at the gate on coming back from a battle, and the battles between two. */
+  gateEventChance: 0.35,
+  gateEventGap: 2,
+  /** Striking a member from the Ledger: their debt goes back on the Church's rolls, and this much lands on yours. */
   strikeDebt: 20,
   /** Added to that for each rank they reached (Blooded, Hardened): the Church knows what they were worth. */
   strikeDebtPerRank: 10,
@@ -98,7 +104,10 @@ export interface Contract {
   id: number;
   title: string;
   giver: Faction;
+  /** The place's hand-made map; a side job on a pieced board keeps it to say where it is. */
   mapId: string;
+  /** A board put together from pieces for this job, used instead of the hand-made map. */
+  layout?: BattleMap;
   enemies: EnemyKind[];
   reward: number;
   spawnRounds: number[];
@@ -215,6 +224,12 @@ export interface CampaignState {
   keepsake?: KeepsakeId;
   /** The two debtors of each class to choose the first three from, at the start. */
   starters?: Member[];
+  /** Something happening at the gate, waiting on the player's choice; `who` is the member it happens to. */
+  gateEvent?: { id: GateEventId; who?: number } | null;
+  /** Gate events already met this run (each happens once). */
+  gateSeen?: GateEventId[];
+  /** contractsDone when the last gate event happened. */
+  lastGateEvent?: number;
   phase: CampaignPhase;
   rng: number;
   nextId: number;
@@ -754,13 +769,22 @@ export function makeOffers(c: CampaignState): void {
   // Side work happens where the company has been: the open maps, and any story map it has fought on.
   const been = new Set(trailOf(c).map((t) => t.place));
   const maps = MAPS.filter((m) => m.id !== 'spasm-split' && (!m.storyOnly || been.has(placeOfMap(m.id))));
+  const sets = setsOpen((id) => maps.some((m) => m.id === id) || been.has(placeOfMap(id)));
   const kinds: string[] = [];
   c.offers = givers.map((giver) => {
     const jobs = JOBS[giver].filter((j) => !kinds.includes(j.kind));
     const job = pick(c, jobs);
     kinds.push(job.kind);
-    const map = pick(c, maps);
-    maps.splice(maps.indexOf(map), 1);
+    // Half the time a board put together from the pieces of a place the company knows; otherwise a hand-made one.
+    let map: BattleMap;
+    let layout: BattleMap | undefined;
+    if (sets.length && rand(c) < CAMPAIGN.piecedChance) {
+      const set = pick(c, sets);
+      map = layout = buildLayout(set, () => rand(c));
+    } else map = pick(c, maps);
+    // The two jobs are in different places.
+    if (maps.some((m) => m.id === map.id)) maps.splice(maps.findIndex((m) => m.id === map.id), 1);
+    for (let i = sets.length - 1; i >= 0; i--) if (PIECE_SETS[sets[i]].near === map.id) sets.splice(i, 1);
     // The Barons' work brings out their pikes and the Gutter's knives; the Church's, the Pilgrims and what the Wound breeds.
     const pool: EnemyKind[] = giver === 'barons' ? ['pikeman', 'pikeman', 'husk', 'inquisitor', 'knife', 'scab'] : ['husk', 'spitter', 'chanter', 'penitent', 'ringer', 'hound'];
     const spawnKinds: EnemyKind[] = giver === 'barons' ? ['pikeman', 'knife', 'husk'] : ['husk', 'hound', 'chanter'];
@@ -790,6 +814,7 @@ export function makeOffers(c: CampaignState): void {
       title: pick(c, job.titles),
       giver,
       mapId: map.id,
+      ...(layout ? { layout } : {}),
       enemies: Array.from({ length: count }, () => pick(c, pool)),
       // A salvage job pays by the barrel instead.
       reward: job.kind === 'salvage' ? 0 : CAMPAIGN.rewardMin + Math.floor(rand(c) * (CAMPAIGN.rewardMax - CAMPAIGN.rewardMin + 1)),
@@ -853,7 +878,7 @@ export function tithe(c: CampaignState): number {
 
 export function canTakeContract(c: CampaignState): boolean {
   const kind = currentStep(c)?.kind;
-  return c.phase === 'gate' && !c.titheDue && c.members.length > 0 && !waitingPromotion(c) && (kind === 'story' || kind === 'optional' || kind === 'branch');
+  return c.phase === 'gate' && !c.titheDue && !c.gateEvent && c.members.length > 0 && !waitingPromotion(c) && (kind === 'story' || kind === 'optional' || kind === 'branch');
 }
 
 /** A member going into the next battle who has reached a rank and not yet picked its upgrade. */
@@ -1115,9 +1140,14 @@ function closeTithe(c: CampaignState, text: string) {
 
 // ---- Battles ---------------------------------------------------------------
 
+/** The board a contract is fought on: its own pieced board, or the place's hand-made map. */
+export function mapOf(contract: Pick<Contract, 'mapId' | 'layout'>): BattleMap {
+  return contract.layout ?? MAPS.find((m) => m.id === contract.mapId) ?? MAPS[0];
+}
+
 /** Turn a contract into a battle: scenario, the squad's condition, and the Ichor it carries. */
 export function battleFor(c: CampaignState, contract: Contract): { scenario: Scenario; options: BattleOptions } {
-  const map: BattleMap = MAPS.find((m) => m.id === contract.mapId) ?? MAPS[0];
+  const map = mapOf(contract);
   const members = fielded(c, map.squad.length);
   const enemies = [...contract.enemies];
   if (c.shadowed > 0) enemies.push('inquisitor');
@@ -1221,7 +1251,7 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
     if (u.dead) {
       const how = u.deathCause === 'fell' ? 'fell into the Wound' : u.deathCause === 'quiet' ? 'went Quiet' : 'was slain';
       report.fallen.push({ name: m.name, kind: m.kind, how });
-      loseMember(c, m, `${m.name}${rankOf(m) ? `, ${RANKS[rankOf(m)].name},` : ''} ${how}: ${contract.title.toLowerCase()}.`, `${how} at ${(MAPS.find((x) => x.id === contract.mapId)?.name ?? 'the Wound').replace(/^The /, 'the ')}`);
+      loseMember(c, m, `${m.name}${rankOf(m) ? `, ${RANKS[rankOf(m)].name},` : ''} ${how}: ${contract.title.toLowerCase()}.`, `${how} at ${(/^(The|A|An) /.test(mapOf(contract).name) ? mapOf(contract).name.replace(/^(The|A|An) /, (w) => w.toLowerCase()) : mapOf(contract).name)}`);
       continue;
     }
     m.hp = u.hp;
@@ -1300,7 +1330,79 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
   refreshCandidates(c);
   advance(c);
   checkStranded(c);
+  rollGateEvent(c);
   finish();
+}
+
+// ---- Gate events -------------------------------------------------------------
+
+export function gateView(c: CampaignState): GateView {
+  return { flags: c.flags, ichor: c.ichor, debt: c.debt, background: c.background, members: c.members.map(({ id, name, hp, maxHp, dread, quieting }) => ({ id, name, hp, maxHp, dread, quieting })) };
+}
+
+/**
+ * Now and then, back at the gate after a battle, something happens there. Not in the opening, not when the Tithe
+ * or a story scene is waiting, never two close together, and each at most once a run.
+ */
+export function rollGateEvent(c: CampaignState): void {
+  const st = currentStep(c);
+  if (c.phase !== 'gate' || c.titheDue || !c.members.length || !st || !['story', 'optional', 'branch'].includes(st.kind)) return;
+  if (c.contractsDone - (c.lastGateEvent ?? -CAMPAIGN.gateEventGap) < CAMPAIGN.gateEventGap) return;
+  if (rand(c) >= CAMPAIGN.gateEventChance) return;
+  const v = gateView(c);
+  const open = (Object.keys(GATE_EVENTS) as GateEventId[]).filter((id) => !c.gateSeen?.includes(id) && (GATE_EVENTS[id].when?.(v) ?? true));
+  if (!open.length) return;
+  startGateEvent(c, pick(c, open));
+}
+
+/** Put a gate event in front of the player, choosing who it happens to. */
+export function startGateEvent(c: CampaignState, id: GateEventId): void {
+  const ev = GATE_EVENTS[id];
+  let who: Member | undefined;
+  if (ev.who === 'anyone') who = pick(c, c.members);
+  else if (ev.who === 'quietest') who = [...c.members].sort((a, b) => b.quieting - a.quieting)[0];
+  else if (ev.who === 'hurt') who = [...c.members].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+  c.gateEvent = { id, ...(who ? { who: who.id } : {}) };
+  (c.gateSeen ??= []).push(id);
+  c.lastGateEvent = c.contractsDone;
+}
+
+/** A gate event's words with the member's and founder's names in. */
+export function gateWords(c: CampaignState, text: string): string {
+  const who = c.members.find((m) => m.id === c.gateEvent?.who);
+  return text.replace(/\{who\}/g, who?.name.split(' ')[0] ?? 'one of the Tally').replace(/\{first\}/g, c.founder ? firstName(c) : 'The founder');
+}
+
+/** Whether a choice in the current gate event can be taken: its condition holds and the company can pay. */
+export function gateChoiceOpen(c: CampaignState, index: number): boolean {
+  const ev = c.gateEvent && GATE_EVENTS[c.gateEvent.id];
+  const ch = ev?.choices[index];
+  if (!ch) return false;
+  if (ch.when && !ch.when(gateView(c))) return false;
+  return c.ichor + (ch.effect.ichor ?? 0) >= 0;
+}
+
+export function chooseGate(c: CampaignState, index: number): boolean {
+  if (!c.gateEvent || !gateChoiceOpen(c, index)) return false;
+  const e = GATE_EVENTS[c.gateEvent.id].choices[index].effect;
+  const who = c.members.find((m) => m.id === c.gateEvent!.who);
+  c.ichor += e.ichor ?? 0;
+  if (e.debt) {
+    c.debt = Math.max(0, c.debt + e.debt);
+    noteDebt(c, GATE_EVENTS[c.gateEvent.id].title);
+  }
+  for (const [f, n] of Object.entries(e.trust ?? {})) addTrust(c, f as Faction, n);
+  for (const m of c.members) {
+    const d = (e.dread ?? 0) + (m === who ? e.whoDread ?? 0 : 0);
+    m.dread = Math.max(0, Math.min(RULES.maxDread, m.dread + d));
+    if (e.heal) m.hp = m.maxHp;
+  }
+  if (who && e.whoHurt) who.hp = Math.max(1, who.hp - e.whoHurt);
+  if (who && e.whoCalm) who.quieting = Math.max(0, who.quieting - e.whoCalm);
+  if (e.relic) c.relics.push(e.relic);
+  log(c, gateWords(c, e.ledger));
+  c.gateEvent = null;
+  return true;
 }
 
 /** With no one left and nothing to hire with, the company is finished. */

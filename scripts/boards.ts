@@ -1,7 +1,8 @@
 // Renders every battle map's painted board, as it starts and after a few Spasms, to image files for
-// review: `npx vite-node scripts/boards.ts <out-dir>`. Writes one .ppm per board plus index.json.
+// review (and three boards from each set of pieces): `npx vite-node scripts/boards.ts <out-dir>`. Writes one .ppm per board plus index.json.
 import { mkdirSync, writeFileSync } from 'fs';
 import { MAPS } from '../src/core/scenarios';
+import { PIECE_SETS, buildLayout, type PieceSet } from '../src/core/pieces';
 import type { Theme, Tile } from '../src/core/types';
 import { paintBoard } from '../src/view/boardPainter';
 import { PALETTE, toColors } from '../src/view/pixelArt';
@@ -42,6 +43,16 @@ for (const m of MAPS) {
     k++;
   }));
   write(`${m.id}-later`, `${m.name}, after Spasms`, theme, later);
+}
+// A few boards put together from each set's pieces.
+for (const set of Object.keys(PIECE_SETS) as PieceSet[]) {
+  let n = 1;
+  const rand = () => ((n = (n * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+  for (let i = 0; i < 3; i++) {
+    const b = buildLayout(set, rand);
+    const tiles: Tile[][] = b.map.map((row) => [...row].map((ch) => (ch === '#' ? 'wall' : ch === 'O' ? 'pit' : 'floor')));
+    write(`pieced-${set}-${i}`, `${b.name} (pieced ${set})`, b.theme ?? 'flesh', tiles);
+  }
 }
 writeFileSync(`${out}/index.json`, JSON.stringify(index));
 console.log(`${index.length} boards in ${out}`);

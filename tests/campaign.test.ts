@@ -1,6 +1,5 @@
 import { RULES } from '../src/core/data';
 import { ACT_1, EVENTS, STORY, STORY_MEMBERS } from '../src/core/act1';
-import { MAPS } from '../src/core/scenarios';
 import { CLASS_UPGRADES, RANK_HP, UPGRADES, pendingRank, rankOf } from '../src/core/growth';
 import { createBattle, endTurn } from '../src/core/battle';
 import {
@@ -15,6 +14,7 @@ import {
   deferTithe,
   finishBattle,
   makeOffers,
+  mapOf,
   newCampaign,
   skipSetup,
   sign,
@@ -46,8 +46,14 @@ import {
   chooseRoad,
   storyDef,
   eventVars,
+  rollGateEvent,
+  startGateEvent,
+  chooseGate,
+  gateChoiceOpen,
+  gateWords,
   type CampaignState,
 } from '../src/core/campaign';
+import { GATE_EVENTS } from '../src/core/act1';
 import type { BattleState } from '../src/core/types';
 
 /** A new company past the signing (suggested name, Hard), standing at its mother's trade, as before the opening existed. */
@@ -391,7 +397,7 @@ describe('the Ichor economy', () => {
       for (const o of c.offers) {
         expect(o.goal).toBeTruthy();
         seen.add(o.objective?.type ?? 'rout');
-        const map = MAPS.find((m) => m.id === o.mapId)!;
+        const map = mapOf(o);
         // Valves and barrels sit on open floor, never on the squad's start.
         if (o.objective?.type === 'valves' || o.objective?.type === 'salvage')
           for (const t of o.objective.tiles) {
@@ -1006,6 +1012,8 @@ describe('ranks', () => {
 
 /** Pick the first upgrade for anyone with a promotion waiting, so the next battle can be taken. */
 function ready(c: CampaignState): CampaignState {
+  // Gate events have their own tests; here they're waved past unanswered.
+  c.gateEvent = null;
   for (const m of c.members) while (promotionChoices(m).length) promote(c, m.id, promotionChoices(m)[0]);
   return c;
 }
@@ -1127,5 +1135,117 @@ describe('elites', () => {
     // The elite is placed with its extra on the battle's enemy.
     const { scenario } = battleFor(c, c.offers[0]);
     expect(scenario.enemies.filter((e) => e.elite)).toHaveLength(2);
+  });
+});
+
+describe('side work on pieced boards', () => {
+  it('some side jobs come on a board from pieces, fought on that board, in a place the company may work', () => {
+    let pieced = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const c = fresh(seed);
+      makeOffers(c);
+      for (const o of c.offers) {
+        if (!o.layout) continue;
+        pieced++;
+        // Hand-made maps the company has not reached are never the place of a pieced board.
+        expect(['rib-hollow', 'tapping-ledges']).toContain(o.mapId);
+        const { scenario } = battleFor(c, o);
+        expect(scenario.map).toEqual(o.layout.map);
+        expect(scenario.name).toBe(o.layout.name);
+      }
+      expect(c.offers[0].mapId).not.toBe(c.offers[1].mapId);
+    }
+    expect(pieced).toBeGreaterThan(10);
+  });
+});
+
+describe('gate events', () => {
+  /** A company at the gate with its first contract posted. */
+  function atGate(seed = 5): CampaignState {
+    const c = fresh(seed);
+    advanceTo(c, 'story');
+    return c;
+  }
+
+  it('happen now and then on coming back from a battle, never two close together, each once a run', () => {
+    const seen: string[] = [];
+    let any = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const c = atGate(seed);
+      const at: number[] = [];
+      for (let k = 0; k < 8 && c.phase === 'gate'; k++) {
+        c.contractsDone++;
+        c.gateEvent = null;
+        rollGateEvent(c);
+        const ge = c.gateEvent as CampaignState['gateEvent'];
+        if (ge) at.push(c.contractsDone), seen.push(ge.id);
+      }
+      any += at.length;
+      for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(CAMPAIGN.gateEventGap);
+      expect(new Set(c.gateSeen).size).toBe(c.gateSeen?.length ?? 0);
+    }
+    expect(any).toBeGreaterThan(20);
+    expect(new Set(seen).size).toBeGreaterThan(4);
+  });
+
+  it('never during the Tithe or a story scene, and the next contract waits for the choice', () => {
+    const c = atGate();
+    c.titheDue = true;
+    for (let i = 0; i < 30; i++) rollGateEvent(c);
+    expect(c.gateEvent).toBeFalsy();
+    c.titheDue = false;
+    startGateEvent(c, 'debtor');
+    expect(canTakeContract(c)).toBe(false);
+    chooseGate(c, 2);
+    expect(canTakeContract(c)).toBe(true);
+  });
+
+  it('a gift costs Ichor and steadies everyone; a choice the company cannot pay for cannot be taken', () => {
+    const c = atGate();
+    for (const m of c.members) m.dread = 2;
+    c.ichor = 1;
+    startGateEvent(c, 'debtor');
+    expect(gateChoiceOpen(c, 0)).toBe(false);
+    expect(chooseGate(c, 0)).toBe(false);
+    c.ichor = 5;
+    expect(chooseGate(c, 0)).toBe(true);
+    expect(c.ichor).toBe(3);
+    expect(c.members.every((m) => m.dread === 1)).toBe(true);
+    expect(c.ledger[0].text).toContain('Aldo Prentice');
+    expect(c.gateEvent).toBeNull();
+  });
+
+  it('a fight costs blood but never a life; names go into the words', () => {
+    const c = atGate();
+    startGateEvent(c, 'brawl');
+    const who = c.members.find((m) => m.id === c.gateEvent!.who)!;
+    who.hp = 2;
+    expect(gateWords(c, GATE_EVENTS.brawl.text[0])).toContain(who.name.split(' ')[0]);
+    chooseGate(c, 2);
+    expect(who.hp).toBe(1);
+    expect(c.ledger[0].text).toContain(who.name.split(' ')[0]);
+  });
+
+  it('only a founder who kept accounts can check the auditor\'s sums', () => {
+    const c = atGate();
+    startGateEvent(c, 'audit');
+    expect(gateChoiceOpen(c, 2)).toBe(false);
+    c.background = 'clerk';
+    const before = c.debt;
+    expect(chooseGate(c, 2)).toBe(true);
+    expect(c.debt).toBe(before - 10);
+  });
+
+  it('the Pilgrims ease the most Quieted member; the widow\'s hook waits for the next recruit', () => {
+    const c = atGate();
+    c.members[1].quieting = 2;
+    startGateEvent(c, 'cistern');
+    expect(c.gateEvent!.who).toBe(c.members[1].id);
+    chooseGate(c, 0);
+    expect(c.members[1].quieting).toBe(1);
+    c.ichor = 5;
+    startGateEvent(c, 'widow');
+    chooseGate(c, 0);
+    expect(c.relics).toContain('Tapping hook of a Ledges man');
   });
 });

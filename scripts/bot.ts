@@ -3,7 +3,7 @@
 // resulting board, and takes the best, until nothing improves. Then it ends the turn.
 // Run with: npx vite-node scripts/bot.ts [games]
 import { UPGRADES } from '../src/core/growth';
-import { EVENTS, STORY, type StoryId } from '../src/core/act1';
+import { EVENTS, GATE_EVENTS, STORY, type StoryId } from '../src/core/act1';
 import { barrelsLeft, objectiveInReach, abilityTargets, cloneState, createBattle, endTurn, moveTargets, performAbility, performMove } from '../src/core/battle';
 import { dist, living } from '../src/core/board';
 import {
@@ -28,6 +28,8 @@ import {
   takeContract,
   tithe,
   type CampaignState,
+  chooseGate,
+  gateChoiceOpen,
 } from '../src/core/campaign';
 import { ABILITIES, RULES, SQUAD } from '../src/core/data';
 import type { AbilityId, BattleState, Pos, SquadKind } from '../src/core/types';
@@ -184,6 +186,11 @@ export function playCampaign(seed: number) {
   for (let guard = 0; guard < 80 && c.phase !== 'over' && c.phase !== 'complete'; guard++) {
     const st = currentStep(c);
     if (!st) break;
+    // Something at the gate: any choice the company can afford.
+    if (c.gateEvent) {
+      const open = GATE_EVENTS[c.gateEvent.id].choices.map((_, i) => i).filter((i) => gateChoiceOpen(c, i));
+      chooseGate(c, open[Math.floor(rand(c) * open.length)]);
+    }
     shop(c);
     if (st.kind === 'setup') pickStarters(c, c.starters!.filter(() => rand(c) < 0.5).map((m) => m.id));
     else if (st.kind === 'event') {
@@ -285,6 +292,7 @@ function storyRates(games: number) {
       // Walk to the step with winning shortcuts, so the squad arrives fresh.
       for (let guard = 0; guard < 80; guard++) {
         const st = currentStep(c)!;
+        c.gateEvent = null;
         if (st.kind === 'story' && st.id === id) break;
         if (st.kind === 'branch' && c.offers.some((o) => o.story === id)) break;
         if (st.kind === 'setup') pickStarters(c, []);

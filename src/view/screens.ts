@@ -3,9 +3,8 @@
 import { ACT_1, BRANCHES, EVENTS, STORY, type Step } from '../core/act1';
 import { RANKS, rankOf } from '../core/growth';
 import { promotionPicker, rankMark } from './ranks';
-import { waitingPromotion, CAMPAIGN, battleIchor, debtPaid, jobRate, battleInterest, canTakeContract, chapterOf, currentStep, fielded, storyDef, tithe, type CampaignState, type Contract } from '../core/campaign';
+import { waitingPromotion, mapOf, CAMPAIGN, battleIchor, debtPaid, jobRate, battleInterest, canTakeContract, chapterOf, currentStep, fielded, storyDef, tithe, type CampaignState, type Contract } from '../core/campaign';
 import { ELITE_HP, ELITES, ENEMIES, RULES, SQUAD } from '../core/data';
-import { MAPS } from '../core/scenarios';
 import type { EnemyKind } from '../core/types';
 import { spriteUrl } from './pixelArt';
 import { limbMap } from './limbMap';
@@ -230,7 +229,7 @@ export function renderReport(el: HTMLElement, c: CampaignState): void {
 
 export function renderBriefing(el: HTMLElement, c: CampaignState, o: Contract, mapThumb: string): void {
   glossPage();
-  const map = MAPS.find((m) => m.id === o.mapId) ?? MAPS[0];
+  const map = mapOf(o);
   const story = o.story ? storyDef(c, o.story) : null;
   const road = o.road ? BRANCHES[o.road.branch].roads[o.road.index] : null;
   const counts = new Map<EnemyKind, number>();

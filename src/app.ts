@@ -1,12 +1,11 @@
 // The app: one company (campaign) moving between Lantern Gate and battles.
 // Saves to the browser after every change so a reload picks up where you left off.
-import { promote, dismissReport, pickStarters, sign, choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, strikeFromLedger, recruit, skipOptional, takeContract, tonic, type CampaignState } from './core/campaign';
+import { promote, dismissReport, pickStarters, sign, choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, strikeFromLedger, recruit, skipOptional, takeContract, tonic, mapOf, chooseGate, type CampaignState } from './core/campaign';
 import type { BattleState, SquadKind, UpgradeId } from './core/types';
 import { TRAITS, WOUNDS, type WoundId } from './core/traits';
 import type { Controller } from './view/controller';
 import { gateStatus, mapThumb, renderGate } from './view/gate';
 import { renderBriefing, renderReport } from './view/screens';
-import { MAPS } from './core/scenarios';
 import { STORY } from './core/act1';
 import { renderTitle } from './view/title';
 import { Guide } from './view/guide';
@@ -218,7 +217,7 @@ export class App {
     const brief = this.briefing !== null ? c.offers.find((o) => o.id === this.briefing) : undefined;
     if (!brief) this.briefing = null;
     if (c.report) renderReport($('gate'), c);
-    else if (brief) renderBriefing($('gate'), c, brief, mapThumb(MAPS.find((m) => m.id === brief.mapId) ?? MAPS[0], brief));
+    else if (brief) renderBriefing($('gate'), c, brief, mapThumb(mapOf(brief), brief));
     else renderGate($('gate'), c, this.gateNotice);
     // Pages built to fit the window (report, briefing, a scene, the end) turn off page scrolling.
     document.body.toggleAttribute('data-fit', !!$('gate').querySelector('.screen.fit'));
@@ -384,7 +383,7 @@ export class App {
       sound.play('ui');
       return;
     }
-    sound.play(d.tonic || d.treat || d.tithe === 'ichor' ? 'ichor' : d.choice !== undefined || d.contract ? 'page' : 'ui');
+    sound.play(d.tonic || d.treat || d.tithe === 'ichor' ? 'ichor' : d.choice !== undefined || d.gateChoice !== undefined || d.contract ? 'page' : 'ui');
     // Abandoning asks first, in the page itself (browser confirm dialogs are blocked here).
     const confirmBox = $('gate').querySelector<HTMLElement>('.abandon .confirm');
     if (d.abandon !== undefined && confirmBox) {
@@ -442,6 +441,7 @@ export class App {
     }
     else if (d.treat) treatWound(c, Number(d.treat), d.wound as WoundId);
     else if (d.choice !== undefined) choose(c, Number(d.choice));
+    else if (d.gateChoice !== undefined) chooseGate(c, Number(d.gateChoice));
     else if (d.skip !== undefined) skipOptional(c);
     else if (d.road !== undefined) chooseRoad(c, Number(d.road));
     else if (d.squad) {

@@ -1,6 +1,6 @@
 // Lantern Gate: the company, the contracts on offer, the Tithe and the Ledger. Plain DOM.
-import { ACT_END, BRANCHES, EVENTS, TITHE_SCENE } from '../core/act1';
-import { cantStrike, strikeTerms, type Leaving, waitingPromotion, treatCost, recruitCost, relicHp, currentSetup, CAMPAIGN, FACTION_NAMES, battleInterest, canTakeContract, chapterOf, eventVars, charterSeals, storyDef, currentBranch, nessLine, currentEvent, currentStep, fielded, recapLines, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
+import { ACT_END, BRANCHES, EVENTS, GATE_EVENTS, TITHE_SCENE, type GateEffect } from '../core/act1';
+import { cantStrike, mapOf, gateChoiceOpen, gateWords, strikeTerms, type Leaving, waitingPromotion, treatCost, recruitCost, relicHp, currentSetup, CAMPAIGN, FACTION_NAMES, battleInterest, canTakeContract, chapterOf, eventVars, charterSeals, storyDef, currentBranch, nessLine, currentEvent, currentStep, fielded, recapLines, tithe, tonicCost, trustWords, type CampaignState, type Contract, type Member } from '../core/campaign';
 import { TRAITS, WOUNDS } from '../core/traits';
 import { Grid, gridUrl, spriteUrl } from './pixelArt';
 import { ICONS } from './icons';
@@ -14,7 +14,7 @@ import { BACKGROUNDS, DIFFICULTIES, KEEPSAKES, NAME_MAX, type Difficulty } from 
 import { limbMap } from './limbMap';
 import { BASE_CLASSES, ENEMIES, RULES, SQUAD } from '../core/data';
 import { promotionPicker, rankLine, rankMark } from './ranks';
-import { MAPS, type BattleMap } from '../core/scenarios';
+import type { BattleMap } from '../core/scenarios';
 import type { EnemyKind, SquadKind } from '../core/types';
 import { RANKS } from '../core/growth';
 
@@ -193,7 +193,7 @@ function goingLine(c: CampaignState): string {
 }
 
 function contractCard(c: CampaignState, o: Contract): string {
-  const map = MAPS.find((m) => m.id === o.mapId) ?? MAPS[0];
+  const map = mapOf(o);
   const can = canTakeContract(c);
   const story = o.story ? storyDef(c, o.story) : null;
   const road = o.road ? BRANCHES[o.road.branch].roads[o.road.index] : null;
@@ -402,6 +402,42 @@ function scenePage(c: CampaignState): string {
   return fitScreen('scene-fit', head, [], [{ tab: 0, area: 'auto', cls: 'event', html: body }], foot);
 }
 
+/** What a gate choice will do, in a few words: what it costs, and what it does to whom. Trust is left to the Ledger. */
+function gateNote(c: CampaignState, e: GateEffect, open: boolean): string {
+  const who = gateWords(c, '{who}');
+  const bits: string[] = [];
+  if (e.ichor) bits.push(`${e.ichor > 0 ? '+' : '−'}${Math.abs(e.ichor)} Ichor`);
+  if (e.debt) bits.push(`${e.debt > 0 ? '+' : '−'}${Math.abs(e.debt)} marks of debt`);
+  if (e.heal) bits.push('everyone back to full health');
+  if (e.dread) bits.push(`everyone ${e.dread > 0 ? '+' : '−'}${Math.abs(e.dread)} Dread`);
+  if (e.whoDread) bits.push(`${who} +${e.whoDread} Dread`);
+  if (e.whoHurt) bits.push(`${who} −${e.whoHurt} HP`);
+  if (e.whoCalm) bits.push(`${who} −${e.whoCalm} Quieting`);
+  if (e.relic) bits.push(`the next recruit carries it: +${relicHp(c)} max HP`);
+  if (!open && e.ichor) bits.push('not enough Ichor');
+  return bits.length ? `<small>${esc(bits.join(' · '))}</small>` : '';
+}
+
+/** Something happening at the gate between contracts: a page to itself, one choice. */
+function gateEventPage(c: CampaignState): string {
+  const g = c.gateEvent!;
+  const ev = GATE_EVENTS[g.id];
+  const who = c.members.find((m) => m.id === g.who);
+  const head = `<p class="kicker">Lantern Gate · between contracts · Day ${c.day}</p><p class="purse-line"><span><b>${c.ichor}</b> Ichor</span><span><b>${c.debt}</b> marks owed</span><span>Day <b>${c.day}</b></span></p>`;
+  const heading = who
+    ? `<div class="who-row scene-who"><img class="portrait face" src="${spriteUrl(who.kind)}" alt="" width="64" height="64"><div><h3>${esc(ev.title)}</h3><p class="note">${esc(who.name)}, ${esc(SQUAD[who.kind].name)}</p></div></div>`
+    : `<h3>${esc(ev.title)}</h3>`;
+  const body = `${heading}${ev.text.map((p) => `<p>${gloss(gateWords(c, p))}</p>`).join('')}`;
+  const foot = `<div class="choices">${ev.choices
+    .map((ch, i) => {
+      if (ch.when && !ch.when({ flags: c.flags, ichor: c.ichor, debt: c.debt, background: c.background, members: c.members })) return '';
+      const open = gateChoiceOpen(c, i);
+      return `<button class="btn choice" type="button" data-gate-choice="${i}" ${open ? '' : 'disabled'}><span>${esc(gateWords(c, ch.label))}</span>${gateNote(c, ch.effect, open)}</button>`;
+    })
+    .join('')}</div>`;
+  return fitScreen('scene-fit gate-event', head, [], [{ tab: 0, area: 'auto', cls: 'event', html: body }], foot);
+}
+
 function optionalSection(c: CampaignState): string {
   return `<p class="lead">${gloss(`Two jobs are posted at the gate, one from the Church and one from the Barons. Take one, or press on. Work pays Ichor and earns the giver's trust, but the extra days add ${CAMPAIGN.optionalInterest} marks of interest to the debt.`)}</p>
     ${c.offers.map((o) => contractCard(c, o)).join('')}
@@ -542,6 +578,10 @@ export function renderGate(el: HTMLElement, c: CampaignState, notice = ''): void
   }
   if (currentEvent(c)) {
     el.innerHTML = scenePage(c);
+    return;
+  }
+  if (c.gateEvent) {
+    el.innerHTML = gateEventPage(c);
     return;
   }
   const open = Math.max(0, CAMPAIGN.rosterSize - c.members.length);
