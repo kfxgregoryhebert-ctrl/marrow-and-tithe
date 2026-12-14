@@ -5,6 +5,7 @@ import { RANKS, UPGRADES } from '../core/growth';
 import { rankMark } from './ranks';
 import { ABILITIES, ELITE_HP, ELITES, ENEMIES, NEUTRALS, RULES, SQUAD, unitName } from '../core/data';
 import { bossOf, enemiesRemaining } from '../core/battle';
+import { openPause } from './pause';
 import { abilityCost, abilityTargets, canEmpower, disengagers } from '../core/battle';
 import type { BattleState, EnemyKind, GameEvent, NeutralKind, Pos, SquadKind, Unit } from '../core/types';
 import { isHeavy } from '../core/effects';
@@ -63,8 +64,8 @@ export function bindPanel(ctl: Controller): void {
     }
     else if (k === 't') ctl.toggleZone();
     else if (k === 'escape') {
-      document.body.classList.remove('info-open');
-      ctl.cancel();
+      if (document.body.classList.contains('info-open')) return document.body.classList.remove('info-open');
+      if (!ctl.cancel()) openPause();
     }
     else if (k === 'enter') {
       e.preventDefault();

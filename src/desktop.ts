@@ -51,3 +51,34 @@ export function reportDeeds(ids: string[]): void {
     tauri.core.invoke('unlock_achievement', { id }).catch(() => reported.delete(id));
   }
 }
+
+/** Open the saves folder in the system's file browser (desktop only). */
+export function openSavesFolder(): void {
+  void tauri?.core.invoke('open_saves_folder').catch(() => {});
+}
+
+/** Quit to the desktop (desktop only; a browser tab can't close itself). */
+export function quitGame(): void {
+  void tauri?.core.invoke('quit');
+}
+
+/** Whether the game fills the screen: the window on the desktop, the page in a browser. */
+export async function isFullscreen(): Promise<boolean> {
+  if (tauri) return tauri.core.invoke<boolean>('is_fullscreen').catch(() => false);
+  return !!document.fullscreenElement;
+}
+
+/** Fill the screen, or stop: the whole window on the desktop, the page in a browser. */
+export async function toggleFullscreen(): Promise<boolean> {
+  if (tauri) return tauri.core.invoke<boolean>('toggle_fullscreen').catch(() => false);
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    /* not allowed here (an embedded viewer): nothing to do */
+  }
+  return !!document.fullscreenElement;
+}
+
+/** Whether filling the screen is possible here. */
+export const canFullscreen = (): boolean => !!tauri || !!document.fullscreenEnabled;

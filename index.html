@@ -16,8 +16,8 @@
         </div>
         <div class="hdr-right">
           <div class="status" id="status"></div>
-          <div class="hdr-ctl"><button class="link" type="button" id="settings-btn" data-open-settings>Settings</button><button class="link" type="button" id="help-btn">How to play</button><button class="link" type="button" id="menu-btn">Title screen</button></div>
-          <button class="link menu-toggle" type="button" id="hdr-menu" aria-expanded="false">Menu</button>
+          <div class="hdr-ctl"><button class="btn small menu-btn" type="button" id="pause-btn" aria-haspopup="dialog">Menu <kbd>Esc</kbd></button></div>
+          <span hidden><button type="button" id="settings-btn" data-open-settings>Settings</button><button type="button" id="help-btn">How to play</button><button type="button" id="menu-btn">Title screen</button></span>
         </div>
       </div>
       <section id="title" class="title" hidden></section>
@@ -52,6 +52,7 @@
       <div class="help-back" id="help-back"></div>
       <div class="settings-back" id="settings-back"></div>
       <section class="settings" id="settings" role="dialog" aria-modal="true" aria-label="Settings" hidden></section>
+      <section class="pause" id="pause" role="dialog" aria-modal="true" aria-label="Menu" hidden></section>
       <section class="help" id="help">
         <button class="btn small help-close" type="button" id="help-close">Close</button>
         <h2>How a round works</h2>

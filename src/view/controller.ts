@@ -178,11 +178,16 @@ export class Controller {
   }
 
   /** Back out of aiming: first the tap's forecast, then the ability, back to Move. */
-  cancel() {
-    if (this.busy) return;
+  /** Back out of an aim or an ability. False when there was nothing to back out of. */
+  cancel(): boolean {
+    if (this.busy) return true;
+    let did = true;
     if (this.armed) this.disarm();
     else if (this.mode && this.mode !== 'move') this.mode = 'move';
+    else if (this.power) this.power = false;
+    else did = false;
     this.changed();
+    return did;
   }
 
   async clickTile(p: Pos, touch = false) {

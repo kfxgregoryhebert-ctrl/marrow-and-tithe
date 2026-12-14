@@ -541,9 +541,6 @@ body.help-open { overflow: hidden; }
   body[data-screen='battle'] .status { font-size: 13px; gap: 0 10px; justify-content: flex-end; }
   body[data-screen='battle'] .status .note { display: none; }
   body[data-screen='battle'] .status .objective { flex-basis: 100%; justify-content: flex-end; }
-  body[data-screen='battle'] .menu-toggle { display: inline-block; }
-  body[data-screen='battle'] .hdr-ctl { display: none; }
-  body[data-screen='battle'] .site-head.menu-open .hdr-ctl { display: flex; position: absolute; z-index: 40; right: 8px; top: 52px; flex-direction: column; align-items: flex-end; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6); }
   body[data-screen='battle'] .game { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 6px; }
   body[data-screen='battle'] .panel { background: none; border: 0; padding: 0; gap: 6px; overflow: visible; }
   body[data-screen='battle'] .tab { min-height: 38px; padding: 4px; }
@@ -653,9 +650,6 @@ body[data-fit] #gate { flex: 1; min-height: 0; display: flex; flex-direction: co
   body[data-fit] .wrap > .site-head h1 { font-size: 20px; white-space: nowrap; }
   body[data-fit] .wrap > .site-head .sub { font-size: 12px; }
   body[data-fit] .hdr-right { display: grid; justify-items: end; gap: 2px; }
-  body[data-fit] .menu-toggle { display: inline-block; }
-  body[data-fit] .hdr-ctl { display: none; }
-  body[data-fit] .site-head.menu-open .hdr-ctl { display: flex; position: absolute; z-index: 40; right: 8px; top: 44px; flex-direction: column; align-items: flex-end; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6); }
   .screen.fit { gap: 8px; }
   .screen.fit .screen-head h2 { font-size: 26px; }
   .screen.fit .screen-head .intro { font-size: 14px; line-height: 1.45; max-height: 22vh; overflow-y: auto; }
@@ -931,3 +925,47 @@ body.pad :focus { outline: 3px solid var(--ichor); outline-offset: 2px; }
 .act.burn { border-style: dashed; border-color: color-mix(in srgb, var(--ichor) 55%, transparent); }
 .act.burn.on { background: color-mix(in srgb, var(--ichor) 18%, var(--panel)); border-style: solid; border-color: var(--ichor); }
 .chip.burn.on { background: color-mix(in srgb, var(--ichor) 30%, transparent); }
+
+/* A game, not a page: no selecting text or dragging pictures, no rubber-band scrolling, dark thin
+   scrollbars, a pixel pointer, and each screen fading in. */
+body { -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }
+img { -webkit-user-drag: none; }
+html { scrollbar-width: thin; scrollbar-color: #4a3a32 transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #4a3a32; border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: #6a5446; background-clip: padding-box; }
+@media (pointer: fine) {
+  html, body, canvas { cursor: url('./assets/cursor.png') 0 0, default; }
+  button:not(:disabled), summary, a[href], [data-place], label, select, .seg button { cursor: url('./assets/cursor-hand.png') 8 0, pointer; }
+  input[type=text], input:not([type]), textarea { cursor: text; }
+}
+.wrap.screen-in { animation: screen-in 0.28s ease-out; }
+@keyframes screen-in { from { opacity: 0; } to { opacity: 1; } }
+body.reduce-motion .wrap.screen-in { animation: none; }
+/* The game's menu (Esc). */
+.pause { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(10, 6, 5, 0.72); backdrop-filter: blur(2px); }
+.pause[hidden] { display: none; }
+.pause-card { width: min(360px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 22px 22px 18px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7); text-align: center; }
+.pause-card h2 { font: 600 34px/1 'Grenze Gotisch', serif; margin: 0 0 4px; }
+.pause-card .note { margin: 0 0 16px; }
+.pause-list { display: grid; gap: 8px; }
+.pause-list .btn { width: 100%; justify-content: center; }
+.menu-btn kbd { margin-left: 6px; }
+@media (pointer: coarse) { .menu-btn kbd { display: none; } }
+/* Save slots. */
+.slot { border: 1px solid var(--line); border-radius: 8px; padding: 14px; background: var(--panel); display: grid; gap: 10px; align-content: start; }
+.slot.empty { border-style: dashed; }
+.slot.done { opacity: 0.85; }
+.slot header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.slot h3 { margin: 0; font: 600 24px/1.05 'Grenze Gotisch', serif; }
+.slot p { margin: 0; }
+.slot-squad { display: flex; gap: 4px; }
+.slot-squad img { image-rendering: pixelated; }
+/* The desktop game's opening moment. */
+.splash { position: fixed; inset: 0; z-index: 200; background: #0c0807; display: grid; place-content: center; text-align: center; gap: 10px; animation: splash-in 0.9s ease-out; transition: opacity 0.4s ease-in; }
+.splash.out { opacity: 0; pointer-events: none; }
+.splash-name { font: 600 clamp(44px, 8vw, 96px)/1 'Grenze Gotisch', serif; color: #efe4cf; text-shadow: 0 0 30px rgba(240, 183, 47, 0.25); }
+.splash-sub { color: #a08f82; letter-spacing: 0.04em; }
+@keyframes splash-in { from { opacity: 0; } to { opacity: 1; } }

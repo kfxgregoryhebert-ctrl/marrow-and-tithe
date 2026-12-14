@@ -60,6 +60,38 @@ fn remove_key(app: tauri::AppHandle, key: String) -> Result<(), String> {
     }
 }
 
+/// Open the saves folder in the system's file browser.
+#[tauri::command]
+fn open_saves_folder(app: tauri::AppHandle) -> Result<(), String> {
+    let dir = saves_dir(&app)?;
+    #[cfg(target_os = "windows")]
+    let cmd = "explorer";
+    #[cfg(target_os = "macos")]
+    let cmd = "open";
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let cmd = "xdg-open";
+    std::process::Command::new(cmd).arg(dir).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// Fullscreen on or off for the game's window; returns whether it is fullscreen now.
+#[tauri::command]
+fn toggle_fullscreen(window: tauri::WebviewWindow) -> Result<bool, String> {
+    let on = !window.is_fullscreen().map_err(|e| e.to_string())?;
+    window.set_fullscreen(on).map_err(|e| e.to_string())?;
+    Ok(on)
+}
+
+#[tauri::command]
+fn is_fullscreen(window: tauri::WebviewWindow) -> bool {
+    window.is_fullscreen().unwrap_or(false)
+}
+
+/// Quit to the desktop (the game saves as it goes, so there is nothing to write first).
+#[tauri::command]
+fn quit(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 /// Where the saves are, for the Settings page.
 #[tauri::command]
 fn saves_path(app: tauri::AppHandle) -> Result<String, String> {
@@ -116,11 +148,11 @@ fn unlock_achievement(app: tauri::AppHandle, id: String) -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default();
+    let builder = tauri::Builder::default().plugin(tauri_plugin_window_state::Builder::default().build());
     #[cfg(feature = "steam")]
     let builder = builder.manage(steam::start());
     builder
-        .invoke_handler(tauri::generate_handler![load_all, save_key, remove_key, saves_path, unlock_achievement])
+        .invoke_handler(tauri::generate_handler![load_all, save_key, remove_key, saves_path, open_saves_folder, toggle_fullscreen, is_fullscreen, quit, unlock_achievement])
         .run(tauri::generate_context!())
         .expect("error while running Marrow & Tithe");
 }

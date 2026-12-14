@@ -11,6 +11,9 @@ import { renderTitle } from './view/title';
 import { fallenToCarry, hallEntry, unlocksFrom, type HallOutcome } from './core/hall';
 import { loadHall, noteInHall } from './hallStore';
 import { hallPage } from './view/hall';
+import { slotsPage } from './view/slots';
+import { quitGame } from './desktop';
+import { allSlots, clearSlot, firstEmpty, lastSlot, readSlot, writeSlot } from './slots';
 import { Guide } from './view/guide';
 import { suggestName, type Difficulty } from './core/opening';
 import { battleTip, markTip } from './view/tips';
@@ -18,13 +21,14 @@ import { glossaryList } from './view/glossary';
 import { ending as endingOf, playAftermath } from './view/aftermath';
 import { loadSettings, saveSettings, sound } from './audio';
 
-const SAVE_KEY = 'marrow-and-tithe/save-v5';
 
 export interface SaveData {
   campaign: CampaignState;
   battle?: BattleState;
   battleLog?: string[];
   battleName?: string;
+  /** When it was written (ms since 1970), for the slot list. */
+  savedAt?: number;
 }
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -86,13 +90,11 @@ export class App {
     return !!d && typeof d === 'object' && 'campaign' in d;
   }
 
-  private load(): SaveData | null {
-    try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      return raw ? (JSON.parse(raw) as SaveData) : null;
-    } catch {
-      return null;
-    }
+  /** Which save slot the company in play lives in. */
+  private slot = lastSlot();
+
+  private load(n = this.slot): SaveData | null {
+    return readSlot(n);
   }
 
   /** Write this company's line in the Hall of the Fallen, once it has been signed. */
@@ -103,9 +105,8 @@ export class App {
     noteInHall(hallEntry(c, Date.now(), outcome));
   }
 
-  /** A new company, starting with whatever earlier ones have opened. The one in play, if unfinished, is abandoned. */
+  /** A new company, starting with whatever earlier ones have opened. */
   private freshCompany(): CampaignState {
-    if (this.campaign && this.campaign.phase !== 'over' && this.campaign.phase !== 'complete') this.noteHall('abandoned');
     const hall = loadHall();
     return newCampaign(Date.now() % 2147483646, knownClasses(), unlocksFrom(hall), fallenToCarry(hall));
   }
@@ -119,22 +120,14 @@ export class App {
   /** Play a company read from a file: it replaces the one kept in this browser. */
   openSave(data: SaveData) {
     this.campaign = data.campaign;
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
-    } catch {
-      /* storage unavailable: the company plays for this visit only */
-    }
+    writeSlot(this.slot, data);
     this.resume(data);
   }
 
   private save() {
     rememberClasses(this.campaign);
     this.noteHall();
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(this.snapshot()));
-    } catch {
-      /* storage unavailable: the game still runs, it just won't resume after a reload */
-    }
+    writeSlot(this.slot, this.snapshot());
   }
 
   showTitle() {
@@ -142,8 +135,9 @@ export class App {
     document.body.classList.remove('hall-open');
     sound.setScore('gate');
     document.body.removeAttribute('data-fit');
+    this.slot = lastSlot();
     const saved = this.load();
-    renderTitle($('title'), saved?.campaign ?? null, loadHall().length);
+    renderTitle($('title'), saved?.campaign ?? null, loadHall().length, allSlots().filter((x) => x.data).length);
     window.scrollTo({ top: 0 });
   }
 
@@ -154,6 +148,23 @@ export class App {
     const d = t.dataset;
     const confirmBox = $('title').querySelector<HTMLElement>('.confirm');
     if (d.continue !== undefined) this.resume();
+    else if (d.slots !== undefined) this.showSlots(false);
+    else if (d.quit !== undefined) quitGame();
+    else if (d.slotPlay !== undefined) {
+      this.slot = Number(d.slotPlay);
+      this.campaign = undefined as unknown as CampaignState;
+      this.resume();
+    } else if (d.slotNew !== undefined) this.startNew(Number(d.slotNew));
+    else if (d.slotAsk !== undefined) this.showSlots(this.slotsReplacing, Number(d.slotAsk));
+    else if (d.slotNo !== undefined) this.showSlots(this.slotsReplacing);
+    else if (d.slotClear !== undefined) {
+      this.abandonSlot(Number(d.slotClear));
+      clearSlot(Number(d.slotClear));
+      this.showSlots(false);
+    } else if (d.slotReplace !== undefined) {
+      this.abandonSlot(Number(d.slotReplace));
+      this.startNew(Number(d.slotReplace));
+    }
     else if (d.help !== undefined) document.getElementById('help-btn')?.click();
     else if (d.hall !== undefined) {
       document.body.classList.add('hall-open');
@@ -161,19 +172,31 @@ export class App {
       window.scrollTo({ top: 0 });
     } else if (d.hallBack !== undefined) this.showTitle();
     else if (d.newrun !== undefined) {
-      const saved = this.load();
-      if (saved && saved.campaign.phase !== 'over' && saved.campaign.phase !== 'complete' && confirmBox) confirmBox.hidden = false;
-      else this.startNew();
-    } else if (d.newrunYes !== undefined) this.startNew();
-    else if (d.newrunNo !== undefined && confirmBox) confirmBox.hidden = true;
+      // A new company goes into an empty slot; with all three full, the player picks one to give up.
+      const empty = firstEmpty();
+      if (empty) this.startNew(empty);
+      else this.showSlots(true);
+    }
+    void confirmBox;
   }
 
-  private startNew() {
-    // From the title the company kept in this browser may not be loaded yet; it is the one being left behind.
-    if (!this.campaign) {
-      const saved = this.load();
-      if (saved) this.campaign = saved.campaign;
-    }
+  private slotsReplacing = false;
+
+  /** The three slots, from the title: play one, clear one, or (all full) choose one to replace. */
+  private showSlots(replacing: boolean, asking?: number) {
+    this.slotsReplacing = replacing;
+    document.body.classList.add('hall-open');
+    $('title').innerHTML = slotsPage(allSlots(), replacing, asking);
+  }
+
+  /** A company given up unfinished goes into the Hall as abandoned. */
+  private abandonSlot(n: number) {
+    const c = readSlot(n)?.campaign;
+    if (c && c.phase !== 'over' && c.phase !== 'complete' && c.founder) noteInHall(hallEntry(c, Date.now(), 'abandoned'));
+  }
+
+  private startNew(slot = firstEmpty() ?? this.slot) {
+    this.slot = slot;
     this.campaign = this.freshCompany();
     sound.play('page');
     this.showGate();

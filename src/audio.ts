@@ -2,7 +2,7 @@
 // A low drone under everything, the Sleeper's slow heartbeat, and short effects for what happens.
 // Browsers only allow sound after the player's first click or tap, so nothing plays until then.
 
-export type Sfx = 'ui' | 'move' | 'hit' | 'strike' | 'death' | 'fall' | 'quiet' | 'spasm' | 'crack' | 'ichor' | 'heal' | 'spawn' | 'win' | 'lose' | 'page' | 'beat' | 'bone' | 'leech' | 'chain' | 'gun' | 'chalk' | 'lamp' | 'bell' | 'steal' | 'split';
+export type Sfx = 'ui' | 'move' | 'hit' | 'strike' | 'death' | 'fall' | 'quiet' | 'spasm' | 'crack' | 'ichor' | 'heal' | 'spawn' | 'win' | 'lose' | 'page' | 'beat' | 'bone' | 'leech' | 'chain' | 'gun' | 'chalk' | 'lamp' | 'bell' | 'steal' | 'split' | 'tick';
 
 const SETTINGS_KEY = 'marrow-and-tithe/settings';
 
@@ -449,6 +449,9 @@ class Audio {
     switch (s) {
       case 'ui':
         return this.tone('triangle', 1400, 900, 0.05, 0.12);
+      case 'tick':
+        // The pointer crossing a button: barely there.
+        return this.tone('sine', 2200, 1800, 0.025, 0.03);
       case 'page':
         return this.hiss('bandpass', 2500, 1200, 0.18, 0.12);
       case 'move':

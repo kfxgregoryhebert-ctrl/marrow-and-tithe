@@ -2,7 +2,9 @@ import Phaser from 'phaser';
 import './fonts.css';
 import './style.css';
 import { bindGamepad } from './gamepad';
-import { hydrateFromDisk, isDesktop, reportDeeds, savesPath } from './desktop';
+import { bindGameFeel, showSplash } from './gameFeel';
+import { bindPause } from './view/pause';
+import { canFullscreen, hydrateFromDisk, isDesktop, isFullscreen, openSavesFolder, reportDeeds, savesPath, toggleFullscreen } from './desktop';
 import { deedsFrom } from './core/achievements';
 import { loadHall } from './hallStore';
 import { App } from './app';
@@ -36,6 +38,8 @@ new Phaser.Game({
 });
 
 bindGamepad();
+bindGameFeel();
+bindPause(() => document.getElementById('menu-btn')!.click());
 
 // Hot-reload support for the published page: keep the company across reloads of the same build.
 type Hot = { snapshot?: (fn: () => unknown) => void; ready?: (fn: (d: unknown) => void) => void; data?: unknown };
@@ -123,18 +127,6 @@ document.addEventListener('keydown', (e) => {
   // Enter in the founder's name writes it in.
   if (e.key === 'Enter' && (e.target as HTMLElement).id === 'founder-name') document.querySelector<HTMLButtonElement>('[data-sign]')?.click();
 });
-// On a phone in battle the header's links fold into a Menu button.
-const header = document.querySelector('.site-head')!;
-const menuBtn = document.getElementById('hdr-menu')!;
-menuBtn.addEventListener('click', (e) => {
-  e.stopPropagation();
-  menuBtn.setAttribute('aria-expanded', String(header.classList.toggle('menu-open')));
-});
-document.addEventListener('click', (e) => {
-  if (!header.classList.contains('menu-open') || (e.target as HTMLElement).closest('#hdr-menu')) return;
-  header.classList.remove('menu-open');
-  menuBtn.setAttribute('aria-expanded', 'false');
-});
 // Browsers allow sound only after a click or tap.
 window.addEventListener('pointerdown', () => sound.unlock(), { capture: true });
 scene.onEvent = (e) => {
@@ -146,7 +138,7 @@ scene.onEvent = (e) => {
 let appRef: App | null = null;
 
 // On the desktop the saves come off disk first; in a browser that is nothing to wait for.
-Promise.all([scene.whenReady(), hydrateFromDisk()]).then(() => {
+Promise.all([scene.whenReady(), hydrateFromDisk(), isDesktop ? showSplash() : Promise.resolve()]).then(() => {
   if (isDesktop) {
     applySettings();
     scene.art = loadSettings().art;
@@ -312,6 +304,8 @@ let downloads: Downloads | null = null;
     return `${c.founder ?? 'the Tally'} (${where})`;
   };
   let savesFolder = '';
+  let fullNow = false;
+  void isFullscreen().then((f) => (fullNow = f));
   void savesPath().then((p) => (savesFolder = p));
   const render = () => {
     const keep = (document.activeElement as HTMLElement | null)?.dataset;
@@ -320,8 +314,8 @@ let downloads: Downloads | null = null;
     dlg.innerHTML = settingsHtml({
       ...view,
       settings: loadSettings(),
-      canFullscreen: !!document.fullscreenEnabled,
-      isFullscreen: !!document.fullscreenElement,
+      canFullscreen: canFullscreen(),
+      isFullscreen: fullNow,
       company: save && save.campaign.founder ? save.campaign.founder : save ? 'the company' : null,
       savesFolder,
     });
@@ -363,7 +357,11 @@ let downloads: Downloads | null = null;
       open(true);
     }
   }, true);
-  document.addEventListener('fullscreenchange', () => !dlg.hidden && render());
+  document.addEventListener('fullscreenchange', () => {
+    fullNow = !!document.fullscreenElement || fullNow;
+    if (!isDesktop) fullNow = !!document.fullscreenElement;
+    if (!dlg.hidden) render();
+  });
 
   dlg.addEventListener('input', (e) => {
     const r = (e.target as HTMLElement).closest<HTMLInputElement>('[data-set-volume]');
@@ -414,14 +412,10 @@ let downloads: Downloads | null = null;
       return render();
     }
     if (d.setFullscreen !== undefined) {
-      try {
-        if (document.fullscreenElement) await document.exitFullscreen();
-        else await document.documentElement.requestFullscreen();
-      } catch {
-        note('This page isn\'t allowed to go fullscreen here.', true);
-      }
-      return;
+      fullNow = await toggleFullscreen();
+      return render();
     }
+    if (d.setSavesFolder !== undefined) return openSavesFolder();
     if (d.setTips !== undefined) {
       st.tips = [];
       st.guideDone = false;

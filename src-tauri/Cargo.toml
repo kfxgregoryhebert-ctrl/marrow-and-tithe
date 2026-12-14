@@ -15,6 +15,8 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Remembers the window's size, place and fullscreen between runs.
+tauri-plugin-window-state = "2"
 # Steam: `cargo tauri build --features steam`. Needs the Steam client running and steam_appid.txt
 # beside the executable (or the game launched from Steam).
 steamworks = { version = "0.11", optional = true }

@@ -75,7 +75,7 @@ export function settingsHtml(v: SettingsView): string {
       <h3>Comfort</h3>
       <div class="set-row"><span>Text size</span>${seg('textSize', s.textSize ?? 'normal', [['normal', 'Normal'], ['large', 'Large'], ['larger', 'Larger']])}</div>
       <div class="set-row"><span>Motion</span>${seg('motion', s.motion ?? 'system', [['system', 'Follow this device'], ['reduce', 'Reduce']])}</div>
-      <div class="set-row"><span>Fullscreen</span>${
+      <div class="set-row"><span>Fullscreen <kbd>F11</kbd></span>${
         v.canFullscreen
           ? `<button class="btn small" type="button" data-set-fullscreen>${v.isFullscreen ? 'Leave fullscreen' : 'Go fullscreen'}</button>`
           : '<span class="set-help">Not offered here. In a browser tab, F11 (or Ctrl+Cmd+F on a Mac) works.</span>'
@@ -88,6 +88,7 @@ export function settingsHtml(v: SettingsView): string {
         <button class="btn small" type="button" data-set-export ${v.company ? '' : 'disabled'}>Save ${v.company ? esc(v.company) : 'the company'} to a file</button>
         <button class="btn small" type="button" data-set-import>Open a company from a file</button>
         <input type="file" accept=".json,application/json" data-set-file hidden>
+        ${v.savesFolder ? '<button class="btn small" type="button" data-set-saves-folder>Open the saves folder</button>' : ''}
       </div>
       ${v.pending ? `<div class="set-confirm"><p>Open ${esc(v.pending.who)}? It replaces ${esc(v.pending.replaces)}, which is lost unless you saved it.</p><div class="set-acts"><button class="btn small danger" type="button" data-set-import-yes>Open it</button><button class="btn small" type="button" data-set-import-no>Keep playing mine</button></div></div>` : ''}
       ${v.note ? `<p class="set-note ${v.note.bad ? 'bad' : ''}" role="status">${esc(v.note.text)}</p>` : ''}
