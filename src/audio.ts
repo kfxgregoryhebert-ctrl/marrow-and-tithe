@@ -2,7 +2,7 @@
 // A low drone under everything, the Sleeper's slow heartbeat, and short effects for what happens.
 // Browsers only allow sound after the player's first click or tap, so nothing plays until then.
 
-export type Sfx = 'ui' | 'move' | 'hit' | 'strike' | 'death' | 'fall' | 'quiet' | 'spasm' | 'crack' | 'ichor' | 'heal' | 'spawn' | 'win' | 'lose' | 'page' | 'beat';
+export type Sfx = 'ui' | 'move' | 'hit' | 'strike' | 'death' | 'fall' | 'quiet' | 'spasm' | 'crack' | 'ichor' | 'heal' | 'spawn' | 'win' | 'lose' | 'page' | 'beat' | 'bone' | 'leech' | 'chain' | 'gun' | 'chalk' | 'lamp';
 
 const SETTINGS_KEY = 'marrow-and-tithe/settings';
 
@@ -41,6 +41,90 @@ export function saveSettings(s: Settings): void {
     /* storage unavailable: settings last for this visit only */
   }
 }
+
+/** A voice for a score's tune: how it sounds, how often it plays, and the motif it walks (scale degrees). */
+interface Tune {
+  wave: OscillatorType;
+  octave: number;
+  level: number;
+  attack: number;
+  decay: number;
+  every: [number, number];
+  motif: number[];
+  ring?: boolean;
+}
+
+interface Score {
+  /** The drone's root, in Hz. */
+  root: number;
+  /** The scale the tune moves in, as semitones above the root. */
+  scale: number[];
+  drone: { wave: OscillatorType; voices: number[]; cutoff: number; level: number };
+  pad: { wave: OscillatorType; voices: number[]; cutoff: number; level: number; swell: number };
+  tune: Tune;
+  air?: { freq: number; level: number };
+}
+
+export type ScoreName = 'gate' | 'flesh' | 'ledges' | 'holdfast' | 'gallery' | 'road' | 'shrine';
+
+const MINOR = [0, 2, 3, 5, 7, 8, 10];
+const PENTA = [0, 3, 5, 7, 10];
+
+/** The music of each place. The gate's is also the title's. */
+const SCORES: Record<ScoreName, Score> = {
+  // Lantern Gate: the Church's bell over a cold, still square.
+  gate: {
+    root: 36.7, scale: MINOR,
+    drone: { wave: 'sawtooth', voices: [0, 0.1, 7], cutoff: 200, level: 0.1 },
+    pad: { wave: 'triangle', voices: [0, 3, 7], cutoff: 800, level: 0.03, swell: 0.03 },
+    tune: { wave: 'sine', octave: 3, level: 0.07, attack: 0.01, decay: 4.5, every: [5, 9], motif: [0, 0, 4, 3], ring: true },
+  },
+  // The default, for any board without a place of its own.
+  flesh: {
+    root: 55, scale: MINOR,
+    drone: { wave: 'sawtooth', voices: [0, 0.1, 7], cutoff: 220, level: 0.12 },
+    pad: { wave: 'triangle', voices: [12, 15, 19], cutoff: 900, level: 0.035, swell: 0.03 },
+    tune: { wave: 'triangle', octave: 2, level: 0.05, attack: 0.02, decay: 1.6, every: [2.5, 5], motif: [0, 2, 4, 3, 2] },
+  },
+  // The tapping ledges: drips in the dark, high and quick, over a low hum.
+  ledges: {
+    root: 55, scale: PENTA,
+    drone: { wave: 'sawtooth', voices: [0, 0.12], cutoff: 180, level: 0.12 },
+    pad: { wave: 'triangle', voices: [12, 19], cutoff: 700, level: 0.025, swell: 0.04 },
+    tune: { wave: 'sine', octave: 4, level: 0.05, attack: 0.005, decay: 0.5, every: [0.8, 3], motif: [4, 2, 5, 3, 1, 4, 0] },
+    air: { freq: 500, level: 0.012 },
+  },
+  // Coyle's holdfast: a slow plucked march, wood and stone.
+  holdfast: {
+    root: 49, scale: [0, 2, 3, 5, 7, 8, 11],
+    drone: { wave: 'sawtooth', voices: [0, 7, 0.1], cutoff: 260, level: 0.1 },
+    pad: { wave: 'triangle', voices: [0, 3, 7, 11], cutoff: 700, level: 0.025, swell: 0.05 },
+    tune: { wave: 'triangle', octave: 2, level: 0.07, attack: 0.005, decay: 0.9, every: [1.1, 1.4], motif: [0, 0, 4, 3, 2, 1, 2, 0] },
+  },
+  // The deep path among the Quieted: glass, whole tones, almost nothing.
+  gallery: {
+    root: 41.2, scale: [0, 2, 4, 6, 8, 10],
+    drone: { wave: 'sine', voices: [0, 0.3, 6], cutoff: 300, level: 0.13 },
+    pad: { wave: 'sine', voices: [24, 28, 30], cutoff: 2400, level: 0.02, swell: 0.02 },
+    tune: { wave: 'sine', octave: 4, level: 0.04, attack: 0.3, decay: 3.5, every: [4, 9], motif: [0, 3, 1, 4], ring: true },
+    air: { freq: 1800, level: 0.006 },
+  },
+  // The road: wind across the open Limb, a wandering dorian line.
+  road: {
+    root: 41.2, scale: [0, 2, 3, 5, 7, 9, 10],
+    drone: { wave: 'sawtooth', voices: [0, 7.05], cutoff: 240, level: 0.09 },
+    pad: { wave: 'triangle', voices: [12, 14, 19], cutoff: 1000, level: 0.03, swell: 0.035 },
+    tune: { wave: 'triangle', octave: 3, level: 0.05, attack: 0.04, decay: 1.4, every: [1.4, 3.2], motif: [0, 2, 4, 5, 4, 2, 1, 0] },
+    air: { freq: 400, level: 0.02 },
+  },
+  // The Chalk Mother's shrine: a choir of the Quieted, a falling half-step, over a very low root.
+  shrine: {
+    root: 34.6, scale: [0, 1, 3, 5, 7, 8, 10],
+    drone: { wave: 'sawtooth', voices: [0, 0.15, 7, 12.1], cutoff: 320, level: 0.11 },
+    pad: { wave: 'sawtooth', voices: [12, 15, 19, 13], cutoff: 650, level: 0.035, swell: 0.06 },
+    tune: { wave: 'triangle', octave: 3, level: 0.06, attack: 0.15, decay: 2.4, every: [1.8, 2.6], motif: [1, 0, 1, 0, 4, 3] },
+  },
+};
 
 class Audio {
   private ctx: AudioContext | null = null;
@@ -99,54 +183,202 @@ class Audio {
   }
 
   // ---- Music ----------------------------------------------------------------
+  //
+  // Each place has a score: a low drone, a pad, and a sparse tune made up as it plays, in the place's own scale
+  // and voice. Scores crossfade as the company moves between the gate and its battles. Over a battle's score,
+  // tension layers come in when someone is near death or a Spasm is due.
+
+  private score: ScoreName | null = null;
+  private scoreNodes: { out: GainNode; stop: () => void } | null = null;
+  private tension = 0;
+  private tensionGain!: GainNode;
+  private nextNote = 0;
+  private nextPulse = 0;
+  private motifStep = 0;
 
   private startDrone(): void {
-    const c = this.ctx!;
     if (this.droneOn) return;
     this.droneOn = true;
-    // Body: two detuned low saws under a slowly breathing low-pass filter.
-    const filter = c.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 220;
-    filter.Q.value = 2;
-    const lfo = c.createOscillator();
-    lfo.frequency.value = 0.05;
-    const lfoGain = c.createGain();
-    lfoGain.gain.value = 90;
-    lfo.connect(lfoGain).connect(filter.frequency);
-    lfo.start();
-    for (const f of [55, 55.35, 82.6]) {
-      const o = c.createOscillator();
-      o.type = 'sawtooth';
-      o.frequency.value = f;
-      const g = c.createGain();
-      g.gain.value = f > 80 ? 0.05 : 0.12;
-      o.connect(g).connect(filter);
-      o.start();
+    const c = this.ctx!;
+    this.tensionGain = c.createGain();
+    this.tensionGain.gain.value = 0;
+    this.tensionGain.connect(this.music);
+    this.heartbeat(38);
+    this.setScore(this.score ?? 'gate', true);
+    window.setInterval(() => this.schedule(), 150);
+  }
+
+  /** Play a place's score, crossfading from the one before. Safe to call before sound is unlocked. */
+  setScore(name: ScoreName, force = false): void {
+    if (this.score === name && !force) return;
+    this.score = name;
+    if (!this.ctx) return;
+    const c = this.ctx;
+    const old = this.scoreNodes;
+    if (old) {
+      old.out.gain.setTargetAtTime(0, c.currentTime, 0.8);
+      window.setTimeout(() => old.stop(), 4000);
     }
-    filter.connect(this.music);
-    // A faint minor pad above it, swelling in and out.
+    const sc = SCORES[name];
+    const out = c.createGain();
+    out.gain.value = 0;
+    out.gain.setTargetAtTime(1, c.currentTime, 1.2);
+    out.connect(this.music);
+    const oscs: OscillatorNode[] = [];
+    const osc = (type: OscillatorType, f: number, detune = 0) => {
+      const o = c.createOscillator();
+      o.type = type;
+      o.frequency.value = f;
+      o.detune.value = detune;
+      o.start();
+      oscs.push(o);
+      return o;
+    };
+    // The drone, under a slowly breathing low-pass.
+    const df = c.createBiquadFilter();
+    df.type = 'lowpass';
+    df.frequency.value = sc.drone.cutoff;
+    df.Q.value = 2;
+    const lfo = osc('sine', 0.05);
+    const lfoG = c.createGain();
+    lfoG.gain.value = sc.drone.cutoff * 0.4;
+    lfo.connect(lfoG).connect(df.frequency);
+    for (const [i, st] of sc.drone.voices.entries()) {
+      const g = c.createGain();
+      g.gain.value = sc.drone.level / (1 + i * 0.6);
+      osc(sc.drone.wave, sc.root * 2 ** (st / 12), (i % 2 ? 1 : -1) * 6).connect(g).connect(df);
+    }
+    df.connect(out);
+    // The pad, swelling in and out.
     const pad = c.createGain();
     pad.gain.value = 0;
-    const swell = c.createOscillator();
-    swell.frequency.value = 0.03;
-    const swellGain = c.createGain();
-    swellGain.gain.value = 0.035;
-    swell.connect(swellGain).connect(pad.gain);
-    swell.start();
-    for (const f of [220, 261.6, 329.6]) {
-      const o = c.createOscillator();
-      o.type = 'triangle';
-      o.frequency.value = f;
-      o.detune.value = (Math.random() - 0.5) * 12;
-      o.connect(pad);
-      o.start();
+    const swell = osc('sine', sc.pad.swell);
+    const swellG = c.createGain();
+    swellG.gain.value = sc.pad.level;
+    swell.connect(swellG).connect(pad.gain);
+    for (const st of sc.pad.voices) osc(sc.pad.wave, sc.root * 4 * 2 ** (st / 12), (Math.random() - 0.5) * 14).connect(pad);
+    const pf = c.createBiquadFilter();
+    pf.type = 'lowpass';
+    pf.frequency.value = sc.pad.cutoff;
+    pad.connect(pf).connect(out);
+    // Wind or air under everything, where the place has it.
+    let air: AudioBufferSourceNode | null = null;
+    if (sc.air) {
+      air = c.createBufferSource();
+      air.buffer = this.noise;
+      air.loop = true;
+      const af = c.createBiquadFilter();
+      af.type = 'bandpass';
+      af.frequency.value = sc.air.freq;
+      af.Q.value = 0.7;
+      const ag = c.createGain();
+      ag.gain.value = sc.air.level;
+      air.connect(af).connect(ag).connect(out);
+      air.start();
     }
-    const padFilter = c.createBiquadFilter();
-    padFilter.type = 'lowpass';
-    padFilter.frequency.value = 900;
-    pad.connect(padFilter).connect(this.music);
-    this.heartbeat(38);
+    this.scoreNodes = {
+      out,
+      stop: () => {
+        for (const o of oscs) o.stop();
+        air?.stop();
+        out.disconnect();
+      },
+    };
+    this.nextNote = c.currentTime + 1.5;
+    this.motifStep = 0;
+  }
+
+  /** How dangerous the battle is now: 0 calm, 1 someone is low or a Spasm is due, 2 someone is about to fall. */
+  setTension(level: number): void {
+    this.tension = Math.max(0, Math.min(2, level));
+    if (this.ctx) this.tensionGain.gain.setTargetAtTime(this.tension ? 0.5 + this.tension * 0.25 : 0, this.ctx.currentTime, 0.6);
+  }
+
+  /** Schedules the score's tune and the tension pulse a little ahead of time. */
+  private schedule(): void {
+    if (!this.ctx || !this.score || !this.enabled) return;
+    const c = this.ctx;
+    const sc = SCORES[this.score];
+    const ahead = c.currentTime + 0.4;
+    while (this.nextNote < ahead) {
+      const t = Math.max(this.nextNote, c.currentTime + 0.02);
+      // The tune walks its motif, with now and then a note left out or moved, so it never quite repeats.
+      const m = sc.tune.motif;
+      let deg = m[this.motifStep % m.length];
+      this.motifStep++;
+      if (Math.random() < 0.18) deg += Math.random() < 0.5 ? 1 : -1;
+      if (Math.random() > 0.15) {
+        const st = sc.scale[((deg % sc.scale.length) + sc.scale.length) % sc.scale.length] + 12 * Math.floor(deg / sc.scale.length);
+        this.note(t, sc.root * 2 ** (sc.tune.octave + st / 12), sc.tune);
+      }
+      const [lo, hi] = sc.tune.every;
+      this.nextNote = t + lo + Math.random() * (hi - lo);
+    }
+    // Tension: a low pulse on the root, quicker as it rises, and at the top a high trembling second.
+    if (this.tension > 0) {
+      while (this.nextPulse < ahead) {
+        const t = Math.max(this.nextPulse, c.currentTime + 0.02);
+        this.pulse(t, sc.root * 2, this.tension);
+        this.nextPulse = t + (this.tension > 1 ? 0.42 : 0.7);
+      }
+    } else this.nextPulse = c.currentTime;
+  }
+
+  private note(t: number, f: number, v: Tune): void {
+    const c = this.ctx!;
+    const o = c.createOscillator();
+    o.type = v.wave;
+    o.frequency.setValueAtTime(f, t);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(v.level, t + v.attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + v.decay);
+    const flt = c.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.frequency.value = f * 4;
+    o.connect(flt).connect(g).connect(this.scoreNodes?.out ?? this.music);
+    o.start(t);
+    o.stop(t + v.decay + 0.05);
+    // A bell rings on in a quieter fifth above.
+    if (v.ring) {
+      const o2 = c.createOscillator();
+      o2.type = 'sine';
+      o2.frequency.setValueAtTime(f * 3, t);
+      const g2 = c.createGain();
+      g2.gain.setValueAtTime(0.0001, t);
+      g2.gain.exponentialRampToValueAtTime(v.level * 0.25, t + 0.01);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t + v.decay * 0.6);
+      o2.connect(g2).connect(this.scoreNodes?.out ?? this.music);
+      o2.start(t);
+      o2.stop(t + v.decay);
+    }
+  }
+
+  private pulse(t: number, f: number, level: number): void {
+    const c = this.ctx!;
+    const o = c.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(f, t);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.09 + level * 0.04, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+    o.connect(g).connect(this.tensionGain);
+    o.start(t);
+    o.stop(t + 0.35);
+    if (level > 1) {
+      // A minor second high above, trembling.
+      const h = c.createOscillator();
+      h.type = 'sine';
+      h.frequency.setValueAtTime(f * 8 * 2 ** (1 / 12), t);
+      const trem = c.createGain();
+      trem.gain.setValueAtTime(0.0001, t);
+      trem.gain.exponentialRampToValueAtTime(0.03, t + 0.05);
+      trem.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+      h.connect(trem).connect(this.tensionGain);
+      h.start(t);
+      h.stop(t + 0.45);
+    }
   }
 
   /** The Sleeper's heartbeat, in beats per minute. It slows as the story goes on. */
@@ -256,6 +488,32 @@ class Audio {
         this.tone('sine', 196, 195, 2.6, 0.16);
         this.tone('sine', 293.7, 292, 1.8, 0.07);
         return this.tone('triangle', 466, 464, 1.2, 0.04);
+      // The classes' own voices.
+      case 'bone':
+        // The Bone-Warden: a heavy knock of bone on bone.
+        this.tone('square', 150, 60, 0.12, 0.22);
+        return this.hiss('lowpass', 900, 200, 0.12, 0.4);
+      case 'leech':
+        // The Leechwright: a wet pull, rising.
+        this.hiss('bandpass', 300, 1400, 0.3, 0.3);
+        return this.tone('sine', 180, 330, 0.3, 0.12);
+      case 'chain':
+        // The Tithe-Collector: links running out and catching.
+        for (let i = 0; i < 5; i++) this.hiss('highpass', 4200, 3000, 0.03, 0.18, i * 0.045);
+        return this.tone('triangle', 900, 600, 0.08, 0.08, 0.24);
+      case 'gun':
+        // The Scaffold-Gunner: a hard crack and its echo off the Wound's walls.
+        this.hiss('lowpass', 3000, 300, 0.18, 0.8);
+        this.tone('sine', 90, 40, 0.25, 0.4);
+        return this.hiss('lowpass', 1200, 200, 0.2, 0.18, 0.22);
+      case 'chalk':
+        // The Chalk-Binder: a dry scrape and a hushed breath.
+        this.hiss('bandpass', 2200, 1600, 0.25, 0.25);
+        return this.hiss('highpass', 6000, 4000, 0.5, 0.08, 0.1);
+      case 'lamp':
+        // The Lamplighter: glass rings, then the flame catches.
+        this.tone('sine', 1760, 1750, 0.6, 0.08);
+        return this.hiss('bandpass', 600, 1800, 0.35, 0.25, 0.05);
       case 'beat':
         // The Sleeper's heart, once a round: lub, dub.
         this.tone('sine', 64, 40, 0.28, 0.32);

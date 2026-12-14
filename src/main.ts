@@ -2,8 +2,8 @@ import Phaser from 'phaser';
 import './style.css';
 import { App } from './app';
 import { loadSettings, saveSettings, sound, type Sfx } from './audio';
-import { ABILITIES } from './core/data';
-import type { GameEvent } from './core/types';
+import { ABILITIES, RULES, SQUAD } from './core/data';
+import type { AbilityId, GameEvent } from './core/types';
 import { BattleScene, TILE } from './view/BattleScene';
 import { Controller } from './view/controller';
 import { statusCard, bindPanel } from './view/panel';
@@ -33,7 +33,17 @@ type Hot = { snapshot?: (fn: () => unknown) => void; ready?: (fn: (d: unknown) =
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
 
 /** Which sound each battle event makes. */
-function sfxFor(e: GameEvent): Sfx | null {
+/** The sound of each class's actions. */
+const CLASS_SOUND: Record<AbilityId, Sfx> = {
+  strike: 'bone', shove: 'bone', slam: 'bone',
+  drain: 'leech', mend: 'leech',
+  hook: 'chain', lash: 'chain', toll: 'chain',
+  bolt: 'gun', burst: 'gun',
+  hush: 'chalk', takeChalk: 'chalk',
+  pole: 'lamp', turn: 'lamp', flare: 'lamp',
+};
+
+function sfxFor(e: GameEvent): Sfx | Sfx[] | null {
   switch (e.type) {
     case 'move':
     case 'enemyMove':
@@ -50,7 +60,8 @@ function sfxFor(e: GameEvent): Sfx | null {
     case 'quieting':
       return e.byEnemy ? 'quiet' : null;
     case 'ability':
-      return ABILITIES[e.ability].ichor ? 'ichor' : null;
+      // Each class has its own voice; an Ichor ability adds the Ichor's ring.
+      return ABILITIES[e.ability].ichor ? [CLASS_SOUND[e.ability], 'ichor'] : CLASS_SOUND[e.ability];
     case 'collapse':
       return 'spasm';
     case 'barrelLost':
@@ -101,7 +112,7 @@ document.addEventListener('click', (e) => {
 window.addEventListener('pointerdown', () => sound.unlock(), { capture: true });
 scene.onEvent = (e) => {
   const s = sfxFor(e);
-  if (s) sound.play(s);
+  for (const x of Array.isArray(s) ? s : s ? [s] : []) sound.play(x);
 };
 
 /** The app, once the board is ready (the settings dialog needs it for the save file). */
@@ -183,6 +194,13 @@ scene.whenReady().then(() => {
   });
   ctl.onChange(() => {
     if (ctl.busy || document.body.dataset.screen !== 'battle') closePop();
+    // The music tightens when the fight turns dangerous: someone low, or a Spasm due; more when someone is about to fall.
+    const s = ctl.state;
+    if (document.body.dataset.screen !== 'battle' || s.phase !== 'player') return sound.setTension(0);
+    const squad = s.units.filter((u) => u.side === 'squad' && !u.dead && u.kind in SQUAD);
+    const brink = squad.some((u) => u.hp <= 2 || u.quieting >= RULES.maxQuieting - 1);
+    const low = squad.some((u) => u.hp <= u.maxHp * 0.35) || s.spasmIn === 1;
+    sound.setTension(brink ? 2 : low ? 1 : 0);
   });
   bindPanel(ctl);
   app.board = { moment: (won, ms) => scene.endMoment(won, ms), dim: (a) => scene.endDimTo(a), speed: () => scene.speed };

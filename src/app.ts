@@ -121,6 +121,7 @@ export class App {
 
   showTitle() {
     document.body.dataset.screen = 'title';
+    sound.setScore('gate');
     document.body.removeAttribute('data-fit');
     const saved = this.load();
     renderTitle($('title'), saved?.campaign ?? null);
@@ -165,6 +166,8 @@ export class App {
    * briefing), it opens at the top.
    */
   private showGate(clicked?: HTMLElement) {
+    sound.setScore('gate');
+    sound.setTension(0);
     const before = this.lastPage;
     const anchor = clicked && document.body.dataset.screen === 'gate' ? this.anchorOf(clicked) : null;
     const y = window.scrollY;
@@ -235,6 +238,8 @@ export class App {
       this.campaign.members.map((m) => [m.id, [`${TRAITS[m.trait].name}: ${TRAITS[m.trait].effect}`, ...m.wounds.map((w) => `${WOUNDS[w].name}: ${WOUNDS[w].effect}`)].join(' ')]),
     );
     this.ctl.start(params);
+    // Each place has its music; the Chalk Mother's shrine has hers.
+    sound.setScore(this.ctl.state.theme ?? 'flesh');
     // The guide runs in the first contract only.
     if (this.campaign.active?.story === 'ledges') this.guide.begin();
     else this.guide.stop();

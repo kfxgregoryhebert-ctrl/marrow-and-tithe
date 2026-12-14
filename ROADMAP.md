@@ -9,10 +9,10 @@ The improvement plan agreed with the project lead on 2026-12-14, in order. Tick 
 - [x] Ability icons: a small pixel icon on each ability chip, so the phone's action bar reads at a glance.
 - [x] A living board: the Sleeper's heartbeat pulses through the ground once a round; the board breathes before a Spasm.
 
-## 2. Sound and music
-- [ ] Generated music for each place and for the gate (no sound files).
-- [ ] Battle layers that thicken when someone is near death or a Spasm is due.
-- [ ] Sounds of their own for each class.
+## 2. Sound and music (shipped 2026-12-14)
+- [x] Generated music for each place and for the gate (no sound files).
+- [x] Battle layers that thicken when someone is near death or a Spasm is due.
+- [x] Sounds of their own for each class.
 
 ## 3. Enemy variety
 - [ ] Marrow Hound (fast, fragile, hunts whoever is alone), Bell-Ringer (its toll pushes the whole squad 1 tile), Gutter Knife (steals Ichor on reaching a member), Scab (splits in two when killed).
