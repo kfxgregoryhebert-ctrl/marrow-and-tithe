@@ -189,3 +189,62 @@ export function sceneTitle(): Grid {
   motes(g, 70, 17, 34, 82);
   return g;
 }
+
+/**
+ * Lantern Gate as a place, for the hub: left to right, the Church's notice board, the Tally's house, the Gate
+ * itself with the road down, the Tithe-house with its bell, and the Ledger on its lectern. The hub lays its
+ * buttons over these (gate.ts, HUB_SPOTS).
+ */
+export function sceneGateHub(): Grid {
+  const g = new Grid(240, 80);
+  backdrop(g, ['D', 'A', 'a', 'Z'], 0, 64);
+  glow(g, 120, 66, 40, ['Z', 'z', 'g']);
+  // The spine and ribs, far overhead.
+  for (let x = 0; x < 240; x++) {
+    const y = 16 - Math.sin((x / 240) * Math.PI) * 9;
+    for (let w = 0; w < 3; w++) g.set(x, y + w, w === 0 ? 'b' : 'd', true);
+  }
+  for (let i = 0; i < 11; i++) rib(g, 4 + i * 23, 64, 34 + Math.sin((i / 10) * Math.PI) * 10, 10 - i * 2, 4, i % 2 ? 'd' : 'b');
+  ground(g, 64, 29);
+
+  // The notice board: two posts, a roof, papers nailed on.
+  g.rect(18, 40, 2, 24, 'l', true).rect(42, 40, 2, 24, 'l', true);
+  g.rect(16, 36, 30, 3, 'm', true).line(15, 36, 47, 36, 'k', true);
+  g.rect(20, 40, 22, 16, 'L', true).rect(21, 41, 20, 14, 'l', true);
+  for (const [x, y, w, h] of [[22, 42, 6, 5], [30, 42, 9, 4], [23, 49, 7, 5], [32, 48, 7, 6]]) g.rect(x, y, w, h, 'c', true).set(x + 1, y + 1, 'e', true).set(x + w - 2, y + 1, 'R', true);
+
+  // The Tally's house: a lean-to of bone and hide, a lit window, smoke.
+  g.rect(58, 44, 30, 20, 'F', true).rect(59, 45, 28, 19, 'h', true);
+  for (let i = 0; i < 9; i++) g.line(55 + i, 44 - i, 91 - i, 44 - i, i % 3 ? 'v' : 'x', true);
+  g.rect(64, 52, 7, 12, 'O', true).rect(77, 50, 6, 5, 'G', true).set(79, 52, 'Y', true);
+  g.line(84, 34, 84, 28, 'E', true).set(85, 26, 'e', true).set(83, 23, 'E', true);
+
+  // Lantern Gate: the arch, the doors, the lantern on its pole.
+  g.rect(108, 34, 24, 30, 'm', true).rect(110, 36, 20, 28, 'l', true);
+  for (let i = 0; i < 12; i++) g.line(105 + i, 34 - i * 0.8, 135 - i, 34 - i * 0.8, i % 3 ? 'm' : 'k', true);
+  g.rect(114, 44, 12, 20, 'A', true).line(120, 44, 120, 63, 'm', true);
+  g.line(120, 25, 120, 16, 'i', true);
+  glow(g, 120, 14, 6, ['g', 'G', 'Y']);
+  g.set(120, 14, 'Y', true);
+  // The road down, past the gate: a gold seam.
+  g.ellipse(120, 70, 22, 2, 'z', true).ellipse(120, 70, 12, 1, 'g', true);
+
+  // The Tithe-house: white walls, a bell in its tower.
+  g.rect(152, 40, 34, 24, 'B', true).rect(153, 41, 32, 23, 'c', true);
+  for (let i = 0; i < 10; i++) g.line(149 + i, 40 - i * 0.7, 189 - i, 40 - i * 0.7, i % 3 ? 'e' : 'E', true);
+  g.rect(162, 22, 12, 12, 'c', true).rect(163, 23, 10, 10, 'E', true);
+  g.ellipse(168, 28, 3, 3, 'I', true).set(168, 31, 'n', true);
+  for (let i = 0; i < 4; i++) g.line(160 + i, 22 - i, 176 - i, 22 - i, 'e', true);
+  g.rect(164, 50, 8, 14, 'O', true).rect(156, 46, 4, 6, 'u', true).rect(178, 46, 4, 6, 'u', true);
+
+  // The Ledger on its lectern, under a lamp.
+  g.line(212, 46, 212, 64, 'l', true).line(206, 64, 218, 64, 'l', true);
+  g.rect(203, 42, 18, 5, 'L', true);
+  g.rect(204, 38, 8, 5, 'C', true).rect(213, 38, 8, 5, 'C', true).line(212, 38, 212, 43, 'r', true);
+  for (const y of [39, 41]) g.line(205, y, 210, y, 'e', true).line(214, y, 219, y, 'e', true);
+  g.line(224, 30, 224, 64, 'i', true);
+  glow(g, 224, 28, 4, ['g', 'G']);
+
+  motes(g, 50, 31, 20, 64);
+  return g;
+}

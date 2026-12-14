@@ -65,6 +65,12 @@ export function bindPause(toTitle: () => void): void {
       closePause();
       return;
     }
+    // On the Hall or the slots page, Esc goes back to the title.
+    if (document.body.classList.contains('hall-open') && document.getElementById('settings')!.hidden) {
+      e.stopImmediatePropagation();
+      document.querySelector<HTMLButtonElement>('[data-hall-back]')?.click();
+      return;
+    }
     // Away from battle (where Esc first backs out of an aim), Esc opens the menu when nothing else is open.
     const busy = !document.getElementById('settings')!.hidden || document.body.classList.contains('help-open') || document.body.classList.contains('hall-open') || !!document.querySelector('.pop:not([hidden])');
     const typing = (e.target as HTMLElement).closest?.('input, textarea');

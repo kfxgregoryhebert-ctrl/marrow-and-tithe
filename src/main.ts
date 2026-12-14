@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import './fonts.css';
 import './style.css';
 import { bindGamepad } from './gamepad';
+import { actionFor, bindKey, resetKeys, type KeyAction } from './keys';
 import { bindGameFeel, showSplash } from './gameFeel';
 import { bindPause } from './view/pause';
 import { canFullscreen, hydrateFromDisk, isDesktop, isFullscreen, openSavesFolder, reportDeeds, savesPath, toggleFullscreen } from './desktop';
@@ -183,9 +184,15 @@ Promise.all([scene.whenReady(), hydrateFromDisk(), isDesktop ? showSplash() : Pr
     popState = 'closed';
   };
   // I: everything about the unit under the keyboard's aim, as a press-and-hold shows it.
+  // Esc closes the card first (before it can back out of anything else or open the menu).
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !pop.hidden) return closePop();
-    if (document.body.dataset.screen !== 'battle' || e.key.toLowerCase() !== 'i' || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Escape' && !pop.hidden) {
+      e.stopImmediatePropagation();
+      closePop();
+    }
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (document.body.dataset.screen !== 'battle' || actionFor(e.key) !== 'info' || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!pop.hidden) return closePop();
     const sel = ctl.selected !== null ? ctl.state.units.find((u) => u.id === ctl.selected) : undefined;
     const p = ctl.cursor ?? (sel ? { x: sel.x, y: sel.y } : null);
@@ -272,6 +279,7 @@ function applySettings(): void {
   scene.speed = SPEEDS[st.speed ?? 'normal'] ?? 1;
   sound.setEnabled(st.sound);
   sound.setVolume(st.volume ?? 80);
+  sound.setMix(st.music ?? 100, st.effects ?? 100);
   document.body.classList.toggle('reduce-motion', st.motion === 'reduce');
   // Larger text zooms the whole page; the fitted pages divide their height by it (see fitHeight).
   const z = TEXT_ZOOM[st.textSize ?? 'normal'] ?? 1;
@@ -349,6 +357,15 @@ let downloads: Downloads | null = null;
   back.addEventListener('click', close);
   document.addEventListener('keydown', (e) => {
     const typing = (e.target as HTMLElement).closest?.('input[type=text], input:not([type]), textarea');
+    // Changing a battle key: the next key pressed is the new one (Esc keeps the old).
+    if (view.listening && !dlg.hidden) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const which = view.listening;
+      view = { ...view, listening: undefined };
+      if (e.key !== 'Escape' && !bindKey(which, e.key)) view = { ...view, note: { text: `${e.key === ' ' ? 'Space' : e.key} already does something fixed. Choose a letter or a number from 4 to 9.`, bad: true } };
+      return render();
+    }
     if (e.key === 'Escape' && !dlg.hidden) {
       e.stopImmediatePropagation();
       close();
@@ -367,9 +384,11 @@ let downloads: Downloads | null = null;
     const r = (e.target as HTMLElement).closest<HTMLInputElement>('[data-set-volume]');
     if (!r) return;
     const st = loadSettings();
-    st.volume = Number(r.value);
+    const which = r.dataset.setVolume as 'volume' | 'music' | 'effects';
+    st[which] = Number(r.value);
     saveSettings(st);
-    sound.setVolume(st.volume);
+    sound.setVolume(st.volume ?? 80);
+    sound.setMix(st.music ?? 100, st.effects ?? 100);
     const out = r.parentElement?.querySelector('output');
     if (out) out.textContent = r.value;
   });
@@ -416,6 +435,14 @@ let downloads: Downloads | null = null;
       return render();
     }
     if (d.setSavesFolder !== undefined) return openSavesFolder();
+    if (d.setKey) {
+      view = { ...view, listening: d.setKey as KeyAction, note: undefined };
+      return render();
+    }
+    if (d.setKeysReset !== undefined) {
+      resetKeys();
+      return render();
+    }
     if (d.setTips !== undefined) {
       st.tips = [];
       st.guideDone = false;

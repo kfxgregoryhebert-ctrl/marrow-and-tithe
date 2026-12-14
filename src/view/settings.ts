@@ -1,6 +1,7 @@
 // The Settings dialog: sound, battle speed and art, comfort (text size, motion, fullscreen), the company's
 // save file, the tips, and the keys. main.ts opens it and acts on what is picked.
 import type { Settings } from '../audio';
+import { KEY_ACTIONS, keyFor, keyLabel, type KeyAction } from '../keys';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -17,6 +18,8 @@ export interface SettingsView {
   pending?: { who: string; replaces: string };
   /** On the desktop: the folder the saves are kept in. */
   savesFolder?: string;
+  /** A battle key waiting for the player to press its new key. */
+  listening?: KeyAction;
 }
 
 /** The battle's keys, also shown in How to play. */
@@ -34,6 +37,9 @@ export const KEY_ROWS: [string, string][] = [
   ['Q', 'Burn Ichor into the next free ability'],
   ['?', 'This list'],
 ];
+
+/** The keys that can't be changed, from KEY_ROWS. */
+const FIXED_ROWS = ['1 – 3, Tab', 'Arrow keys', 'Enter', 'Esc', '?'];
 
 /** A controller (standard layout, Xbox names), in battle; elsewhere the d-pad moves between buttons and A presses. */
 export const PAD_ROWS: [string, string][] = [
@@ -64,7 +70,9 @@ export function settingsHtml(v: SettingsView): string {
     <section>
       <h3>Sound</h3>
       <div class="set-row"><span>Sound</span>${seg('sound', s.sound ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}</div>
-      <div class="set-row"><label for="set-volume">Volume</label><span class="range"><input id="set-volume" type="range" min="0" max="100" step="5" value="${vol}" data-set-volume ${s.sound ? '' : 'disabled'}><output>${vol}</output></span></div>
+      <div class="set-row"><label for="set-volume">Volume</label><span class="range"><input id="set-volume" type="range" min="0" max="100" step="5" value="${vol}" data-set-volume="volume" ${s.sound ? '' : 'disabled'}><output>${vol}</output></span></div>
+      <div class="set-row"><label for="set-music">Music</label><span class="range"><input id="set-music" type="range" min="0" max="100" step="5" value="${s.music ?? 100}" data-set-volume="music" ${s.sound ? '' : 'disabled'}><output>${s.music ?? 100}</output></span></div>
+      <div class="set-row"><label for="set-effects">Effects</label><span class="range"><input id="set-effects" type="range" min="0" max="100" step="5" value="${s.effects ?? 100}" data-set-volume="effects" ${s.sound ? '' : 'disabled'}><output>${s.effects ?? 100}</output></span></div>
     </section>
     <section>
       <h3>Battles</h3>
@@ -99,7 +107,10 @@ export function settingsHtml(v: SettingsView): string {
     </section>
     <section class="set-keys">
       <h3>Keys in battle</h3>
-      <dl>${KEY_ROWS.map(([k, what]) => `<dt>${esc(k)}</dt><dd>${esc(what)}</dd>`).join('')}</dl>
+      <p class="set-help">Choose a key to change it: press Change, then the new key. A key another action has swaps with it.</p>
+      <dl class="set-binds">${KEY_ACTIONS.map((a) => `<dt><kbd>${esc(keyLabel(keyFor(a.id)))}</kbd></dt><dd>${esc(a.what)} <button class="btn small" type="button" data-set-key="${a.id}">${v.listening === a.id ? 'Press a key… (Esc to keep)' : 'Change'}</button></dd>`).join('')}</dl>
+      <div class="set-acts"><button class="btn small" type="button" data-set-keys-reset>Put the keys back as they were</button></div>
+      <dl>${KEY_ROWS.filter(([k]) => FIXED_ROWS.includes(k)).map(([k, what]) => `<dt>${esc(k)}</dt><dd>${esc(what)}</dd>`).join('')}</dl>
       <h3>With a controller</h3>
       <dl>${PAD_ROWS.map(([k, what]) => `<dt>${esc(k)}</dt><dd>${esc(what)}</dd>`).join('')}</dl>
     </section>`;

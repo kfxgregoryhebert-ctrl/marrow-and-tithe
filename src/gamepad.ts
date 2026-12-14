@@ -6,6 +6,8 @@
 //   X  next squad member      LB  previous member  RB  next action (Move, then each ability)
 //   Y  show threats   LT  burn Ichor   Back  undo           Start  end the turn          Right stick click: details
 
+import { keyFor } from './keys';
+
 const BTN = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, back: 8, start: 9, rs: 11, up: 12, down: 13, left: 14, right: 15 } as const;
 type Dir = 'up' | 'down' | 'left' | 'right';
 const ARROW: Record<Dir, string> = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
@@ -85,11 +87,11 @@ function pressed(b: number): void {
           break;
         }
       }
-    } else if (b === BTN.y) key('t');
-    else if (b === BTN.lt) key('q');
-    else if (b === BTN.back) key('z');
-    else if (b === BTN.start) key('e');
-    else if (b === BTN.rs) key('i');
+    } else if (b === BTN.y) key(keyFor('threats'));
+    else if (b === BTN.lt) key(keyFor('burn'));
+    else if (b === BTN.back) key(keyFor('undo'));
+    else if (b === BTN.start) key(keyFor('endTurn'));
+    else if (b === BTN.rs) key(keyFor('info'));
     return;
   }
   if (b === BTN.a) (document.activeElement as HTMLElement | null)?.click();

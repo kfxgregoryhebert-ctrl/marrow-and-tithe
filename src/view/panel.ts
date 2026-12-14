@@ -6,6 +6,7 @@ import { rankMark } from './ranks';
 import { ABILITIES, ELITE_HP, ELITES, ENEMIES, NEUTRALS, RULES, SQUAD, unitName } from '../core/data';
 import { bossOf, enemiesRemaining } from '../core/battle';
 import { openPause } from './pause';
+import { actionFor, keyFor, keyLabel, type KeyAction } from '../keys';
 import { abilityCost, abilityTargets, canEmpower, disengagers } from '../core/battle';
 import type { BattleState, EnemyKind, GameEvent, NeutralKind, Pos, SquadKind, Unit } from '../core/types';
 import { isHeavy } from '../core/effects';
@@ -54,15 +55,16 @@ export function bindPanel(ctl: Controller): void {
       const u = ctl.selected !== null ? unitById(ctl.state, ctl.selected) : undefined;
       return u ? (['move', ...SQUAD[u.kind as SquadKind].abilities] as Mode[]) : [];
     };
-    if (k === 'e' || k === ' ') {
+    const act = actionFor(k);
+    if (act === 'endTurn' || k === ' ') {
       e.preventDefault();
       void ctl.endTurn();
-    } else if (k === 'z') ctl.undo();
-    else if (k === 'q') {
+    } else if (act === 'undo') ctl.undo();
+    else if (act === 'burn') {
       const p = document.querySelector<HTMLButtonElement>('#acts [data-power]');
       if (p && !p.disabled) ctl.togglePower();
     }
-    else if (k === 't') ctl.toggleZone();
+    else if (act === 'threats') ctl.toggleZone();
     else if (k === 'escape') {
       if (document.body.classList.contains('info-open')) return document.body.classList.remove('info-open');
       if (!ctl.cancel()) openPause();
@@ -84,8 +86,8 @@ export function bindPanel(ctl: Controller): void {
     } else if (['1', '2', '3'].includes(k)) {
       const u = squad[Number(k) - 1];
       if (u) ctl.select(u.id);
-    } else if (KEYS.includes(k)) {
-      const m = actsFor()[KEYS.indexOf(k)];
+    } else if (act && KEY_SLOTS.includes(act)) {
+      const m = actsFor()[KEY_SLOTS.indexOf(act)];
       const b = m && document.querySelector<HTMLButtonElement>(`#acts [data-mode="${m}"]`);
       if (b && !b.disabled) ctl.setMode(m);
     }
@@ -131,7 +133,8 @@ export function tileWords(ctl: Controller, p: Pos): string {
 }
 
 /** Keys for Move and each ability, in the order the panel lists them. */
-const KEYS = ['a', 's', 'd', 'f'];
+const KEY_SLOTS: KeyAction[] = ['move', 'ability1', 'ability2', 'ability3'];
+const slotKey = (i: number) => (KEY_SLOTS[i] ? keyLabel(keyFor(KEY_SLOTS[i])) : '');
 
 /** A unit's name for the forecast: the member's first name, or the kind. */
 function nameOf(ctl: Controller, s: BattleState, id: number): string {
@@ -301,14 +304,14 @@ function render(ctl: Controller): void {
       meter('Quieting', u.quieting, RULES.maxQuieting, 'var(--ichor)', u.quieting >= RULES.quietingBonusAt ? `${u.quieting}/4, +1 dmg` : `${u.quieting}/4`);
     const off = !playing || u.ap < 1;
     const grazers = RULES.disengageDamage ? disengagers(s, u) : [];
-    let html = `<button type="button" class="act ${ctl.mode === 'move' ? 'on' : ''}" data-mode="move" aria-pressed="${ctl.mode === 'move'}" ${off ? 'disabled' : ''}><b>${abilityIcon('move')}Move</b><span class="cost">1 action<kbd>A</kbd></span><span class="desc">Up to ${Math.max(1, def.move + (u.mods?.move ?? 0))} tiles. Gold squares show where.${grazers.length ? ` <span class="warn">Next to ${grazers.length > 1 ? `${grazers.length} enemies` : nameOf(ctl, s, grazers[0].id)}: walking away costs ${grazers.length * RULES.disengageDamage} HP.</span>` : ''}</span></button>`;
+    let html = `<button type="button" class="act ${ctl.mode === 'move' ? 'on' : ''}" data-mode="move" aria-pressed="${ctl.mode === 'move'}" ${off ? 'disabled' : ''}><b>${abilityIcon('move')}Move</b><span class="cost">1 action<kbd>${slotKey(0)}</kbd></span><span class="desc">Up to ${Math.max(1, def.move + (u.mods?.move ?? 0))} tiles. Gold squares show where.${grazers.length ? ` <span class="warn">Next to ${grazers.length > 1 ? `${grazers.length} enemies` : nameOf(ctl, s, grazers[0].id)}: walking away costs ${grazers.length * RULES.disengageDamage} HP.</span>` : ''}</span></button>`;
     // The same choices as compact chips for the phone's pinned bar.
     let quick = `<button type="button" class="chip ${ctl.mode === 'move' ? 'on' : ''}" data-mode="move" aria-pressed="${ctl.mode === 'move'}" ${off ? 'disabled' : ''}>${abilityIcon('move')}Move</button>`;
     // Burning Ichor into the next free ability.
     const pw = ctl.power;
     const canBurn = playing && !off && !(u.acted && RULES.oneAbilityPerRound) && s.ichor >= RULES.empowerCost && def.abilities.some((id) => canEmpower(id));
     const burnChalks = u.quieting >= RULES.maxQuieting - 1;
-    html = `<button type="button" class="act burn ${pw ? 'on' : ''}" data-power aria-pressed="${pw}" ${canBurn || pw ? '' : 'disabled'}><b>${abilityIcon('burn')}Burn Ichor${pw ? ': on' : ''}</b><span class="cost ich">+${RULES.empowerCost} Ichor, +1 Quieting<kbd>Q</kbd></span><span class="desc">${pw ? 'The next free ability below is burnt: read its gold line. Press again to take it back.' : 'Burn Ichor into a free ability: it hits harder or reaches further.'}${burnChalks ? ' <span class="warn">Burning it turns them to chalk.</span>' : ''}${s.ichor < RULES.empowerCost ? ' No Ichor left.' : ''}</span></button>` + html;
+    html = `<button type="button" class="act burn ${pw ? 'on' : ''}" data-power aria-pressed="${pw}" ${canBurn || pw ? '' : 'disabled'}><b>${abilityIcon('burn')}Burn Ichor${pw ? ': on' : ''}</b><span class="cost ich">+${RULES.empowerCost} Ichor, +1 Quieting<kbd>${keyLabel(keyFor('burn'))}</kbd></span><span class="desc">${pw ? 'The next free ability below is burnt: read its gold line. Press again to take it back.' : 'Burn Ichor into a free ability: it hits harder or reaches further.'}${burnChalks ? ' <span class="warn">Burning it turns them to chalk.</span>' : ''}${s.ichor < RULES.empowerCost ? ' No Ichor left.' : ''}</span></button>` + html;
     quick = `<button type="button" class="chip ich burn ${pw ? 'on' : ''}" data-power aria-pressed="${pw}" title="Burn Ichor into the next free ability (Q)" ${canBurn || pw ? '' : 'disabled'}>${abilityIcon('burn')}Burn</button>` + quick;
     for (const [i, id] of def.abilities.entries()) {
       const a = ABILITIES[id];
@@ -319,7 +322,7 @@ function render(ctl: Controller): void {
       const none = !off && !acted && !noIchor && !noForm && abilityTargets(s, u.id, id, burnt).length === 0;
       const chalks = (!!a.ichor || burnt) && u.quieting >= RULES.maxQuieting - 1;
       quick += `<button type="button" class="chip ${a.ichor ? 'ich' : ''} ${chalks ? 'chalks' : ''} ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" aria-pressed="${ctl.mode === id}" title="${esc(a.description)}${a.ichor ? ' Costs 1 Ichor and gives the user 1 Quieting.' : ''}" ${off || acted || none || noIchor || noForm ? 'disabled' : ''}>${abilityIcon(id)}${a.name}</button>`;
-      html += `<button type="button" class="act ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" aria-pressed="${ctl.mode === id}" ${off || acted || none || noIchor || noForm ? 'disabled' : ''}><b>${abilityIcon(id)}${a.name}</b><span class="cost ${a.ichor || burnt ? 'ich' : ''}">1 action${a.ichor || burnt ? ` + ${abilityCost(id, burnt)} Ichor, +1 Quieting` : ''}<kbd>${KEYS[i + 1]?.toUpperCase() ?? ''}</kbd></span><span class="desc">${a.description}${burnt ? ` <span class="burnt">${esc(a.empowered!)}</span>` : ''}${noForm ? ' Has no burnt form: it already runs on Ichor.' : ''}${(u.upgrades ?? []).filter((k) => UPGRADES[k].ability === id).map((k) => ` <span class="up">${UPGRADES[k].name}: ${UPGRADES[k].effect}</span>`).join('')}${chalks ? ' <span class="warn">Using it turns them to chalk.</span>' : ''}${acted ? ' Already used an ability this round.' : ''}${none ? ' No target in reach.' : ''}${noIchor ? ' No Ichor left.' : ''}</span></button>`;
+      html += `<button type="button" class="act ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" aria-pressed="${ctl.mode === id}" ${off || acted || none || noIchor || noForm ? 'disabled' : ''}><b>${abilityIcon(id)}${a.name}</b><span class="cost ${a.ichor || burnt ? 'ich' : ''}">1 action${a.ichor || burnt ? ` + ${abilityCost(id, burnt)} Ichor, +1 Quieting` : ''}<kbd>${slotKey(i + 1)}</kbd></span><span class="desc">${a.description}${burnt ? ` <span class="burnt">${esc(a.empowered!)}</span>` : ''}${noForm ? ' Has no burnt form: it already runs on Ichor.' : ''}${(u.upgrades ?? []).filter((k) => UPGRADES[k].ability === id).map((k) => ` <span class="up">${UPGRADES[k].name}: ${UPGRADES[k].effect}</span>`).join('')}${chalks ? ' <span class="warn">Using it turns them to chalk.</span>' : ''}${acted ? ' Already used an ability this round.' : ''}${none ? ' No target in reach.' : ''}${noIchor ? ' No Ichor left.' : ''}</span></button>`;
     }
     const done = playing && ctl.ready().length === 0;
     $('acts').innerHTML = (done ? '<p class="hint">Everyone has acted this round. End the turn.</p>' : '') + html;

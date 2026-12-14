@@ -20,6 +20,11 @@ export interface Settings {
   classes?: string[];
   /** Sound level, 0–100 (default 80). */
   volume?: number;
+  /** Music and effects, each 0–100 of the overall level (default 100). */
+  music?: number;
+  effects?: number;
+  /** Battle keys the player changed (see keys.ts). */
+  keys?: Record<string, string>;
   /** 'reduce' calms the page's own motion; 'system' follows the device's setting. */
   motion?: 'system' | 'reduce';
   /** How large the page's text and controls are drawn. */
@@ -148,6 +153,17 @@ class Audio {
     if (this.ctx) this.master.gain.setTargetAtTime(this.gainNow(), this.ctx.currentTime, 0.05);
   }
 
+  /** The music's and the effects' own levels, 0–100 each, under the overall level. */
+  private musicLevel = 1;
+  private fxLevel = 1;
+  setMix(music: number, effects: number): void {
+    this.musicLevel = Math.max(0, Math.min(100, music)) / 100;
+    this.fxLevel = Math.max(0, Math.min(100, effects)) / 100;
+    if (!this.ctx) return;
+    this.music.gain.setTargetAtTime(0.32 * this.musicLevel, this.ctx.currentTime, 0.05);
+    this.fx.gain.setTargetAtTime(0.6 * this.fxLevel, this.ctx.currentTime, 0.05);
+  }
+
   /** Call from a click or tap: creates the audio context the first time. */
   unlock(): void {
     if (this.ctx) {
@@ -166,10 +182,10 @@ class Audio {
     this.master.gain.value = this.gainNow();
     this.master.connect(c.destination);
     this.music = c.createGain();
-    this.music.gain.value = 0.32;
+    this.music.gain.value = 0.32 * this.musicLevel;
     this.music.connect(this.master);
     this.fx = c.createGain();
-    this.fx.gain.value = 0.6;
+    this.fx.gain.value = 0.6 * this.fxLevel;
     this.fx.connect(this.master);
     this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
     const d = this.noise.getChannelData(0);

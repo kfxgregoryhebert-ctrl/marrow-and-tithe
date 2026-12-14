@@ -4,7 +4,7 @@ import { promote, dismissReport, pickStarters, sign, choose, chooseRoad, fillSqu
 import type { BattleState, SquadKind, UpgradeId } from './core/types';
 import { TRAITS, WOUNDS, type WoundId } from './core/traits';
 import type { Controller } from './view/controller';
-import { gateStatus, mapThumb, renderGate } from './view/gate';
+import { currentRoom, gateStatus, mapThumb, renderGate, setRoom } from './view/gate';
 import { renderBriefing, renderReport } from './view/screens';
 import { STORY } from './core/act1';
 import { renderTitle } from './view/title';
@@ -12,6 +12,7 @@ import { fallenToCarry, hallEntry, unlocksFrom, type HallOutcome } from './core/
 import { loadHall, noteInHall } from './hallStore';
 import { hallPage } from './view/hall';
 import { slotsPage } from './view/slots';
+import { typeOutScene } from './view/typeout';
 import { quitGame } from './desktop';
 import { allSlots, clearSlot, firstEmpty, lastSlot, readSlot, writeSlot } from './slots';
 import { Guide } from './view/guide';
@@ -207,7 +208,7 @@ export class App {
     const c = this.campaign;
     if (c.report) return 'report';
     if (this.briefing !== null) return `brief-${this.briefing}`;
-    return `${c.phase}-${c.step}-${c.titheDue ? 'tithe' : ''}`;
+    return `${c.phase}-${c.step}-${c.titheDue ? 'tithe' : ''}-${currentRoom()}`;
   }
 
   private lastPage = '';
@@ -271,7 +272,10 @@ export class App {
     if (!brief) this.briefing = null;
     if (c.report) renderReport($('gate'), c);
     else if (brief) renderBriefing($('gate'), c, brief, mapThumb(mapOf(brief), brief));
-    else renderGate($('gate'), c, this.gateNotice);
+    else {
+      renderGate($('gate'), c, this.gateNotice);
+      typeOutScene($('gate'));
+    }
     // Pages built to fit the window (report, briefing, a scene, the end) turn off page scrolling.
     document.body.toggleAttribute('data-fit', !!$('gate').querySelector('.screen.fit'));
     this.gateNotice = '';
@@ -279,6 +283,8 @@ export class App {
   }
 
   private showBattle(params: Parameters<Controller['start']>[0]) {
+    // Back from a battle, the gate opens on the notice board.
+    setRoom('board');
     document.body.classList.remove('battle-over');
     $('end').hidden = true;
     document.body.dataset.screen = 'battle';
@@ -447,6 +453,11 @@ export class App {
     if (d.cancel !== undefined && confirmBox) {
       confirmBox.hidden = true;
       $('gate').querySelector<HTMLElement>('[data-abandon]')!.hidden = false;
+      return;
+    }
+    if (d.roomGo) {
+      setRoom(d.roomGo, true);
+      this.showGate();
       return;
     }
     if (d.tipOk) {

@@ -4,7 +4,7 @@ import { cantStrike, mapOf, gateChoiceOpen, gateWords, strikeTerms, type Leaving
 import { TRAITS, WOUNDS } from '../core/traits';
 import { Grid, gridUrl, spriteUrl } from './pixelArt';
 import { ICONS } from './icons';
-import { SCENES } from './pixelScenes';
+import { SCENES, sceneGateHub } from './pixelScenes';
 import { EVENT_PORTRAIT, PORTRAITS, PORTRAIT_NAMES } from './portraits';
 import { debtCard, debtChart, fitScreen } from './screens';
 import { gloss, glossPage } from './glossary';
@@ -587,27 +587,83 @@ export function renderGate(el: HTMLElement, c: CampaignState, notice = ''): void
   const open = Math.max(0, CAMPAIGN.rosterSize - c.members.length);
   const main = mainSection(c);
   const squad = new Set(fielded(c).map((m) => m.id));
+  // A promotion waiting sends the player to the house first; the board would only say so.
+  if (waitingPromotion(c) && room === 'board' && !roomChosen) room = 'house';
+  const r = room;
   keepOpen(el, () => {
     const tip = gateTip(c);
+    const rooms: Record<HubRoom, string> = {
+      board: `<div class="gate-cols"><section class="now"><h2>${esc(main.title)}</h2><div class="offers">${main.body}</div></section><div class="side">${workingToward(c)}</div></div>`,
+      house: `<section class="company-wrap"><h2>The company <span class="note">tap a name for more</span></h2>${founderLine(c)}${squadBar(c, notice)}<div class="company">${c.members.map((m) => memberCard(c, m, squad.has(m.id))).join('')}${open ? recruitCard(c, open) : ''}</div></section>
+        <section class="abandon">
+          <button class="btn small" type="button" data-abandon>Abandon this company</button>
+          <div class="confirm" hidden>
+            <p>Strike the whole Tally from the Ledger and start again with a new company? This run cannot be recovered.</p>
+            <button class="btn small danger" type="button" data-new>Yes, found a new company</button>
+            <button class="btn small" type="button" data-cancel>Keep playing</button>
+          </div>
+        </section>`,
+      road: `<section class="map-box"><h2>The Limb <span class="note">where the Tally has been, and where it can go</span></h2>${limbMap(c)}</section>`,
+      chapel: `<div class="chapel-cols">${debtCard(c)}${standing(c)}</div>`,
+      ledger: ledger(c),
+    };
     el.innerHTML = `
     ${banner(c)}
     ${tip ? `<aside class="tip-bar"><div><b>${esc(tip.title)}.</b> ${gloss(tip.text)}</div><button class="btn small" type="button" data-tip-ok="${tip.id}">Got it</button></aside>` : ''}
-    <section class="map-box"><h2>The Limb <span class="note">where the Tally has been, and where it can go</span></h2>${limbMap(c)}</section>
-    <section class="company-wrap"><h2>The company <span class="note">tap a name for more</span></h2>${founderLine(c)}${squadBar(c, notice)}<div class="company">${c.members.map((m) => memberCard(c, m, squad.has(m.id))).join('')}${open ? recruitCard(c, open) : ''}</div></section>
-    <div class="gate-cols">
-      <section class="now"><h2>${esc(main.title)}</h2><div class="offers">${main.body}</div></section>
-      <div class="side">${workingToward(c)}${debtCard(c)}${standing(c)}</div>
-    </div>
-    ${ledger(c)}
-    <section class="abandon">
-      <button class="btn small" type="button" data-abandon>Abandon this company</button>
-      <div class="confirm" hidden>
-        <p>Strike the whole Tally from the Ledger and start again with a new company? This run cannot be recovered.</p>
-        <button class="btn small danger" type="button" data-new>Yes, found a new company</button>
-        <button class="btn small" type="button" data-cancel>Keep playing</button>
-      </div>
-    </section>`;
+    <div class="hub" data-room="${r}">
+      <nav class="hub-scene" aria-label="Lantern Gate">
+        <img src="${gridUrl('gate-hub', sceneGateHub)}" alt="">
+        ${HUB_SPOTS.map((s) => {
+          const note = spotNote(c, s.id);
+          return `<button type="button" class="spot ${s.id === r ? 'on' : ''} ${note.urgent ? 'urgent' : ''}" data-room-go="${s.id}" aria-pressed="${s.id === r}" style="left:${s.x}%;top:${s.y}%">${esc(s.name)}${note.text ? `<small>${esc(note.text)}</small>` : ''}</button>`;
+        }).join('')}
+      </nav>
+      <div class="room room-${r}">${rooms[r]}</div>
+    </div>`;
   });
+}
+
+/** The places at Lantern Gate the hub opens, and where their buttons sit on the drawn scene (in %). */
+export type HubRoom = 'board' | 'house' | 'road' | 'chapel' | 'ledger';
+const HUB_SPOTS: { id: HubRoom; name: string; x: number; y: number }[] = [
+  { id: 'board', name: 'Notice board', x: 13, y: 66 },
+  { id: 'house', name: 'The Tally\'s house', x: 31, y: 66 },
+  { id: 'road', name: 'The road down', x: 50, y: 66 },
+  { id: 'chapel', name: 'The Tithe-house', x: 70, y: 66 },
+  { id: 'ledger', name: 'The Ledger', x: 88, y: 66 },
+];
+
+let room: HubRoom = 'board';
+/** The player picked this place themselves (so a waiting promotion doesn't pull them to the house). */
+let roomChosen = false;
+export const currentRoom = (): HubRoom => room;
+/** Go to a place at the gate; `chosen` when the player picked it. */
+export function setRoom(r: string, chosen = false): void {
+  if (!HUB_SPOTS.some((s) => s.id === r)) return;
+  room = r as HubRoom;
+  roomChosen = chosen;
+}
+
+/** A word under each place: what's waiting there. */
+function spotNote(c: CampaignState, id: HubRoom): { text: string; urgent?: boolean } {
+  switch (id) {
+    case 'board': {
+      const st = currentStep(c);
+      return st?.kind === 'branch' ? { text: 'Choose the road', urgent: true } : st?.kind === 'optional' ? { text: `${c.offers.length} jobs posted` } : { text: 'The next contract', urgent: true };
+    }
+    case 'house': {
+      const p = waitingPromotion(c);
+      if (p) return { text: `${p.name.split(' ')[0]}: promotion`, urgent: true };
+      const hurt = c.members.filter((m) => m.hp < m.maxHp).length;
+      return { text: `${c.members.length} debtors${hurt ? `, ${hurt} hurt` : ''}` };
+    }
+    case 'road':
+      return { text: 'The map of the Limb' };
+    case 'chapel':
+      return { text: `${c.debt} marks owed` };
+    case 'ledger':
+      return { text: `${c.ledger.length} lines` };
+  }
 }
 
 /** The header's status line at the gate: kept short, since the chapter banner carries the rest. */
