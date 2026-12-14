@@ -94,7 +94,16 @@ sound.enabled = loadSettings().sound;
 scene.art = loadSettings().art;
 
 // How to play: an overlay over any screen.
-const help = (open: boolean) => document.body.classList.toggle('help-open', open);
+let helpFrom: HTMLElement | null = null;
+const help = (open: boolean) => {
+  if (open === document.body.classList.contains('help-open')) return;
+  document.body.classList.toggle('help-open', open);
+  // Keyboard focus goes into the guide, and back to where it was when it closes.
+  if (open) {
+    helpFrom = document.activeElement as HTMLElement | null;
+    document.getElementById('help-close')?.focus();
+  } else helpFrom?.focus();
+};
 document.getElementById('help-btn')!.addEventListener('click', () => help(true));
 document.getElementById('help-close')!.addEventListener('click', () => help(false));
 document.getElementById('help-back')!.addEventListener('click', () => help(false));

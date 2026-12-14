@@ -275,7 +275,11 @@ export class Controller {
     }
   }
 
+  /** Told each new line of the log as it is written (the screen reader's live region). */
+  onLine: ((line: string) => void) | null = null;
+
   private addLog(line: string) {
+    this.onLine?.(line);
     this.log.unshift(line);
     this.log.length = Math.min(this.log.length, 14);
   }

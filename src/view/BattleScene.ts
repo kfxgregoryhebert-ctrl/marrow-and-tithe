@@ -695,6 +695,18 @@ export class BattleScene extends Phaser.Scene {
         const d = danger.get(`${x},${y}`);
         if (d && (d.dmg || d.q)) {
           g.fillStyle(d.dmg ? C.threat : C.quiet, d.dmg ? 0.38 : 0.32).fillRoundedRect(px, py, w, w, 4);
+          // A pattern as well as a colour, so the two never rest on telling red from violet:
+          // damage is cross-hatched, Quieting alone is dotted.
+          if (d.dmg) {
+            g.lineStyle(2, 0xffb3a6, 0.45);
+            for (let i = 14; i < w * 2; i += 14) {
+              g.lineBetween(px + Math.max(0, i - w), py + Math.min(w, i), px + Math.min(w, i), py + Math.max(0, i - w));
+              g.lineBetween(px + Math.max(0, i - w), py + w - Math.min(w, i), px + Math.min(w, i), py + w - Math.max(0, i - w));
+            }
+          } else {
+            g.fillStyle(0xe6d8fb, 0.55);
+            for (let yy = 8; yy < w - 4; yy += 12) for (let xx = 8 + ((yy / 12) % 2) * 6; xx < w - 4; xx += 12) g.fillCircle(px + xx, py + yy, 2);
+          }
           const label = [d.dmg ? `−${d.dmg}` : '', d.q ? `Q+${d.q}` : '', d.push ?? ''].filter(Boolean).join(' ');
           this.dmgTexts.push(this.add.text(px + w - 4, py + 2, label, { fontFamily: 'Alegreya Sans, sans-serif', fontSize: '15px', fontStyle: 'bold', color: d.dmg ? '#ffd9d2' : '#e6d8fb' }).setOrigin(1, 0).setDepth(6));
         } else if (d?.push) {
@@ -736,7 +748,16 @@ export class BattleScene extends Phaser.Scene {
       // A toll is shown by its ring of push arrows, not by a line to itself.
       if (st.target.x === st.from.x && st.target.y === st.from.y && !st.damage && !st.quieting) continue;
       const color = st.damage ? C.threat : C.quiet;
-      g.lineStyle(4, color, 0.95).lineBetween(x1, y1, ex, ey);
+      if (st.damage) g.lineStyle(4, color, 0.95).lineBetween(x1, y1, ex, ey);
+      else {
+        // A Quieting strike's line is dashed, so it reads apart from a damaging one without its colour.
+        g.lineStyle(4, color, 0.95);
+        const len = Math.hypot(ex - x1, ey - y1);
+        for (let t = 0; t < len; t += 14) {
+          const t2 = Math.min(len, t + 8);
+          g.lineBetween(x1 + ((ex - x1) * t) / len, y1 + ((ey - y1) * t) / len, x1 + ((ex - x1) * t2) / len, y1 + ((ey - y1) * t2) / len);
+        }
+      }
       g.fillStyle(color).fillTriangle(
         ex + Math.cos(ang) * 10, ey + Math.sin(ang) * 10,
         ex + Math.cos(ang + 2.4) * 10, ey + Math.sin(ang + 2.4) * 10,
@@ -1062,7 +1083,7 @@ export class BattleScene extends Phaser.Scene {
         await this.pose(e.by, e.target, 0.4);
         this.slash(tx, ty, C.threat);
     }
-    if (e.hit === null) this.floatText(tx, ty, 'miss', '#a8978a');
+    if (e.hit === null) this.floatText(tx, ty, 'miss', '#c9b9ab');
     await this.wait(90);
   }
 

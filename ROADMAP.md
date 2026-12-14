@@ -28,10 +28,10 @@ The improvement plan agreed with the project lead on 2026-12-14, in order. Tick 
 - [x] A Hall of the Fallen on the title screen: every company founded, how far it got, who it lost and how (kept in the browser, apart from the save).
 - [x] Small unlocks for new companies earned by milestones: the Tithe-runner trade (pay a Tithe in Ichor), Her prayer-bones (reach chapter 3), the Watchman trade (finish Act 1), and a keepsake of the last debtor an earlier company lost (lose a debtor).
 
-## 6. Accessibility
-- [ ] Pattern fills so threat and forecast tiles never rely on red and green alone.
-- [ ] Screen-reader labels for the board's controls.
-- [ ] A contrast check of the dark theme.
+## 6. Accessibility (shipped 2026-12-14)
+- [x] Pattern fills so threat and forecast tiles never rely on colour alone: damage cross-hatched, Quieting dotted, a toll's push shown by arrows, a Quieting strike's line dashed. Checked under a deuteranopia filter.
+- [x] Screen-reader support in battle: the board is a labelled, focusable control; the keyboard's aim reads out the tile (ground, who stands there, what is coming for it, whether the chosen action can reach it); new log lines and forecasts are announced; squad tabs and actions say which is chosen; pips have words. The help overlay takes and returns keyboard focus.
+- [x] A contrast check of the dark theme on every screen (WCAG AA, measured in the browser): muted text raised to #b5a497, Ledger dates lightened, resting members' names no longer dimmed.
 
 ## 7. Steam groundwork
 - [ ] A desktop wrapper (Tauri) with saves on disk.

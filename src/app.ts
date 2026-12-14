@@ -154,7 +154,7 @@ export class App {
     const d = t.dataset;
     const confirmBox = $('title').querySelector<HTMLElement>('.confirm');
     if (d.continue !== undefined) this.resume();
-    else if (d.help !== undefined) document.body.classList.add('help-open');
+    else if (d.help !== undefined) document.getElementById('help-btn')?.click();
     else if (d.hall !== undefined) {
       document.body.classList.add('hall-open');
       $('title').innerHTML = hallPage(loadHall());

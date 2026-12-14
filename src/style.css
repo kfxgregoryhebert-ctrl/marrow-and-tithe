@@ -4,7 +4,7 @@
   --panel: #211815;
   --line: #3b2b26;
   --ink: #ece2d4;
-  --muted: #a8978a;
+  --muted: #b5a497;
   --ichor: #f0b72f;
   --threat: #e04a35;
   --crack: #f08a3c;
@@ -100,7 +100,7 @@ body[data-screen='battle'] #gate { display: none; }
 .standing b { color: var(--ink); }
 .entries { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 420px; overflow: auto; font-size: 15px; }
 .entries li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; color: var(--muted); }
-.entries li span:first-child { color: #7f6f63; font-size: 13px; padding-top: 2px; white-space: nowrap; }
+.entries li span:first-child { color: #a08f82; font-size: 13px; padding-top: 2px; white-space: nowrap; }
 .entries li.struck span:last-child { text-decoration: line-through; text-decoration-color: var(--threat); color: #c9b9ab; }
 .btn.small { flex: none; padding: 9px 12px; font-size: 14px; min-height: 40px; }
 .final { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 20px; display: grid; gap: 12px; }
@@ -318,7 +318,7 @@ button.slot-full:hover { border-color: var(--threat); }
 .pill { font: inherit; font-size: 13px; padding: 5px 10px; min-height: 32px; border-radius: 999px; border: 1px solid #5a4a42; background: transparent; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .pill.on { border-color: var(--ichor); background: rgba(240, 183, 47, 0.14); color: var(--ichor); }
 details.member > summary { grid-template-columns: 36px minmax(0, 1fr) 80px auto auto; }
-details.member.resting > summary .portrait, details.member.resting > summary .who, details.member.resting > summary .mini { opacity: 0.55; }
+details.member.resting > summary .portrait, details.member.resting > summary .mini { opacity: 0.55; }
 .member.resting { opacity: 1; }
 .going-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 14px; }
 .going-line img { image-rendering: pixelated; background: #170e0b; border: 1px solid var(--line); border-radius: 4px; }
@@ -921,3 +921,6 @@ body[data-screen='title'].hall-open #title { display: block; }
 .hall-head .btn { flex: none; }
 .hall-unlocks li { font-size: 15px; }
 .hall .note { white-space: normal; }
+/* Read by screen readers, not shown. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+#board:focus-visible { outline: 2px solid var(--ichor); outline-offset: 3px; }

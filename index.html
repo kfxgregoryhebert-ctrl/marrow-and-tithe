@@ -27,24 +27,27 @@
       <div class="game" id="battle">
         <div id="guide" class="guide" hidden></div>
         <div class="board-area"><div class="boardwrap">
-          <div id="board"></div>
+          <div id="board" tabindex="0" role="application" aria-roledescription="battle board" aria-label="Battle board" aria-describedby="board-keys"></div>
+          <p id="board-keys" class="sr-only">Arrow keys aim at a tile and read out what is there. Enter acts on it. Tab picks the next member; A, S, D and F choose Move or an ability. T shows every tile an enemy could strike. E ends the turn, Z undoes.</p>
+          <div id="sr-aim" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+          <div id="sr-log" class="sr-only" aria-live="polite" aria-atomic="false"></div>
           <div id="end" class="end" hidden></div>
-          <div id="fore" class="fore" hidden></div>
+          <div id="fore" class="fore" hidden aria-live="polite"></div>
         </div></div>
         <div class="sheet-back" id="sheet-back"></div>
         <aside class="panel">
           <div class="sheet-head"><b>Details</b><button class="btn small" type="button" id="info-close">Close</button></div>
-          <div class="tabs" id="tabs"></div>
+          <div class="tabs" id="tabs" role="group" aria-label="Your squad"></div>
           <div class="card" id="card"></div>
-          <div class="acts" id="acts"></div>
+          <div class="acts" id="acts" role="group" aria-label="Actions"></div>
           <div class="row">
-            <div class="quick" id="quick"></div>
+            <div class="quick" id="quick" role="group" aria-label="Actions"></div>
             <button class="btn" id="info-btn" type="button">Details</button>
             <button class="btn" id="zone-btn" type="button" title="Show every tile an enemy could reach and strike next round (T)">Threats</button>
             <button class="btn" id="undo" type="button">Undo</button>
             <button class="btn primary" id="end-turn" type="button">End turn</button>
           </div>
-          <ol class="log" id="log"></ol>
+          <ol class="log" id="log" aria-label="Battle log"></ol>
           <div id="foe"></div>
         </aside>
       </div>
