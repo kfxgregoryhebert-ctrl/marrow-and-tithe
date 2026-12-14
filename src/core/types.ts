@@ -66,6 +66,10 @@ export interface Unit {
   maxHp: number;
   /** Actions left this round (squad only). */
   ap: number;
+  /** Has used its one ability this round (a unit may move twice, or move and act, but not act twice). */
+  acted?: boolean;
+  /** The round an enemy was last pushed or dragged (the Warden's Strike hits it harder that round). */
+  movedRound?: number;
   /** 0–5. At RULES.shakenAt or more the unit gets 1 action per round. */
   dread: number;
   /** 0–4. Raised by Ichor abilities. */
@@ -99,6 +103,8 @@ export interface Strike {
   damage: number;
   /** Quieting added to each squad unit hit. */
   quieting: number;
+  /** A melee strike is aimed at a person: if they step away, the striker may lunge after them (RULES.lunge). */
+  mark?: number;
 }
 
 /** What wins a battle. Every battle is also lost if the whole squad falls. */
@@ -196,6 +202,7 @@ export type GameEvent =
   | { type: 'ability'; unit: number; ability: AbilityId; target: Pos }
   | { type: 'strikeLands'; by: number; target: Pos; hit: number | null; area?: Pos[] }
   | { type: 'strikeCancelled'; by: number }
+  | { type: 'graze'; by: number; unit: number }
   | { type: 'crack'; tiles: Pos[] }
   | { type: 'collapse'; tiles: Pos[] }
   | { type: 'spawnMarked'; at: Pos }

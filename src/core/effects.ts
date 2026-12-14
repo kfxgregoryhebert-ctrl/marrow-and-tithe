@@ -147,15 +147,30 @@ export function kill(c: Ctx, u: Unit, cause: DeathCause): void {
   }
 }
 
-/** Move a unit by force (push or drag). An enemy that moves loses its strike; onto a pit, anything falls. */
+/**
+ * Move a unit by force (push or drag); onto a pit, anything falls. An enemy's declared strike moves with it,
+ * keeping its aim: pushed one tile east, it lands one tile east of where it would have. A strike moved into a
+ * wall or off the board is lost.
+ */
 export function displace(c: Ctx, u: Unit, to: Pos): void {
   const from = { x: u.x, y: u.y };
   u.x = to.x;
   u.y = to.y;
   c.events.push({ type: 'move', unit: u.id, from, to, forced: true });
-  if (u.side === 'enemy' && c.s.strikes.some((st) => st.by === u.id)) {
-    c.s.strikes = c.s.strikes.filter((st) => st.by !== u.id);
-    c.events.push({ type: 'strikeCancelled', by: u.id });
+  u.movedRound = c.s.round;
+  const st = u.side === 'enemy' ? c.s.strikes.find((k) => k.by === u.id) : undefined;
+  if (st && tileAt(c.s, to) !== 'pit') {
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const target = { x: st.target.x + dx, y: st.target.y + dy };
+    if (!inBounds(c.s, target) || tileAt(c.s, target) === 'wall') {
+      c.s.strikes = c.s.strikes.filter((k) => k !== st);
+      c.events.push({ type: 'strikeCancelled', by: u.id });
+    } else {
+      c.events.push({ type: 'strikeTurned', by: u.id, from: st.target, to: target });
+      st.target = target;
+      st.from = { x: st.from.x + dx, y: st.from.y + dy };
+      if (st.area) st.area = st.area.map((q) => ({ x: q.x + dx, y: q.y + dy }));
+    }
   }
   if (tileAt(c.s, to) === 'pit') kill(c, u, 'fell');
 }

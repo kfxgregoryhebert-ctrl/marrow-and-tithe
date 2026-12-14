@@ -32,6 +32,8 @@ export function describe(e: GameEvent, s: BattleState, names: Record<number, str
             : `${name(e.unit)} is slain.`;
     case 'bump':
       return `${name(e.unit)} is knocked into ${unitAt(s, e.into) ? 'someone' : 'a wall'}.`;
+    case 'graze':
+      return `${name(e.by)} hits ${name(e.unit)} as they step away.`;
     case 'strikeCancelled':
       return `${name(e.by)} loses its strike.`;
     case 'strikeLands':

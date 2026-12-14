@@ -31,7 +31,7 @@ export interface Upgrade {
 }
 
 export const UPGRADES: Record<UpgradeId, Upgrade> = {
-  heavyHands: { name: 'Heavy Hands', effect: 'Strike does 4.', ability: 'strike' },
+  heavyHands: { name: 'Heavy Hands', effect: 'Strike does 3 (4 on an enemy moved this round).', ability: 'strike' },
   ironRibs: { name: 'Iron Ribs', effect: '+3 max HP.', hp: 3 },
   wideSlam: { name: 'Wide Slam', effect: 'Quake Slam throws enemies 2 tiles.', ability: 'slam' },
   hardShove: { name: 'Hard Shove', effect: 'Shove also does 1 damage.', ability: 'shove' },

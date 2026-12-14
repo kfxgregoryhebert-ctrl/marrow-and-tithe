@@ -85,7 +85,11 @@ interface AbilityImpl {
 export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
   strike: {
     targets: adjacentEnemies,
-    apply: (c, u, p) => hit(c, u, p, has(u, 'heavyHands') ? 4 : 3),
+    // 2, or 3 with Heavy Hands; 1 more on an enemy that was pushed or dragged this round (a set-up blow).
+    apply: (c, u, p) => {
+      const e = unitAt(c.s, p);
+      hit(c, u, p, (has(u, 'heavyHands') ? 3 : 2) + (e?.movedRound === c.s.round ? 1 : 0));
+    },
   },
   shove: {
     targets: adjacentEnemies,

@@ -14,7 +14,7 @@ import {
   tonicCost,
   treatWound,
   type CampaignState, promote, promotionChoices } from '../src/core/campaign';
-import { RULES } from '../src/core/data';
+import { ENEMIES, RULES } from '../src/core/data';
 import type { BattleState, UnitMods } from '../src/core/types';
 
 /** A new company past the signing (suggested name, Hard), standing at its mother's trade, as before the opening existed. */
@@ -61,7 +61,7 @@ describe('trait and wound modifiers in battle', () => {
   it('a broken arm takes 1 off every attack', () => {
     const s = duel('UI......', 'warden', { damage: -1 });
     performAbility(s, unit(s).id, 'strike', { x: 1, y: 0 });
-    expect(enemy(s).hp).toBe(6 - 2);
+    expect(enemy(s).hp).toBe(ENEMIES.inquisitor.hp - 1);
   });
 
   it('a Refinery Hand hits harder with gold abilities only', () => {
@@ -88,7 +88,7 @@ describe('trait and wound modifiers in battle', () => {
   it('a Tithe Orphan deals +1 to Inquisitors', () => {
     const s = duel('UI......', 'warden', { vsInquisitor: 1 });
     performAbility(s, unit(s).id, 'strike', { x: 1, y: 0 });
-    expect(enemy(s).hp).toBe(6 - 4);
+    expect(enemy(s).hp).toBe(ENEMIES.inquisitor.hp - 3);
   });
 
   it('the Faithless take 1 less from Inquisitors', () => {

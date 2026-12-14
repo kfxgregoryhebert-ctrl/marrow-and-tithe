@@ -1,6 +1,6 @@
 // Holds the battle state, the undo history and what the player has selected.
 // It calls the rules in src/core and asks the scene to animate the results.
-import { abilityTargets, cloneState, createBattle, endTurn, forecastAbility, moveTargets, performAbility, performMove, type BattleOptions, type Scenario } from '../core/battle';
+import { abilityTargets, cloneState, followTiles, createBattle, endTurn, forecastAbility, moveTargets, performAbility, performMove, type BattleOptions, type Scenario } from '../core/battle';
 import { living, pathTo, samePos, unitAt, unitById } from '../core/board';
 import type { AbilityId, BattleState, GameEvent, Pos } from '../core/types';
 import type { BattleScene, Highlights } from './BattleScene';
@@ -92,7 +92,8 @@ export class Controller {
     const aimed = this.aim && tiles.some((t) => samePos(t, this.aim!)) ? this.aim : null;
     const forecast = aimed && this.mode && this.mode !== 'move' && this.selected !== null ? forecastAbility(this.state, this.selected, this.mode, aimed) : null;
     const zone = this.showZone && !this.busy && this.state.phase === 'player' ? dangerZone(cloneState(this.state)) : null;
-    return { tiles, kind: this.mode === 'move' ? 'move' : this.mode ? 'target' : null, selected: this.selected, aim: aimed, forecast, zone, cursor: this.busy ? null : this.cursor };
+    const follow = this.mode === 'move' && this.selected !== null ? this.state.strikes.filter((st) => st.mark === this.selected).flatMap((st) => followTiles(this.state, st)) : [];
+    return { tiles, kind: this.mode === 'move' ? 'move' : this.mode ? 'target' : null, selected: this.selected, aim: aimed, forecast, zone, cursor: this.busy ? null : this.cursor, follow };
   }
 
   /** The forecast for the current aim, for the panel. */

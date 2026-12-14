@@ -31,8 +31,15 @@ import {
   chooseGate,
   gateChoiceOpen,
 } from '../src/core/campaign';
-import { ABILITIES, RULES, SQUAD } from '../src/core/data';
+import { ABILITIES, ENEMIES, RULES, SQUAD } from '../src/core/data';
 import type { AbilityId, BattleState, Pos, SquadKind } from '../src/core/types';
+
+// Experiments only: X_DMG=1 adds 1 to every enemy's damage, X_HP=1 to every enemy's HP.
+if (process.env.X_DMG || process.env.X_HP)
+  for (const e of Object.values(ENEMIES)) {
+    if (e.damage > 0) e.damage += Number(process.env.X_DMG ?? 0);
+    e.hp += Number(process.env.X_HP ?? 0);
+  }
 
 function score(s: BattleState): number {
   if (s.phase === 'won') return 1e6;
@@ -112,9 +119,20 @@ type Plan = ((s: BattleState) => void) & { acts?: Act[] };
 /** One player action, so a battle the bot plays can be replayed elsewhere (the browser walk-through). */
 export type Act = { unit: number; kind: 'move'; to: Pos } | { unit: number; kind: 'ability'; ability: AbilityId; at: Pos } | { kind: 'end' };
 
-function bestAction(s: BattleState): { plan: Plan; value: number } | null {
+/** BOT_NOICHOR=1: a squad that never spends Ichor, to see how far the free kit alone goes. */
+const NO_ICHOR = !!process.env.BOT_NOICHOR;
+
+/** Every single step the squad could take now: an ability, a move, or a move and then an ability. */
+function steps(s: BattleState): Plan[] {
+  const out: Plan[] = [];
+  bestAction(s, (p) => out.push(p));
+  return out;
+}
+
+function bestAction(s: BattleState, collect?: (p: Plan) => void): { plan: Plan; value: number } | null {
   let best: { plan: Plan; value: number } | null = null;
   const consider = (plan: Plan) => {
+    if (collect) return void collect(plan);
     const t = cloneState(s);
     plan(t);
     const value = score(t);
@@ -123,7 +141,7 @@ function bestAction(s: BattleState): { plan: Plan; value: number } | null {
   for (const u of living(s, 'squad')) {
     if (u.ap <= 0) continue;
     // Like a careful player, never spend the Ichor that would turn someone to chalk.
-    const abilities = (SQUAD[u.kind as SquadKind].abilities as AbilityId[]).filter((a) => !(ABILITIES[a].ichor && u.quieting >= RULES.maxQuieting - 1));
+    const abilities = (SQUAD[u.kind as SquadKind].abilities as AbilityId[]).filter((a) => !(ABILITIES[a].ichor && (NO_ICHOR || u.quieting >= RULES.maxQuieting - 1)));
     const tag = (plan: Plan, acts: Act[]) => Object.assign(plan, { acts });
     for (const a of abilities) for (const p of abilityTargets(s, u.id, a)) consider(tag((t) => performAbility(t, u.id, a, p), [{ unit: u.id, kind: 'ability', ability: a, at: p }]));
     for (const to of moveTargets(s, u.id)) {
@@ -142,17 +160,79 @@ function bestAction(s: BattleState): { plan: Plan; value: number } | null {
   return best;
 }
 
+/** Run a list of acts on a state. */
+function apply(s: BattleState, acts: Act[]): void {
+  for (const a of acts) {
+    if (s.phase !== 'player') return;
+    if (a.kind === 'move') performMove(s, a.unit, a.to);
+    else if (a.kind === 'ability') performAbility(s, a.unit, a.ability, a.at);
+  }
+}
+
+/** Where everyone stands and how hurt they are: two plans that end the same are the same plan. */
+function shape(s: BattleState): string {
+  return s.units.map((u) => (u.dead ? 'x' : `${u.x},${u.y},${u.hp},${u.ap}`)).join('|') + `|${s.ichor}|${s.strikes.length}`;
+}
+
+/**
+ * BOT_PLAN=1: a stronger player. It searches whole turns (a beam of the best few sequences of steps), then
+ * plays the enemy's turn out on a copy for the most promising ends, and picks the turn whose aftermath is best.
+ * It sees the enemy's next strikes exactly, so it is somewhat better than a person; a fair stand-in for a
+ * careful, skilled one.
+ */
+export function planTurn(s: BattleState, width = Number(process.env.BOT_WIDTH ?? 6), finalists = 10): Act[] {
+  type Node = { st: BattleState; acts: Act[]; v: number };
+  let beam: Node[] = [{ st: s, acts: [], v: score(s) }];
+  const ends = new Map<string, Node>([[shape(s), beam[0]]]);
+  for (let depth = 0; depth < 8 && beam.length; depth++) {
+    const next = new Map<string, Node>();
+    for (const n of beam) {
+      if (n.st.phase !== 'player') continue;
+      for (const p of steps(n.st)) {
+        const t = cloneState(n.st);
+        p(t);
+        const k = shape(t);
+        if (next.has(k) || ends.has(k)) continue;
+        next.set(k, { st: t, acts: [...n.acts, ...(p.acts ?? [])], v: score(t) });
+      }
+    }
+    beam = [...next.values()].sort((a, b) => b.v - a.v).slice(0, width);
+    for (const n of beam) ends.set(shape(n.st), n);
+  }
+  let best: { acts: Act[]; v: number } | null = null;
+  for (const n of [...ends.values()].sort((a, b) => b.v - a.v).slice(0, finalists)) {
+    let v: number;
+    if (n.st.phase !== 'player') v = score(n.st);
+    else {
+      const t = cloneState(n.st);
+      endTurn(t);
+      v = score(t);
+    }
+    if (!best || v > best.v) best = { acts: n.acts, v };
+  }
+  return best?.acts ?? [];
+}
+
+/** Battle Ichor the squad has spent, across every battle played (for the reports). */
+export const ICHOR_SPENT = { n: 0 };
+
 /** Problems BOT_CHECK found, for the sweep. */
 export const CHECKS: string[] = [];
 
 /** Play a battle to the end. Returns rounds taken (or -1 if it never ended). */
 export function playBattle(s: BattleState, maxRounds = 30, log?: Act[]): number {
   while (s.phase === 'player' && s.round <= maxRounds) {
-    for (let guard = 0; guard < 20; guard++) {
+    if (process.env.BOT_PLAN) {
+      const acts = planTurn(s);
+      for (const a of acts) if (a.kind === 'ability') ICHOR_SPENT.n += ABILITIES[a.ability].ichor;
+      apply(s, acts);
+      log?.push(...acts);
+    } else for (let guard = 0; guard < 20; guard++) {
       const now = score(s);
       const b = bestAction(s);
       if (!b || b.value <= now) break;
       b.plan(s);
+      for (const a of b.plan.acts ?? []) if (a.kind === 'ability') ICHOR_SPENT.n += ABILITIES[a.ability].ichor;
       if (log) log.push(...(b.plan.acts ?? []));
       if (s.phase !== 'player') break;
     }
@@ -219,7 +299,7 @@ export function playCampaign(seed: number) {
 
 /** Between battles: refill the roster, then patch up the worst hurt, keeping enough for the Tithe. */
 /** Pick upgrades for anyone promoted: BOT_PICK=first or second, else alternating by member. */
-function promoteAll(c: CampaignState) {
+export function promoteAll(c: CampaignState) {
   for (const m of c.members) {
     for (let guard = 0; guard < 3 && promotionChoices(m).length; guard++) {
       const ch = promotionChoices(m);
@@ -252,7 +332,24 @@ export function shop(c: CampaignState) {
 export const CAUSES: Record<string, number> = {};
 export const DEATHS: Record<string, { fought: number; died: number }> = {};
 
+/** BOT_SQUAD=warden,warden,leech: every company fields these classes (members are re-made as them). */
+export function forceSquad(c: CampaignState) {
+  if (!process.env.BOT_SQUAD) return;
+  const kinds = process.env.BOT_SQUAD.split(',') as SquadKind[];
+  fielded(c).forEach((m, i) => {
+    const k = kinds[i % kinds.length];
+    if (!k || m.kind === k) return;
+    const extra = m.maxHp - SQUAD[m.kind].hp;
+    m.kind = k;
+    m.maxHp = SQUAD[k].hp + extra;
+    m.hp = Math.min(m.hp, m.maxHp);
+    m.upgrades = [];
+  });
+}
+
 export function run(c: CampaignState, id: string, offer: number, battles: { id: string; won: boolean; rounds: number; lost: number }[]) {
+  forceSquad(c);
+  promoteAll(c);
   const t = takeContract(c, offer);
   if (!t) throw new Error(`could not take ${id} at step ${c.step}`);
   const b = createBattle(t.scenario, t.seed, t.options).state;
@@ -286,6 +383,7 @@ function storyRates(games: number) {
     let lost = 0;
     let hpLost = 0;
     let neutralsLost = 0;
+    const spentBefore = ICHOR_SPENT.n;
     const causes: Record<string, number> = {};
     for (let g = 0; g < games; g++) {
       const c = fresh(1000 + g);
@@ -316,14 +414,7 @@ function storyRates(games: number) {
         }
       }
       // BOT_SQUAD=gunner,leech,tithe swaps the squad's classes, to try the classes the story opens.
-      if (process.env.BOT_SQUAD) {
-        const kinds = process.env.BOT_SQUAD.split(',') as SquadKind[];
-        fielded(c).forEach((m, i) => {
-          if (!kinds[i]) return;
-          m.kind = kinds[i];
-          m.hp = m.maxHp = SQUAD[kinds[i]].hp;
-        });
-      }
+      forceSquad(c);
       // BOT_RANK=1 or 2 makes the squad Blooded or Hardened, to try the upgrades.
       // Without it, the squad has whatever ranks the walk there gave it.
       if (process.env.BOT_RANK)
@@ -348,7 +439,7 @@ function storyRates(games: number) {
       rounds += r;
       lost += before - living(b, 'squad').length;
     }
-    console.log(`${id.padEnd(8)} win ${((100 * won) / games).toFixed(0)}%  avg rounds ${(rounds / games).toFixed(1)}  avg squad lost ${(lost / games).toFixed(2)}  HP lost ${(hpLost / games).toFixed(1)}  protected lost ${(neutralsLost / games).toFixed(2)}  (par ${STORY[id].par ?? '-'}) ${JSON.stringify(causes)}`);
+    console.log(`${id.padEnd(8)} win ${((100 * won) / games).toFixed(0)}%  avg rounds ${(rounds / games).toFixed(1)}  avg squad lost ${(lost / games).toFixed(2)}  HP lost ${(hpLost / games).toFixed(1)}  protected lost ${(neutralsLost / games).toFixed(2)}  Ichor spent ${((ICHOR_SPENT.n - spentBefore) / games).toFixed(1)}  (par ${STORY[id].par ?? '-'}) ${JSON.stringify(causes)}`);
   }
 }
 
@@ -359,6 +450,7 @@ console.log(`Story battles, fresh squad, ${games} seeds each:`);
 storyRates(games);
 if (process.env.BOT_STORY_ONLY) return;
 console.log(`\nFull Act 1 runs, ${games} seeds:`);
+ICHOR_SPENT.n = 0;
 const outcomes: Record<string, number> = {};
 let errors = 0;
 let ends = 0;
@@ -374,5 +466,6 @@ for (let g = 0; g < games; g++) {
     console.log(`  seed ${5000 + g}: ${(e as Error).message}`);
   }
 }
-console.log(outcomes, `errors ${errors}`, outcomes.completed ? `avg members at the end ${(ends / outcomes.completed).toFixed(1)}` : '');
+const spentRun = ICHOR_SPENT.n;
+console.log(outcomes, `errors ${errors}`, `Ichor spent per run ${(spentRun / games).toFixed(1)}`, outcomes.completed ? `avg members at the end ${(ends / outcomes.completed).toFixed(1)}` : '');
 }

@@ -5,7 +5,7 @@ import { dist, hasPos, inBounds, isOpen, key, living, neighbours, random, reacha
 import { ABILITIES, ENEMIES, RULES, SQUAD } from './data';
 import { addQuieting, damage, displace, kill, makeUnit, type Ctx } from './effects';
 import { planEnemies } from './enemyAI';
-import type { AbilityId, BattleState, Elite, EnemyKind, GameEvent, NeutralKind, Objective, Pos, SquadKind, Tile, Unit, UnitMods, UpgradeId, Theme } from './types';
+import type { AbilityId, BattleState, Elite, EnemyKind, GameEvent, NeutralKind, Objective, Pos, SquadKind, Strike, Tile, Unit, UnitMods, UpgradeId, Theme } from './types';
 
 export interface Scenario {
   name: string;
@@ -92,7 +92,7 @@ export function moveTargets(s: BattleState, unitId: number): Pos[] {
 
 export function abilityTargets(s: BattleState, unitId: number, ability: AbilityId): Pos[] {
   const u = unitById(s, unitId);
-  if (!canAct(s, u)) return [];
+  if (!canAct(s, u) || (u.acted && RULES.oneAbilityPerRound)) return [];
   if (!(SQUAD[u.kind as SquadKind]?.abilities as AbilityId[] | undefined)?.includes(ability)) return [];
   if (ABILITIES[ability].ichor > s.ichor) return [];
   return ABILITY_IMPL[ability].targets(s, u);
@@ -117,10 +117,17 @@ export function performMove(s: BattleState, unitId: number, to: Pos): GameEvent[
   const from = { x: u.x, y: u.y };
   // Trading places with a protected person next to you: they step into your tile.
   const other = unitAt(s, to);
+  // Stepping away from an enemy that can hit lets each one hit you as you go.
+  const graze = RULES.disengageDamage ? disengagers(s, u) : [];
   u.x = to.x;
   u.y = to.y;
   u.ap--;
   const c: Ctx = { s, events: [{ type: 'move', unit: u.id, from, to, forced: false }] };
+  for (const e of graze) {
+    if (u.dead) break;
+    c.events.push({ type: 'graze', by: e.id, unit: u.id });
+    damage(c, u, RULES.disengageDamage);
+  }
   if (other && other.side === 'neutral') {
     other.x = from.x;
     other.y = from.y;
@@ -148,6 +155,7 @@ export function performAbility(s: BattleState, unitId: number, ability: AbilityI
   if (!canAct(s, u) || !hasPos(abilityTargets(s, unitId, ability), target)) return [];
   const c: Ctx = { s, events: [{ type: 'ability', unit: u.id, ability, target }] };
   u.ap--;
+  u.acted = true;
   const cost = ABILITIES[ability].ichor;
   s.ichor -= cost;
   const before = living(s, 'enemy').length;
@@ -164,6 +172,43 @@ export function performAbility(s: BattleState, unitId: number, ability: AbilityI
 
 // ---- Enemy phase ---------------------------------------------------------
 
+/** Enemies next to a squad unit that would hit it if it walked away: those that can hit, not hushed. */
+export function disengagers(s: BattleState, u: Unit): Unit[] {
+  return living(s, 'enemy').filter((e) => dist(e, u) === 1 && !e.hushed && ((ENEMIES[e.kind as EnemyKind]?.damage ?? 0) > 0));
+}
+
+/**
+ * Where the marked person of a melee strike would still be hit if they stood there when it lands: next to the
+ * striker, or next to an open tile the striker could lunge onto. Empty for strikes that keep to their tile.
+ */
+export function followTiles(s: BattleState, st: Strike): Pos[] {
+  const by = unitById(s, st.by);
+  if (st.mark === undefined || !by || by.dead || !RULES.lunge) return [];
+  const out: Pos[] = [];
+  for (let y = by.y - 2; y <= by.y + 2; y++)
+    for (let x = by.x - 2; x <= by.x + 2; x++) {
+      const p = { x, y };
+      const d = dist(p, by);
+      if (!inBounds(s, p) || d < 1 || d > 2) continue;
+      if (d === 1 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => {
+        const q = { x: by.x + dx, y: by.y + dy };
+        return inBounds(s, q) && (tileAt(s, q) === 'floor' || tileAt(s, q) === 'crack') && (!unitAt(s, q) || unitAt(s, q)!.id === st.mark) && dist(q, p) === 1;
+      })) out.push(p);
+    }
+  return out;
+}
+
+/** Where a melee striker can step (one tile, onto open ground) to stand next to its mark; none if already next to them. */
+function lungeStep(s: BattleState, by: Unit, mark: Unit): Pos | null {
+  if (dist(by, mark) === 1) return null;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const p = { x: by.x + dx, y: by.y + dy };
+    if (!inBounds(s, p) || tileAt(s, p) !== 'floor' && tileAt(s, p) !== 'crack' || unitAt(s, p) || dist(p, mark) !== 1) continue;
+    return p;
+  }
+  return null;
+}
+
 export function endTurn(s: BattleState): GameEvent[] {
   if (s.phase !== 'player') return [];
   const c: Ctx = { s, events: [] };
@@ -172,13 +217,26 @@ export function endTurn(s: BattleState): GameEvent[] {
   for (const st of [...s.strikes]) {
     const by = unitById(s, st.by);
     if (!by || by.dead || !samePos(by, st.from)) continue;
-    const victim = unitAt(s, st.target);
     // A Bell-Ringer's toll: every squad unit within 3 is pushed a step straight away from it.
     if (ENEMIES[by.kind as EnemyKind]?.reach === 'toll') {
       c.events.push({ type: 'strikeLands', by: st.by, target: st.target, hit: null });
       tollBell(c, by);
       continue;
     }
+    // A melee strike follows its mark: if they have stepped away but are still a step from the striker's reach,
+    // the striker lunges one tile after them and strikes where they stand now.
+    const mark = st.mark !== undefined ? unitById(s, st.mark) : undefined;
+    if (RULES.lunge && mark && !mark.dead && !samePos(mark, st.target)) {
+      const step = lungeStep(s, by, mark);
+      if (step) {
+        c.events.push({ type: 'enemyMove', unit: by.id, from: { x: by.x, y: by.y }, to: step });
+        by.x = step.x;
+        by.y = step.y;
+        st.target = { x: mark.x, y: mark.y };
+        if (tileAt(s, step) === 'pit') continue;
+      }
+    }
+    const victim = unitAt(s, st.target);
     c.events.push({ type: 'strikeLands', by: st.by, target: st.target, hit: victim?.id ?? null, area: st.area });
     // A Gutter Knife's hit on a squad unit takes 1 Ichor from the pool.
     if (ENEMIES[by.kind as EnemyKind]?.thief && victim?.side === 'squad' && s.ichor > 0) {
@@ -271,7 +329,10 @@ export function endTurn(s: BattleState): GameEvent[] {
   }
   // A round listed twice brings two reinforcements.
   for (const r of s.spawnRounds) if (r === s.round) markSpawn(c);
-  for (const u of living(s, 'squad')) u.ap = u.dread >= RULES.shakenAt ? RULES.shakenActions : RULES.actionsPerRound;
+  for (const u of living(s, 'squad')) {
+    u.ap = u.dread >= RULES.shakenAt ? RULES.shakenActions : RULES.actionsPerRound;
+    u.acted = false;
+  }
   checkEnd(c);
   return c.events;
 }

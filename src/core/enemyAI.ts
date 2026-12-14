@@ -213,14 +213,17 @@ export function planEnemies(c: Ctx): void {
       e.x = best.at.x;
       e.y = best.at.y;
     }
-    if (best.target)
+    if (best.target) {
+      const marked = ENEMIES[e.kind as EnemyKind]?.reach === 'melee' ? unitAt(c.s, best.target) : undefined;
       c.s.strikes.push({
         by: e.id,
         from: { ...best.at },
         target: best.target,
         area: areaOf(e.kind as EnemyKind, best.target, c),
         ...strikePower(e),
+        ...(marked && marked.side !== 'enemy' ? { mark: marked.id } : {}),
       });
+    }
   }
 }
 

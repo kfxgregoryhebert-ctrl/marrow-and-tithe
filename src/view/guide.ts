@@ -24,8 +24,8 @@ const STEPS: Step[] = [
     until: 'move',
   },
   {
-    title: 'Break their strikes',
-    text: 'An enemy that is shoved or hooked loses its strike. Shove one into a pit and it dies. Pick Shove (Bone-Warden) or Hook (Tithe-Collector) in the panel, then a white square. Before it happens you see what it will do: point at the square, or on a phone tap it once, then tap again (or Do it) to commit.',
+    title: 'Move their strikes',
+    text: 'A shoved or hooked enemy keeps its strike, but the strike moves with it: push it so the blow lands on empty ground, or on another enemy. Shove one into a pit and it dies. Each member may use one ability a round, plus a move. Pick Shove (Bone-Warden) or Hook (Tithe-Collector) in the panel, then a white square. Before it happens you see what it will do: point at the square, or on a phone tap it once, then tap again (or Do it) to commit.',
     until: 'ability',
   },
   {

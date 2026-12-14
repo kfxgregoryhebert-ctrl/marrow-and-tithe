@@ -43,3 +43,13 @@ The improvement plan agreed with the project lead on 2026-12-14, in order. Tick 
 - [ ] A Steam App ID, store page and the achievements created on Steamworks (the ids are in the README).
 - [ ] Code signing for Windows and macOS installers.
 - [ ] A real slow-laptop check and a play-through with a physical controller.
+
+## 8. Harder, and Ichor that matters (agreed 2026-12-14, after the first desktop play-through)
+
+Two Bone-Wardens carried a company through Act 1 untroubled, and Ichor went almost unused: every forced move cancelled a strike, so the free kit answered every threat.
+
+- [x] **A. Measure honestly.** (`BOT_PLAN=1` planning bot, `BOT_SQUAD`, `BOT_NOICHOR`; before: the planning bot cleared Act 1 every time, Ichor or not, and only about one strike in 17 landed on the squad.) A bot that plans its whole turn and looks at the enemy's answer; squad styles (balanced, Warden-stack, no Ichor); targets set before tuning: on Hard a skilled squad loses someone every few battles, clears Act 1 about two times in three, and needs Ichor in most story battles; a squad that never spends Ichor struggles.
+- [x] **B. A harder fight.** One ability per unit per round; a moved enemy's strike moves with it; melee strikes follow their mark a step (a lunge); walking away from an adjacent enemy costs 1 HP; Warden Strike 2 (+1 on a moved enemy); enemies +1 HP; Hard +1 reinforcement, Cruel +1 enemy +2 reinforcements. The AI already favoured the weakest and killing blows. Greedy bot on Hard: Act 1 40% (was ~80%); planning bot ~90%; Warden-stacking no better than balanced, so no cap.
+- [ ] **C. Ichor as a decision.** Every ability gets an Ichor-empowered form (1 Ichor and 1 Quieting); unspent battle Ichor goes home as pay; fights the free kit can't solve alone.
+- [ ] **D1. Feel like a game, quick wins.** No web behaviour (context menu, text selection, page scroll, zoom and reload keys); an Esc pause menu instead of header links; Alt+Enter / F11 fullscreen and a remembered window; fades between screens, a splash, a pixel cursor, hover and click sounds; three save slots with autosave and "Open saves folder".
+- [ ] **D2. Feel like a game, the bigger change.** Lantern Gate as a drawn place (notice board, infirmary, chapel, the Tally's house, the Ledger as a book); scenes as dialogue boxes with portraits and typed-out text; framed pixel-art panels; game-style settings (window mode, music and effects volume, UI scale, key rebinding). Test the Steam overlay early with app 480.

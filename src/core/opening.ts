@@ -34,9 +34,9 @@ export const KEEPSAKES: Record<KeepsakeId, Lasting & { label: string; ledger: st
 };
 
 export const DIFFICULTIES: Record<Difficulty, Lasting & { blurb: string }> = {
-  gentle: { name: 'Gentle', effect: 'One enemy and one reinforcement fewer each battle, 1 more battle Ichor, a lighter Tithe', blurb: 'For learning the game, or for the story.' },
-  hard: { name: 'Hard', effect: 'The Limb as it was made to be played', blurb: 'Every fight costs something.' },
-  cruel: { name: 'Cruel', effect: 'One enemy and one reinforcement more each battle, a heavier Tithe', blurb: 'For those who have already lost the Tally once.' },
+  gentle: { name: 'Gentle', effect: 'One enemy fewer and no extra reinforcement each battle, 1 more battle Ichor, a lighter Tithe', blurb: 'For learning the game, or for the story.' },
+  hard: { name: 'Hard', effect: 'The Limb as it was made to be played: one reinforcement more than each battle lists', blurb: 'Every fight costs something.' },
+  cruel: { name: 'Cruel', effect: 'One enemy and two reinforcements more each battle, a heavier Tithe', blurb: 'For those who have already lost the Tally once.' },
 };
 
 /**

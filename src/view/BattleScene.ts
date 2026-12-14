@@ -45,6 +45,8 @@ export interface Highlights {
   zone?: Pos[] | null;
   /** The keyboard's aim, drawn on any tile while the keys are in use. */
   cursor?: Pos | null;
+  /** Moving a marked person: tiles where a melee strike would still follow and hit them. */
+  follow?: Pos[];
 }
 
 interface Token {
@@ -732,8 +734,19 @@ export class BattleScene extends Phaser.Scene {
       const px = p.x * TILE + GAP / 2 + 3;
       const py = p.y * TILE + GAP / 2 + 3;
       const w = TILE - GAP - 6;
-      if (h.kind === 'move') g.fillStyle(C.ichor, 0.1).fillRoundedRect(px, py, w, w, 3).lineStyle(2, C.ichor, 0.85).strokeRoundedRect(px, py, w, w, 3);
-      else g.fillStyle(C.white, 0.15).fillRoundedRect(px, py, w, w, 3).lineStyle(2, C.white).strokeRoundedRect(px, py, w, w, 3);
+      if (h.kind === 'move') {
+        // A place the strike aimed at this person would still reach: red corner marks over the gold.
+        const still = h.follow?.some((q) => q.x === p.x && q.y === p.y);
+        g.fillStyle(still ? C.threat : C.ichor, still ? 0.18 : 0.1).fillRoundedRect(px, py, w, w, 3).lineStyle(2, C.ichor, 0.85).strokeRoundedRect(px, py, w, w, 3);
+        if (still) {
+          const k = 12;
+          g.lineStyle(3, C.threat, 1);
+          for (const [cx, cy, sx, sy] of [[px, py, 1, 1], [px + w, py, -1, 1], [px, py + w, 1, -1], [px + w, py + w, -1, -1]]) {
+            g.lineBetween(cx, cy, cx + sx * k, cy);
+            g.lineBetween(cx, cy, cx, cy + sy * k);
+          }
+        }
+      } else g.fillStyle(C.white, 0.15).fillRoundedRect(px, py, w, w, 3).lineStyle(2, C.white).strokeRoundedRect(px, py, w, w, 3);
     }
   }
 
@@ -1240,6 +1253,12 @@ export class BattleScene extends Phaser.Scene {
           }
           t.root.destroy();
           this.tokens.delete(e.unit);
+          break;
+        }
+        case 'graze': {
+          // A quick blow at someone walking away.
+          const v = unitById(after, e.unit);
+          if (v) await this.pose(e.by, { x: v.x, y: v.y }, 0.2);
           break;
         }
         case 'stolen': {

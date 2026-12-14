@@ -5,7 +5,7 @@ import { RANKS, UPGRADES } from '../core/growth';
 import { rankMark } from './ranks';
 import { ABILITIES, ELITE_HP, ELITES, ENEMIES, NEUTRALS, RULES, SQUAD, unitName } from '../core/data';
 import { bossOf, enemiesRemaining } from '../core/battle';
-import { abilityTargets } from '../core/battle';
+import { abilityTargets, disengagers } from '../core/battle';
 import type { BattleState, EnemyKind, GameEvent, NeutralKind, Pos, SquadKind, Unit } from '../core/types';
 import { isHeavy } from '../core/effects';
 import type { Controller, Mode } from './controller';
@@ -208,7 +208,7 @@ export function statusCard(ctl: Controller, id: number): string {
     head = `<b>${u.elite ? `${ELITES[u.elite].name} ` : ''}${def.name}</b><span class="note">${isHeavy(u) ? 'Heavy: can\'t be pushed or hushed' : u.elite ? 'Elite' : 'Enemy'}</span>`;
     lines.push(hp, `<p>${esc(def.blurb)}</p>`, ...enemyNotes(u).map((x) => `<p>${x}</p>`));
     if (st && def.reach === 'toll') lines.push(`<p><span class="warn">Next enemy turn: tolls its bell. Everyone of yours within ${RULES.tollReach} is pushed a step straight away from it.</span></p>`);
-    else lines.push(`<p>${st ? `<span class="warn">Next enemy turn: ${st.damage ? `strikes for ${st.damage}${st.area ? ' (and the tiles around)' : ''}` : `+${st.quieting} Quieting`}${target ? ` on ${esc(nameOf(ctl, s, target.id))}` : ' on an empty tile'}.</span>` : 'No strike planned yet.'}</p>`);
+    else lines.push(`<p>${st ? `<span class="warn">Next enemy turn: ${st.damage ? `strikes for ${st.damage}${st.area ? ' (and the tiles around)' : ''}` : `+${st.quieting} Quieting`}${target ? ` on ${esc(nameOf(ctl, s, target.id))}` : ' on an empty tile'}.${st.mark !== undefined && RULES.lunge ? ' It follows them: one tile away is not enough, two clear tiles are.' : ''}</span>` : 'No strike planned yet.'}</p>`);
     if (u.hushed) lines.push('<p><b>Hushed:</b> cannot move next enemy turn.</p>');
   } else {
     const def = NEUTRALS[u.kind as NeutralKind];
@@ -296,16 +296,18 @@ function render(ctl: Controller): void {
       meter('Dread', u.dread, RULES.maxDread, '#9a6fa0', u.dread >= RULES.shakenAt ? 'shaken' : `${u.dread}/${RULES.maxDread}`) +
       meter('Quieting', u.quieting, RULES.maxQuieting, 'var(--ichor)', u.quieting >= RULES.quietingBonusAt ? `${u.quieting}/4, +1 dmg` : `${u.quieting}/4`);
     const off = !playing || u.ap < 1;
-    let html = `<button type="button" class="act ${ctl.mode === 'move' ? 'on' : ''}" data-mode="move" aria-pressed="${ctl.mode === 'move'}" ${off ? 'disabled' : ''}><b>${abilityIcon('move')}Move</b><span class="cost">1 action<kbd>A</kbd></span><span class="desc">Up to ${Math.max(1, def.move + (u.mods?.move ?? 0))} tiles. Gold squares show where.</span></button>`;
+    const grazers = RULES.disengageDamage ? disengagers(s, u) : [];
+    let html = `<button type="button" class="act ${ctl.mode === 'move' ? 'on' : ''}" data-mode="move" aria-pressed="${ctl.mode === 'move'}" ${off ? 'disabled' : ''}><b>${abilityIcon('move')}Move</b><span class="cost">1 action<kbd>A</kbd></span><span class="desc">Up to ${Math.max(1, def.move + (u.mods?.move ?? 0))} tiles. Gold squares show where.${grazers.length ? ` <span class="warn">Next to ${grazers.length > 1 ? `${grazers.length} enemies` : nameOf(ctl, s, grazers[0].id)}: walking away costs ${grazers.length * RULES.disengageDamage} HP.</span>` : ''}</span></button>`;
     // The same choices as compact chips for the phone's pinned bar.
     let quick = `<button type="button" class="chip ${ctl.mode === 'move' ? 'on' : ''}" data-mode="move" aria-pressed="${ctl.mode === 'move'}" ${off ? 'disabled' : ''}>${abilityIcon('move')}Move</button>`;
     for (const [i, id] of def.abilities.entries()) {
       const a = ABILITIES[id];
       const noIchor = a.ichor > s.ichor;
-      const none = !off && !noIchor && abilityTargets(s, u.id, id).length === 0;
+      const acted = !off && !!u.acted && RULES.oneAbilityPerRound;
+      const none = !off && !acted && !noIchor && abilityTargets(s, u.id, id).length === 0;
       const chalks = !!a.ichor && u.quieting >= RULES.maxQuieting - 1;
-      quick += `<button type="button" class="chip ${a.ichor ? 'ich' : ''} ${chalks ? 'chalks' : ''} ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" aria-pressed="${ctl.mode === id}" title="${esc(a.description)}${a.ichor ? ' Costs 1 Ichor and gives the user 1 Quieting.' : ''}" ${off || none || noIchor ? 'disabled' : ''}>${abilityIcon(id)}${a.name}</button>`;
-      html += `<button type="button" class="act ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" aria-pressed="${ctl.mode === id}" ${off || none || noIchor ? 'disabled' : ''}><b>${abilityIcon(id)}${a.name}</b><span class="cost ${a.ichor ? 'ich' : ''}">1 action${a.ichor ? ' + 1 Ichor, +1 Quieting' : ''}<kbd>${KEYS[i + 1]?.toUpperCase() ?? ''}</kbd></span><span class="desc">${a.description}${(u.upgrades ?? []).filter((k) => UPGRADES[k].ability === id).map((k) => ` <span class="up">${UPGRADES[k].name}: ${UPGRADES[k].effect}</span>`).join('')}${chalks ? ' <span class="warn">Using it turns them to chalk.</span>' : ''}${none ? ' No target in reach.' : ''}${noIchor ? ' No Ichor left.' : ''}</span></button>`;
+      quick += `<button type="button" class="chip ${a.ichor ? 'ich' : ''} ${chalks ? 'chalks' : ''} ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" aria-pressed="${ctl.mode === id}" title="${esc(a.description)}${a.ichor ? ' Costs 1 Ichor and gives the user 1 Quieting.' : ''}" ${off || acted || none || noIchor ? 'disabled' : ''}>${abilityIcon(id)}${a.name}</button>`;
+      html += `<button type="button" class="act ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" aria-pressed="${ctl.mode === id}" ${off || acted || none || noIchor ? 'disabled' : ''}><b>${abilityIcon(id)}${a.name}</b><span class="cost ${a.ichor ? 'ich' : ''}">1 action${a.ichor ? ' + 1 Ichor, +1 Quieting' : ''}<kbd>${KEYS[i + 1]?.toUpperCase() ?? ''}</kbd></span><span class="desc">${a.description}${(u.upgrades ?? []).filter((k) => UPGRADES[k].ability === id).map((k) => ` <span class="up">${UPGRADES[k].name}: ${UPGRADES[k].effect}</span>`).join('')}${chalks ? ' <span class="warn">Using it turns them to chalk.</span>' : ''}${acted ? ' Already used an ability this round.' : ''}${none ? ' No target in reach.' : ''}${noIchor ? ' No Ichor left.' : ''}</span></button>`;
     }
     const done = playing && ctl.ready().length === 0;
     $('acts').innerHTML = (done ? '<p class="hint">Everyone has acted this round. End the turn.</p>' : '') + html;

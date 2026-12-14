@@ -274,14 +274,19 @@ const TITHE_SHIFT: Record<Difficulty, number> = { gentle: -3, hard: 0, cruel: 3 
 /** A contract as hard as the company chose: Gentle drops an enemy and a reinforcement, Cruel adds one of each. */
 function tune(c: CampaignState, o: Contract): Contract {
   const d = c.difficulty ?? 'hard';
+  // Hard has one reinforcement more than the battle lists (the first comes twice); Cruel also an enemy more and
+  // a reinforcement on top; Gentle one enemy fewer and the battle's own reinforcements.
+  const more = (n: number) => {
+    for (let k = 0; k < n && o.spawnRounds.length; k++) o.spawnRounds = [...o.spawnRounds, o.spawnRounds[k % o.spawnRounds.length] + (k > 0 ? 1 : 0)].sort((a, b) => a - b);
+  };
   if (d === 'gentle') {
     let i = o.enemies.length - 1;
     while (i >= 0 && o.enemies[i] === 'chalkMother') i--;
     if (i >= 0 && o.enemies.length > 2) o.enemies.splice(i, 1);
-    if (o.spawnRounds.length > 1) o.spawnRounds = o.spawnRounds.slice(0, -1);
-  } else if (d === 'cruel') {
+  } else if (d === 'hard') more(1);
+  else if (d === 'cruel') {
     o.enemies.push(o.spawnKinds?.[0] ?? 'husk');
-    if (o.spawnRounds.length) o.spawnRounds = [o.spawnRounds[0], ...o.spawnRounds].sort((a, b) => a - b);
+    more(2);
   }
   // Elites: side work later in the act has one; Cruel adds one to side work, and one to story battles
   // after the first few. Never the Chalk Mother.

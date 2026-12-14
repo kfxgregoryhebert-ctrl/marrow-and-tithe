@@ -1,6 +1,6 @@
-import { objectiveInReach, abilityTargets, createBattle, forecastAbility, endTurn, moveTargets, performAbility, performMove, type Scenario } from '../src/core/battle';
+import { followTiles, objectiveInReach, abilityTargets, createBattle, forecastAbility, endTurn, moveTargets, performAbility, performMove, type Scenario } from '../src/core/battle';
 import { living, reachable, unitAt } from '../src/core/board';
-import { RULES } from '../src/core/data';
+import { ENEMIES, RULES, SQUAD } from '../src/core/data';
 import { dangerZone, planEnemies, strikePower, strikeTargetsFrom } from '../src/core/enemyAI';
 import { damage, type Ctx } from '../src/core/effects';
 import { DEFAULT_SEED, RIB_HOLLOW } from '../src/core/scenarios';
@@ -76,12 +76,42 @@ describe('displacement', () => {
     expect(husk.hp).toBe(husk.maxHp - RULES.bumpDamage);
   });
 
-  it('a displaced enemy loses its telegraphed strike', () => {
+  it('a displaced enemy keeps its strike, which moves with it', () => {
     const s = battle(['......', 'WH....', '......', '.....I']);
     const husk = first(s, 'husk');
     s.strikes = [{ by: husk.id, from: { x: 1, y: 1 }, target: { x: 0, y: 1 }, damage: 2, quieting: 0 }];
     performAbility(s, first(s, 'warden').id, 'shove', { x: 1, y: 1 });
+    expect(s.strikes).toHaveLength(1);
+    expect(s.strikes[0].target).toEqual({ x: 1, y: 1 });
+    expect(s.strikes[0].from).toEqual({ x: 2, y: 1 });
+  });
+
+  it('a strike moved into a wall or off the board is lost', () => {
+    // Aimed north of itself; pushed east, the aim lands in the wall.
+    const s = battle(['...#..', '.WH...', '......', '.....I']);
+    const husk = first(s, 'husk');
+    s.strikes = [{ by: husk.id, from: { x: 2, y: 1 }, target: { x: 2, y: 0 }, damage: 2, quieting: 0 }];
+    performAbility(s, first(s, 'warden').id, 'shove', { x: 2, y: 1 });
+    expect(husk.x).toBe(3);
     expect(s.strikes).toHaveLength(0);
+  });
+
+  it('a hushed or flared enemy still loses its strike', () => {
+    const s = battle(['......', 'B.H...', '......', '.....I']);
+    const husk = first(s, 'husk');
+    s.strikes = [{ by: husk.id, from: { x: 2, y: 1 }, target: { x: 1, y: 1 }, damage: 2, quieting: 0 }];
+    performAbility(s, first(s, 'binder').id, 'hush', { x: 2, y: 1 });
+    expect(s.strikes).toHaveLength(0);
+  });
+
+  it('a unit may act once a round: move and act, or move twice, but not act twice', () => {
+    const s = battle(['......', 'WH....', '.H....', '.....I']);
+    const w = first(s, 'warden');
+    performAbility(s, w.id, 'strike', { x: 1, y: 1 });
+    expect(abilityTargets(s, w.id, 'strike')).toEqual([]);
+    expect(moveTargets(s, w.id).length).toBeGreaterThan(0);
+    endTurn(s);
+    if (s.phase === 'player') expect(abilityTargets(s, w.id, 'strike').length).toBeGreaterThan(0);
   });
 
   it('hook drags across a pit and the target falls', () => {
@@ -180,7 +210,7 @@ describe('Ichor, Quieting and Dread', () => {
     const w = first(s, 'warden');
     w.quieting = RULES.quietingBonusAt;
     performAbility(s, w.id, 'strike', { x: 1, y: 0 });
-    expect(first(s, 'inquisitor').hp).toBe(6 - 4);
+    expect(first(s, 'inquisitor').hp).toBe(ENEMIES.inquisitor.hp - 3);
   });
 
   it('a shaken unit gets one action per round', () => {
@@ -688,7 +718,7 @@ describe('the classes the story opens', () => {
     expect(abilityTargets(s, g.id, 'bolt')).not.toContainEqual({ x: 1, y: 0 });
     performAbility(s, g.id, 'bolt', { x: 2, y: 0 });
     const far = s.units.find((u) => u.kind === 'husk' && u.x === 3)!;
-    expect(far.hp).toBe(3);
+    expect(far.hp).toBe(ENEMIES.husk.hp - 1);
   });
 
   it('Bolt stops at walls', () => {
@@ -701,7 +731,7 @@ describe('the classes the story opens', () => {
     const g = first(s, 'gunner');
     const before = s.ichor;
     performAbility(s, g.id, 'burst', { x: 3, y: 0 });
-    expect(first(s, 'penitent').hp).toBe(4);
+    expect(first(s, 'penitent').hp).toBe(ENEMIES.penitent.hp - 3);
     expect(first(s, 'warden').hp).toBe(11);
     expect(s.ichor).toBe(before - 1);
   });
@@ -748,7 +778,7 @@ describe('the classes the story opens', () => {
     expect(s.strikes[0].target).toEqual({ x: 3, y: 0 });
     endTurn(s);
     expect(first(s, 'warden').hp).toBe(12);
-    expect(h2.hp).toBe(2);
+    expect(h2.hp).toBe(ENEMIES.husk.hp - 2);
   });
 
   it('Turn the Blow into a wall or off the edge loses the strike', () => {
@@ -767,8 +797,8 @@ describe('the classes the story opens', () => {
     strike(s, h2, { x: 4, y: 2 });
     s.spawns.push({ at: { x: 2, y: 0 }, kind: 'husk' });
     performAbility(s, a.id, 'flare', { x: 2, y: 1 });
-    expect(h1.hp).toBe(3);
-    expect(h2.hp).toBe(3);
+    expect(h1.hp).toBe(ENEMIES.husk.hp - 1);
+    expect(h2.hp).toBe(ENEMIES.husk.hp - 1);
     expect(s.strikes).toHaveLength(0);
     expect(s.spawns).toHaveLength(0);
   });
@@ -780,11 +810,11 @@ describe('upgrades picked at a rank', () => {
     return u;
   };
 
-  it('Heavy Hands: Strike does 4', () => {
+  it('Heavy Hands: Strike does 3, and 4 on an enemy moved this round', () => {
     const s = battle(['WH....', '......', '.....H']);
     const w = up(first(s, 'warden'), 'heavyHands');
     performAbility(s, w.id, 'strike', { x: 1, y: 0 });
-    expect(s.units.find((u) => u.kind === 'husk' && u.x === 1)!.dead).toBe(true);
+    expect(s.units.find((u) => u.kind === 'husk' && u.x === 1)!.hp).toBe(ENEMIES.husk.hp - 3);
   });
 
   it('Hard Shove does 1 and still pushes; Wide Slam throws 2 tiles', () => {
@@ -792,7 +822,7 @@ describe('upgrades picked at a rank', () => {
     const w = up(first(s, 'warden'), 'hardShove', 'wideSlam');
     const h = first(s, 'husk');
     performAbility(s, w.id, 'shove', { x: 1, y: 0 });
-    expect([h.hp, h.x]).toEqual([3, 2]);
+    expect([h.hp, h.x]).toEqual([ENEMIES.husk.hp - 1, 2]);
     const t = battle(['WP.....', '.......', '......H']);
     const w2 = up(first(t, 'warden'), 'wideSlam');
     performAbility(t, w2.id, 'slam', { x: 0, y: 0 });
@@ -804,7 +834,7 @@ describe('upgrades picked at a rank', () => {
     const l = up(first(s, 'leech'), 'deepDrain', 'bloodletter');
     l.hp = 2;
     performAbility(s, l.id, 'drain', { x: 1, y: 0 });
-    expect(first(s, 'husk').hp).toBe(1);
+    expect(first(s, 'husk').hp).toBe(ENEMIES.husk.hp - 3);
     expect(l.hp).toBe(2 + RULES.drainHeal + 1);
     const t = battle(['L.....', '......', '..W...', '.....H']);
     const l2 = first(t, 'leech');
@@ -823,7 +853,7 @@ describe('upgrades picked at a rank', () => {
     up(t, 'longHook', 'sharpHook');
     performAbility(s, t.id, 'hook', { x: 5, y: 0 });
     const h = first(s, 'husk');
-    expect([h.hp, h.x]).toEqual([2, 1]);
+    expect([h.hp, h.x]).toEqual([ENEMIES.husk.hp - 2, 1]);
   });
 
   it('Tight Shell spares friends; Big Shell splashes 2', () => {
@@ -856,7 +886,7 @@ describe('upgrades picked at a rank', () => {
     const a2 = up(first(t, 'lamplighter'), 'wideFlare');
     expect(abilityTargets(t, a2.id, 'flare')).toContainEqual({ x: 2, y: 0 });
     performAbility(t, a2.id, 'flare', { x: 2, y: 0 });
-    expect(first(t, 'husk').hp).toBe(3);
+    expect(first(t, 'husk').hp).toBe(ENEMIES.husk.hp - 1);
   });
 });
 
@@ -938,7 +968,7 @@ describe('the new enemies', () => {
   it('elites are tougher, and their extra changes what they do', () => {
     const { state: s } = createBattle({ ...scenario(['W.....', '......', '..H.II']), enemies: [{ kind: 'husk', x: 2, y: 2, elite: 'enraged' }, { kind: 'inquisitor', x: 4, y: 2, elite: 'armoured' }, { kind: 'inquisitor', x: 5, y: 2, elite: 'chanting' }] }, 1);
     const [h, a, q] = s.units.filter((u) => u.side === 'enemy');
-    expect(h.maxHp).toBe(4 + 2);
+    expect(h.maxHp).toBe(ENEMIES.husk.hp + 2);
     expect(strikePower(h).damage).toBe(3);
     expect(strikePower(q).quieting).toBe(1);
     const c: Ctx = { s, events: [] };
@@ -959,5 +989,44 @@ describe('the new enemies', () => {
     expect(living(s, 'enemy').filter((u) => u.kind === 'chanter')).toHaveLength(RULES.motherRally);
     damage(c, m, 1);
     expect(living(s, 'enemy').filter((u) => u.kind === 'chanter')).toHaveLength(RULES.motherRally);
+  });
+});
+
+describe('a harder fight', () => {
+  it('a melee strike follows its mark a step: stepping one tile away is not enough', () => {
+    const s = battle(['......', '.WH...', '......', '.....I']);
+    const w = first(s, 'warden'), h = first(s, 'husk');
+    s.strikes = [{ by: h.id, from: { x: 2, y: 1 }, target: { x: 1, y: 1 }, damage: 2, quieting: 0, mark: w.id }];
+    w.x = 0; // one tile further away: the husk lunges after
+    endTurn(s);
+    expect(w.hp).toBe(SQUAD.warden.hp - 2 - RULES.disengageDamage * 0);
+  });
+
+  it('two tiles away, out of the lunge, the strike misses', () => {
+    const s = battle(['......', '.WH...', '......', '.....I']);
+    const w = first(s, 'warden'), h = first(s, 'husk');
+    s.strikes = [{ by: h.id, from: { x: 2, y: 1 }, target: { x: 1, y: 1 }, damage: 2, quieting: 0, mark: w.id }];
+    w.x = 0; w.y = 3;
+    expect(followTiles(s, s.strikes[0]).some((p) => p.x === 0 && p.y === 3)).toBe(false);
+    endTurn(s);
+    expect(w.hp).toBe(SQUAD.warden.hp);
+  });
+
+  it('walking away from an adjacent enemy lets it hit you as you go', () => {
+    const s = battle(['......', '.WH...', '......', '.....I']);
+    const w = first(s, 'warden');
+    const ev = performMove(s, w.id, { x: 0, y: 3 });
+    expect(ev.some((e) => e.type === 'graze')).toBe(true);
+    expect(w.hp).toBe(SQUAD.warden.hp - RULES.disengageDamage);
+  });
+
+  it('the Warden strikes harder at an enemy moved this round', () => {
+    const s = battle(['WH....', '......', '.....I']);
+    performAbility(s, first(s, 'warden').id, 'strike', { x: 1, y: 0 });
+    expect(first(s, 'husk').hp).toBe(ENEMIES.husk.hp - 2);
+    const t = battle(['WH....', '......', '.....I']);
+    first(t, 'husk').movedRound = t.round;
+    performAbility(t, first(t, 'warden').id, 'strike', { x: 1, y: 0 });
+    expect(first(t, 'husk').hp).toBe(ENEMIES.husk.hp - 3);
   });
 });
