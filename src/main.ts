@@ -1,5 +1,10 @@
 import Phaser from 'phaser';
+import './fonts.css';
 import './style.css';
+import { bindGamepad } from './gamepad';
+import { hydrateFromDisk, isDesktop, reportDeeds, savesPath } from './desktop';
+import { deedsFrom } from './core/achievements';
+import { loadHall } from './hallStore';
 import { App } from './app';
 import { loadSettings, saveSettings, sound, type Sfx } from './audio';
 import { ABILITIES, RULES, SQUAD } from './core/data';
@@ -25,8 +30,12 @@ new Phaser.Game({
   scene,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.NO_CENTER },
   render: { antialias: true },
+  // All sound is the game's own (audio.ts); Phaser's sound system isn't in the build.
+  audio: { noAudio: true },
   banner: false,
 });
+
+bindGamepad();
 
 // Hot-reload support for the published page: keep the company across reloads of the same build.
 type Hot = { snapshot?: (fn: () => unknown) => void; ready?: (fn: (d: unknown) => void) => void; data?: unknown };
@@ -134,7 +143,13 @@ scene.onEvent = (e) => {
 /** The app, once the board is ready (the settings dialog needs it for the save file). */
 let appRef: App | null = null;
 
-scene.whenReady().then(() => {
+// On the desktop the saves come off disk first; in a browser that is nothing to wait for.
+Promise.all([scene.whenReady(), hydrateFromDisk()]).then(() => {
+  if (isDesktop) {
+    applySettings();
+    scene.art = loadSettings().art;
+    reportDeeds(deedsFrom(loadHall()));
+  }
   const ctl = new Controller(scene);
   const app = new App(ctl);
   appRef = app;
@@ -294,6 +309,8 @@ let downloads: Downloads | null = null;
     const where = c.phase === 'complete' ? 'Act 1 complete' : c.phase === 'over' ? 'fallen' : `day ${c.day}`;
     return `${c.founder ?? 'the Tally'} (${where})`;
   };
+  let savesFolder = '';
+  void savesPath().then((p) => (savesFolder = p));
   const render = () => {
     const keep = (document.activeElement as HTMLElement | null)?.dataset;
     const focusKey = keep ? Object.entries(keep).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())}="${v}"]`).join('') : '';
@@ -304,6 +321,7 @@ let downloads: Downloads | null = null;
       canFullscreen: !!document.fullscreenEnabled,
       isFullscreen: !!document.fullscreenElement,
       company: save && save.campaign.founder ? save.campaign.founder : save ? 'the company' : null,
+      savesFolder,
     });
     // Keep the keyboard where it was across a re-render.
     if (focusKey) (dlg.querySelector<HTMLElement>(focusKey) ?? null)?.focus();

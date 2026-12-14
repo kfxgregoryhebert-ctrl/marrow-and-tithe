@@ -7,12 +7,17 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "desktop": "tauri dev",
+    "desktop:build": "tauri build"
   },
   "dependencies": {
     "phaser": "^3.90.0"
   },
   "devDependencies": {
+    "@fontsource/alegreya-sans": "^5.3.1",
+    "@fontsource/grenze-gotisch": "^5.3.1",
+    "@tauri-apps/cli": "^2.13.1",
     "typescript": "^5.9.3",
     "vite": "^6.4.6",
     "vite-plugin-singlefile": "^2.3.4",

@@ -924,3 +924,5 @@ body[data-screen='title'].hall-open #title { display: block; }
 /* Read by screen readers, not shown. */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 #board:focus-visible { outline: 2px solid var(--ichor); outline-offset: 3px; }
+/* With a controller, the focused control is always marked. */
+body.pad :focus { outline: 3px solid var(--ichor); outline-offset: 2px; }

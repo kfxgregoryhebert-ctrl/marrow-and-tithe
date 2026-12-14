@@ -4,6 +4,7 @@ import { SQUAD } from '../core/data';
 import { DIFFICULTIES } from '../core/opening';
 import { RANKS } from '../core/growth';
 import { UNLOCKS, hallSummary, type HallEntry } from '../core/hall';
+import { DEEDS } from '../core/achievements';
 import { spriteUrl } from './pixelArt';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -37,6 +38,10 @@ export function hallPage(entries: HallEntry[]): string {
       <h3>What the dead leave the living</h3>
       <p class="note">What earlier companies did opens things for the ones after them.</p>
       <ul>${UNLOCKS.map((u) => `<li class="${earned.has(u.id) ? 'earned' : ''}"><b>${esc(u.name)}.</b> ${esc(u.opens)} <small>${earned.has(u.id) ? 'Opened.' : `To open: ${esc(u.how)}`}</small></li>`).join('')}</ul>
+    </section>
+    <section class="card-box hall-unlocks hall-deeds">
+      <h3>Deeds</h3>
+      <ul>${DEEDS.map((d) => `<li class="${d.earned(entries) ? 'earned' : ''}"><b>${esc(d.name)}.</b> ${esc(d.how)}</li>`).join('')}</ul>
     </section>
     <div class="hall-list">${entries.map(entryCard).join('')}</div>
   </div>`;

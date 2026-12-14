@@ -33,8 +33,13 @@ The improvement plan agreed with the project lead on 2026-12-14, in order. Tick 
 - [x] Screen-reader support in battle: the board is a labelled, focusable control; the keyboard's aim reads out the tile (ground, who stands there, what is coming for it, whether the chosen action can reach it); new log lines and forecasts are announced; squad tabs and actions say which is chosen; pips have words. The help overlay takes and returns keyboard focus.
 - [x] A contrast check of the dark theme on every screen (WCAG AA, measured in the browser): muted text raised to #b5a497, Ledger dates lightened, resting members' names no longer dimmed.
 
-## 7. Steam groundwork
-- [ ] A desktop wrapper (Tauri) with saves on disk.
-- [ ] Steam achievements matching the unlocks in 5.
-- [ ] Controller support, built on the keyboard aiming.
-- [ ] A size and cold-start pass on a slow laptop.
+## 7. Steam groundwork (shipped 2026-12-14)
+- [x] A desktop wrapper (Tauri 2, `src-tauri/`) with saves on disk, written safely; a Linux build was made and run here (installer 1.9 MB). Windows and macOS builds come from the Desktop builds workflow.
+- [x] Steam achievements (`--features steam`): seven deeds worked out from the Hall, listed in the README for Steamworks, shown in the Hall in every build.
+- [x] Controller support, built on the keyboard aiming; the d-pad moves between buttons outside battle.
+- [x] A size and cold-start pass: a Phaser build without physics, tilemaps, particles or sound, and the typefaces carried in the build (no web fonts). 1.89 MB to 1.35 MB; title in 0.42 s instead of 0.88 s, and 1.8 s instead of 2.2 s on a CPU slowed six times.
+
+## Still open for Steam
+- [ ] A Steam App ID, store page and the achievements created on Steamworks (the ids are in the README).
+- [ ] Code signing for Windows and macOS installers.
+- [ ] A real slow-laptop check and a play-through with a physical controller.

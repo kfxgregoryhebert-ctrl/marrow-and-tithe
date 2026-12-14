@@ -21,10 +21,12 @@ When a rule changes, change `src/core/data.ts` (or the core logic), add or updat
   - `growth.ts` ranks (Blooded after 2 battles survived, Hardened after 5) and the two class upgrades offered at each; `abilities.ts` reads a unit's `upgrades`.
   - `opening.ts` the opening's lasting choices: the founder's backgrounds, the mother's keepsakes, how hard the Limb is (Gentle, Hard, Cruel), and the suggested founder names. The mother's trades and the opening's words are in `act1.ts`.
   - `pieces.ts` side-job boards put together from hand-made pieces (enemy ground, a hazard, the squad's footing), one set per place, each board checked before use.
+  - `achievements.ts` deeds (Steam achievements), worked out from the Hall.
   - `hall.ts` the Hall of the Fallen: one line per company founded on this browser, and the unlocks earlier companies earn for later ones (`UNLOCKS`: two founder's trades, a keepsake, a dead debtor's keepsake to carry).
   - `atlas.ts` the map of the Limb: where each Act 1 place lies (the World Bible's "The map of the Limb"), which battle map is which place, and the road the company has taken.
   - `campaign.ts` the company between battles: roster, Ichor stock, debt, the Tithe, contracts, relics, recruits, Ledger. Its numbers are in `CAMPAIGN` at the top.
 - `src/audio.ts` — all sound, generated with the Web Audio API (no sound files): each place's score (`SCORES`: drone, pad and a tune made up as it plays), tension layers, effects and the classes' own sounds, plus per-player settings (sound, volume, speed, art, text size, motion, tips, guide done) in `localStorage`.
+- `src/desktop.ts` — the desktop build: fills `localStorage` from the saves folder at start and copies the game's keys back to disk; reports deeds to Steam. `src-tauri/` is the Tauri app (Rust: the save commands, and Steam behind the `steam` feature). `src/gamepad.ts` — controller support. `src/phaserLite.cjs` — the smaller Phaser the build uses (vite.config.ts); add any new Phaser game object there. `src/fonts.css` — the typefaces, carried in the build.
 - `src/hallStore.ts` — the Hall kept in `localStorage` (key `marrow-and-tithe/hall`), apart from the save so it outlives every company.
 - `src/saveFile.ts` — a company saved to a `.json` file and read back, with checks; the save version here matches the storage key's.
 - `src/app.ts` — switches between the title screen, Lantern Gate and battles, and saves the game in the browser (`localStorage`, key `marrow-and-tithe/save-v5`; bump the version when the save shape changes).
@@ -46,6 +48,7 @@ When a rule changes, change `src/core/data.ts` (or the core logic), add or updat
 - `npm install` once, then `npm run dev` to play locally.
 - `npm test` runs the rules tests. Run it before every commit.
 - `npm run build` type-checks and writes a single self-contained `dist/index.html`, which is what gets published as a playable link.
+- `npm run desktop` / `npm run desktop:build` run or package the desktop app (needs Rust; see README).
 
 ## Conventions
 

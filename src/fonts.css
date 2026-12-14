@@ -1,0 +1,7 @@
+/* The game's two typefaces, carried inside the build so it looks the same offline and on the desktop.
+   Grenze Gotisch and Alegreya Sans are under the SIL Open Font License (files from @fontsource). Only the
+   Latin woff2 files are taken; every browser the game runs in reads woff2. */
+@font-face { font-family: 'Grenze Gotisch'; font-style: normal; font-weight: 600; font-display: swap; src: url('@fontsource/grenze-gotisch/files/grenze-gotisch-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Alegreya Sans'; font-style: normal; font-weight: 400; font-display: swap; src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Alegreya Sans'; font-style: normal; font-weight: 500; font-display: swap; src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Alegreya Sans'; font-style: normal; font-weight: 700; font-display: swap; src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-700-normal.woff2') format('woff2'); }

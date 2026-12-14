@@ -1,0 +1,31 @@
+[package]
+name = "marrow-and-tithe"
+version = "0.9.0"
+description = "Marrow & Tithe: a grim turn-based grid RPG"
+edition = "2021"
+
+[lib]
+name = "marrow_and_tithe_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Steam: `cargo tauri build --features steam`. Needs the Steam client running and steam_appid.txt
+# beside the executable (or the game launched from Steam).
+steamworks = { version = "0.11", optional = true }
+
+[features]
+steam = ["dep:steamworks"]
+
+[profile.release]
+# A small, fast binary: the game itself is one HTML file.
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

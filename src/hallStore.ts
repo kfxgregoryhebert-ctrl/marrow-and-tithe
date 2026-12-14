@@ -1,5 +1,7 @@
 // The Hall of the Fallen, kept in this browser apart from the save, so it outlives every company.
 import { recordInHall, type HallEntry } from './core/hall';
+import { deedsFrom } from './core/achievements';
+import { reportDeeds } from './desktop';
 
 const HALL_KEY = 'marrow-and-tithe/hall';
 
@@ -15,7 +17,9 @@ export function loadHall(): HallEntry[] {
 
 export function noteInHall(e: HallEntry): void {
   try {
-    localStorage.setItem(HALL_KEY, JSON.stringify(recordInHall(loadHall(), e)));
+    const hall = recordInHall(loadHall(), e);
+    localStorage.setItem(HALL_KEY, JSON.stringify(hall));
+    reportDeeds(deedsFrom(hall));
   } catch {
     /* storage unavailable: the Hall just won't remember this visit */
   }

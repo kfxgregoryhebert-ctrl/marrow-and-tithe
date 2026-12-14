@@ -15,6 +15,8 @@ export interface SettingsView {
   note?: { text: string; bad?: boolean };
   /** A company read from a file, waiting for the player to confirm it replaces the one in play. */
   pending?: { who: string; replaces: string };
+  /** On the desktop: the folder the saves are kept in. */
+  savesFolder?: string;
 }
 
 /** The battle's keys, also shown in How to play. */
@@ -30,6 +32,19 @@ export const KEY_ROWS: [string, string][] = [
   ['I', 'Everything about the aimed unit'],
   ['Space or E', 'End the turn'],
   ['?', 'This list'],
+];
+
+/** A controller (standard layout, Xbox names), in battle; elsewhere the d-pad moves between buttons and A presses. */
+export const PAD_ROWS: [string, string][] = [
+  ['D-pad or stick', 'Move the aim over the board'],
+  ['A', 'Act on the aimed tile (again to confirm)'],
+  ['B', 'Back out'],
+  ['X  /  LB', 'Next / previous squad member'],
+  ['RB', 'Next action: Move, then each ability'],
+  ['Y', 'Show threats'],
+  ['Back', 'Undo'],
+  ['Start', 'End the turn'],
+  ['Right stick (press)', 'Everything about the aimed unit'],
 ];
 
 function seg(key: string, value: string, options: [string, string][]): string {
@@ -66,7 +81,7 @@ export function settingsHtml(v: SettingsView): string {
     </section>
     <section>
       <h3>Your company</h3>
-      <p class="set-help">The game keeps your company in this browser. Save it to a file to keep it safe from a cleared browser, or to carry it to another device.</p>
+      <p class="set-help">${v.savesFolder ? `The game keeps your company, settings and Hall as files in <code>${esc(v.savesFolder)}</code>. You can also save the company to a file of your own, to carry it to another computer.` : 'The game keeps your company in this browser. Save it to a file to keep it safe from a cleared browser, or to carry it to another device.'}</p>
       <div class="set-acts">
         <button class="btn small" type="button" data-set-export ${v.company ? '' : 'disabled'}>Save ${v.company ? esc(v.company) : 'the company'} to a file</button>
         <button class="btn small" type="button" data-set-import>Open a company from a file</button>
@@ -82,5 +97,7 @@ export function settingsHtml(v: SettingsView): string {
     <section class="set-keys">
       <h3>Keys in battle</h3>
       <dl>${KEY_ROWS.map(([k, what]) => `<dt>${esc(k)}</dt><dd>${esc(what)}</dd>`).join('')}</dl>
+      <h3>With a controller</h3>
+      <dl>${PAD_ROWS.map(([k, what]) => `<dt>${esc(k)}</dt><dd>${esc(what)}</dd>`).join('')}</dl>
     </section>`;
 }
