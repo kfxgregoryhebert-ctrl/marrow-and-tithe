@@ -881,3 +881,8 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .strike-confirm p { margin: 0 0 8px; font-size: 14px; line-height: 1.45; }
 .strike-confirm ul { margin: 0 0 8px; padding-left: 18px; font-size: 14px; line-height: 1.45; display: grid; gap: 3px; }
 .strike-confirm[hidden], .strike .quiet-btn[hidden] { display: none; }
+
+/* Pixel icons on the action buttons. */
+.aicon { flex: none; image-rendering: pixelated; vertical-align: -2px; margin-right: 6px; }
+#quick .chip { display: inline-flex; align-items: center; }
+.act b { display: inline-flex; align-items: center; }

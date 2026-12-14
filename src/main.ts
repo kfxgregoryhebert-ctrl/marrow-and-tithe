@@ -63,6 +63,8 @@ function sfxFor(e: GameEvent): Sfx | null {
       return 'crack';
     case 'spawn':
       return 'spawn';
+    case 'round':
+      return 'beat';
     case 'phase':
       return null; // the aftermath plays the end of a battle
     default:

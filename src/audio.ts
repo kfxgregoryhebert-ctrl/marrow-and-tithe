@@ -2,7 +2,7 @@
 // A low drone under everything, the Sleeper's slow heartbeat, and short effects for what happens.
 // Browsers only allow sound after the player's first click or tap, so nothing plays until then.
 
-export type Sfx = 'ui' | 'move' | 'hit' | 'strike' | 'death' | 'fall' | 'quiet' | 'spasm' | 'crack' | 'ichor' | 'heal' | 'spawn' | 'win' | 'lose' | 'page';
+export type Sfx = 'ui' | 'move' | 'hit' | 'strike' | 'death' | 'fall' | 'quiet' | 'spasm' | 'crack' | 'ichor' | 'heal' | 'spawn' | 'win' | 'lose' | 'page' | 'beat';
 
 const SETTINGS_KEY = 'marrow-and-tithe/settings';
 
@@ -230,7 +230,9 @@ class Audio {
         return this.tone('sawtooth', 260, 55, 0.6, 0.18);
       case 'fall':
         this.hiss('bandpass', 1600, 150, 0.8, 0.35);
-        return this.tone('sine', 300, 40, 0.8, 0.15);
+        this.tone('sine', 300, 40, 0.8, 0.15);
+        // The thud, a long way down.
+        return this.tone('sine', 70, 32, 0.35, 0.3, 0.62);
       case 'quiet':
         this.tone('sine', 880, 620, 0.9, 0.08);
         return this.tone('sine', 885, 625, 0.9, 0.06, 0.02);
@@ -254,6 +256,10 @@ class Audio {
         this.tone('sine', 196, 195, 2.6, 0.16);
         this.tone('sine', 293.7, 292, 1.8, 0.07);
         return this.tone('triangle', 466, 464, 1.2, 0.04);
+      case 'beat':
+        // The Sleeper's heart, once a round: lub, dub.
+        this.tone('sine', 64, 40, 0.28, 0.32);
+        return this.tone('sine', 58, 36, 0.24, 0.2, 0.3);
       case 'lose':
         // The heartbeat, twice, then nothing.
         for (const [t, l] of [[0, 0.6], [0.28, 0.4], [1.4, 0.35], [1.68, 0.2]] as const) this.tone('sine', 80, 38, 0.4, l, t);

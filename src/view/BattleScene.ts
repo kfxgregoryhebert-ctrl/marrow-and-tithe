@@ -436,6 +436,54 @@ export class BattleScene extends Phaser.Scene {
 
   /** Pixel-art tiles: one image per tile, under everything else. */
   private boardImg?: Phaser.GameObjects.Image;
+  /** Where the last blow came from, and what it was, so the hit can be knocked the right way. */
+  private lastFrom: Pos | null = null;
+  private lastBlow: string | null = null;
+  /** A slow dark pulse over the board while a Spasm is due: the ground is about to give. */
+  private breath?: Phaser.GameObjects.Rectangle;
+  private breathTween?: Phaser.Tweens.Tween;
+
+  /** Reduced motion, from the settings or the device: no shaking, flashing or pulsing. */
+  private calm(): boolean {
+    return document.body.classList.contains('reduce-motion') || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  private shake(ms: number, amount: number): void {
+    if (!this.calm()) this.cameras.main.shake(ms, amount);
+  }
+
+  /** A full-board wash of colour that comes and goes: a flash for a heavy blow, a pulse for the heart. */
+  private wash(color: number, alpha: number, ms: number, delay = 0): void {
+    if (this.calm()) return;
+    const r = this.add.rectangle(0, 0, this.scale.width, this.scale.height, color, 0).setOrigin(0).setDepth(25).setBlendMode(Phaser.BlendModes.ADD);
+    this.fx(r, { fillAlpha: alpha, duration: ms * 0.3, delay, yoyo: true, hold: ms * 0.2, onComplete: () => r.destroy() });
+  }
+
+  /** While a Spasm is due, the board darkens and lightens slowly, like something breathing. */
+  private breathe(on: boolean): void {
+    if (on && !this.calm()) {
+      if (this.breathTween) return;
+      this.breath ??= this.add.rectangle(0, 0, this.scale.width, this.scale.height, 0x3a0805, 0).setOrigin(0).setDepth(8);
+      this.breath.setSize(this.scale.width, this.scale.height).setVisible(true);
+      this.breathTween = this.tweens.add({ targets: this.breath, fillAlpha: 0.16, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    } else if (this.breathTween) {
+      this.breathTween.stop();
+      this.breathTween = undefined;
+      this.breath?.setFillStyle(0x3a0805, 0).setVisible(false);
+    }
+  }
+
+  /** The striker draws back before the blow, so every enemy strike is seen coming. */
+  private async windUp(id: number, target: Pos): Promise<void> {
+    const t = this.tokens.get(id);
+    if (!t) return;
+    const dx = this.cx(target.x) - t.root.x, dy = this.cy(target.y) - t.root.y;
+    const d = Math.hypot(dx, dy) || 1;
+    t.sprite.setTint(0xff9a86);
+    await this.tween({ targets: t.root, x: t.root.x - (dx / d) * 7, y: t.root.y - (dy / d) * 7, duration: 120, yoyo: true, hold: 60, ease: 'Quad.easeOut' });
+    if (t.sprite.active) t.sprite.clearTint();
+  }
+
   /** Chalk statues of squad members who went Quiet, by unit id. */
   private statues = new Map<number, Phaser.GameObjects.Container>();
 
@@ -563,6 +611,7 @@ export class BattleScene extends Phaser.Scene {
     const g = this.tilesG.clear();
     this.drawPixelTiles(s);
     this.syncStatues(s);
+    this.breathe(s.phase === 'player' && s.spasmIn === 1);
     const ground = this.ground(s);
     const pixel = this.art === 'pixel';
     // A painted board has no seams, so mark the squares with faint corner ticks instead.
@@ -868,6 +917,8 @@ export class BattleScene extends Phaser.Scene {
     if (!t) return;
     const at = { x: Math.round((t.root.x - TILE / 2) / TILE), y: Math.round((t.root.y - TILE / 2) / TILE) };
     const tx = this.cx(e.target.x), ty = this.cy(e.target.y) - 6;
+    this.lastFrom = at;
+    this.lastBlow = e.ability;
     const ichor = ['slam', 'mend', 'toll', 'burst', 'takeChalk', 'flare'].includes(e.ability);
     if (ichor) this.flare(e.unit);
     switch (e.ability) {
@@ -883,7 +934,7 @@ export class BattleScene extends Phaser.Scene {
         break;
       case 'slam':
         await this.pose(e.unit, at, 0);
-        this.cameras.main.shake(160, 0.006);
+        this.shake(160, 0.006);
         this.ring(t.root.x, t.root.y, C.bone, 12, 90, 6);
         break;
       case 'drain':
@@ -912,7 +963,7 @@ export class BattleScene extends Phaser.Scene {
       case 'burst':
         await this.pose(e.unit, e.target, 0.1);
         await this.glob(at, e.target, C.ichor);
-        this.cameras.main.shake(120, 0.005);
+        this.shake(120, 0.005);
         this.ring(tx, ty, C.ichor, 8, 70, 6);
         this.burst(tx, ty, C.ichor, 14, 7);
         break;
@@ -953,6 +1004,9 @@ export class BattleScene extends Phaser.Scene {
     const reach = u && u.side === 'enemy' ? ENEMIES[u.kind as EnemyKind].reach : 'melee';
     const tx = this.cx(e.target.x), ty = this.cy(e.target.y) - 6;
     const from = by ? { x: Math.round((by.root.x - TILE / 2) / TILE), y: Math.round((by.root.y - TILE / 2) / TILE) } : e.target;
+    this.lastFrom = from;
+    this.lastBlow = 'strike';
+    await this.windUp(e.by, e.target);
     switch (reach) {
       case 'line':
         await this.pose(e.by, e.target, 0.1);
@@ -982,8 +1036,8 @@ export class BattleScene extends Phaser.Scene {
     await this.wait(90);
   }
 
-  private floatText(x: number, y: number, text: string, color: string): void {
-    const t = this.add.text(x, y - 10, text, { fontFamily: 'Alegreya Sans, sans-serif', fontSize: '22px', fontStyle: 'bold', color, stroke: '#000', strokeThickness: 4 }).setOrigin(0.5).setDepth(20);
+  private floatText(x: number, y: number, text: string, color: string, size = 22): void {
+    const t = this.add.text(x, y - 10, text, { fontFamily: 'Alegreya Sans, sans-serif', fontSize: `${size}px`, fontStyle: 'bold', color, stroke: '#000', strokeThickness: 4 }).setOrigin(0.5).setDepth(20);
     this.tweens.add({ targets: t, y: y - 44, alpha: 0, duration: 800, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
   }
 
@@ -1004,6 +1058,11 @@ export class BattleScene extends Phaser.Scene {
           if (!t) break;
           const route = e.type === 'move' && !e.forced ? paths.get(e.unit) ?? [e.to] : [e.to];
           for (const p of route) await this.tween({ targets: t.root, x: this.cx(p.x), y: this.cy(p.y), duration: e.type === 'move' && e.forced ? 140 : 110, ease: 'Sine.easeInOut' });
+          // Shoved or dragged: they land hard, and the dust shows where.
+          if (e.type === 'move' && e.forced) {
+            this.dust(t.root.x, t.root.y + 18);
+            this.shake(70, 0.002);
+          }
           break;
         }
         case 'bump': {
@@ -1054,13 +1113,23 @@ export class BattleScene extends Phaser.Scene {
         case 'damage': {
           const t = this.tokens.get(e.unit);
           if (!t) break;
-          this.floatText(t.root.x, t.root.y, `−${e.amount}`, '#ff7a66');
+          // The harder the blow, the bigger the number, the longer the freeze and the more the board jolts.
+          const n = e.amount;
+          this.floatText(t.root.x, t.root.y, `−${n}`, '#ff7a66', Math.min(34, 20 + n * 3));
           t.sprite.setTintFill(0xff4a35);
           const u = unitById(after, e.unit);
           if (u) this.drawHp(t, { ...u, hp: e.hpAfter });
-          await this.wait(110);
-          t.sprite.clearTint();
-          await this.wait(90);
+          this.shake(60 + n * 25, Math.min(0.011, 0.0016 * n));
+          await this.wait(60 + n * 18);
+          // Knocked back a step from where the blow came, then they find their feet.
+          const src = this.lastFrom;
+          if (src && !this.calm()) {
+            const dx = t.root.x - this.cx(src.x), dy = t.root.y - this.cy(src.y);
+            const d = Math.hypot(dx, dy);
+            if (d > 1) await this.tween({ targets: t.root, x: t.root.x + (dx / d) * (4 + n), y: t.root.y + (dy / d) * (4 + n), duration: 60, yoyo: true, ease: 'Quad.easeOut' });
+          }
+          if (t.sprite.active) t.sprite.clearTint();
+          await this.wait(70);
           break;
         }
         case 'unmoved': {
@@ -1089,8 +1158,11 @@ export class BattleScene extends Phaser.Scene {
           const t = this.tokens.get(e.unit);
           if (!t) break;
           if (e.cause === 'fell') {
+            // Over the lip: grit from the edge, a long drop into the dark, and a thud far below.
+            this.dust(t.root.x, t.root.y + 10);
             this.ring(t.root.x, t.root.y, 0x000000, 30, 6, 6);
-            await this.tween({ targets: t.root, scale: 0.1, alpha: 0, angle: 90, duration: 380, ease: 'Cubic.easeIn' });
+            await this.tween({ targets: t.root, scale: 0.1, alpha: 0, angle: 90, y: t.root.y + 14, duration: 520, ease: 'Cubic.easeIn' });
+            this.time.delayedCall(260 * this.speed, () => this.shake(140, 0.004));
           } else if (e.cause === 'quiet') {
             // Turned to chalk: the colour drains, cracks show, dust falls.
             t.sprite.setTexture(this.chalkTexture(t.sprite.texture.key));
@@ -1105,6 +1177,13 @@ export class BattleScene extends Phaser.Scene {
           else {
             const u = unitById(after, e.unit);
             this.burst(t.root.x, t.root.y, u?.side === 'enemy' ? 0x5a1a12 : 0x8a2a1e, 10, 5);
+            // A heavy Ichor blow that kills, or the fall of a boss, lands with a flash and a beat of stillness.
+            const heavy = u?.side === 'enemy' && (['toll', 'burst', 'slam'].includes(this.lastBlow ?? '') || ENEMIES[u.kind as EnemyKind]?.heavy);
+            if (heavy) {
+              this.wash(0xffd27a, 0.22, 360);
+              this.burst(t.root.x, t.root.y, C.ichor, 14, 6);
+              await this.wait(140);
+            }
             t.sprite.setTintFill(0x2a0d08);
             await this.tween({ targets: t.root, alpha: 0, y: t.root.y + 6, duration: 320 });
           }
@@ -1113,12 +1192,12 @@ export class BattleScene extends Phaser.Scene {
           break;
         }
         case 'collapse':
-          this.cameras.main.shake(380, 0.012);
+          this.shake(380, 0.012);
           this.drawTiles(after, { tiles: [], kind: null, selected: null });
           await this.wait(420);
           break;
         case 'crack':
-          this.cameras.main.shake(200, 0.004);
+          this.shake(200, 0.004);
           // Dust and grit shaken loose from above.
           for (let i = 0; i < 24; i++) {
             const d = this.add.rectangle(Math.random() * this.scale.width, -10, 4, 4, 0xa8977d, 0.9);
@@ -1135,6 +1214,9 @@ export class BattleScene extends Phaser.Scene {
           break;
         }
         case 'round': {
+          // The Sleeper's heart, once a round: two dull beats through the whole board.
+          this.wash(0x7a1208, 0.18, 260);
+          this.wash(0x7a1208, 0.12, 260, 330);
           const banner = this.add.text(this.scale.width / 2, this.scale.height / 2, `Round ${e.round}`, { fontFamily: 'Grenze Gotisch, serif', fontSize: '56px', color: '#ece2d4', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5).setDepth(30).setAlpha(0);
           await this.tween({ targets: banner, alpha: 1, duration: 160, yoyo: true, hold: 280 });
           banner.destroy();

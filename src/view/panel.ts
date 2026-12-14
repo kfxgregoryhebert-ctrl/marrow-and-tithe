@@ -1,4 +1,5 @@
 // The side panel, status bar and end screen, rendered as plain DOM from the controller.
+import { abilityIcon } from './abilityIcons';
 import { unitAt, unitById } from '../core/board';
 import { RANKS, UPGRADES } from '../core/growth';
 import { rankMark } from './ranks';
@@ -246,16 +247,16 @@ function render(ctl: Controller): void {
       meter('Dread', u.dread, RULES.maxDread, '#9a6fa0', u.dread >= RULES.shakenAt ? 'shaken' : `${u.dread}/${RULES.maxDread}`) +
       meter('Quieting', u.quieting, RULES.maxQuieting, 'var(--ichor)', u.quieting >= RULES.quietingBonusAt ? `${u.quieting}/4, +1 dmg` : `${u.quieting}/4`);
     const off = !playing || u.ap < 1;
-    let html = `<button type="button" class="act ${ctl.mode === 'move' ? 'on' : ''}" data-mode="move" ${off ? 'disabled' : ''}><b>Move</b><span class="cost">1 action<kbd>A</kbd></span><span class="desc">Up to ${Math.max(1, def.move + (u.mods?.move ?? 0))} tiles. Gold squares show where.</span></button>`;
+    let html = `<button type="button" class="act ${ctl.mode === 'move' ? 'on' : ''}" data-mode="move" ${off ? 'disabled' : ''}><b>${abilityIcon('move')}Move</b><span class="cost">1 action<kbd>A</kbd></span><span class="desc">Up to ${Math.max(1, def.move + (u.mods?.move ?? 0))} tiles. Gold squares show where.</span></button>`;
     // The same choices as compact chips for the phone's pinned bar.
-    let quick = `<button type="button" class="chip ${ctl.mode === 'move' ? 'on' : ''}" data-mode="move" ${off ? 'disabled' : ''}>Move</button>`;
+    let quick = `<button type="button" class="chip ${ctl.mode === 'move' ? 'on' : ''}" data-mode="move" ${off ? 'disabled' : ''}>${abilityIcon('move')}Move</button>`;
     for (const [i, id] of def.abilities.entries()) {
       const a = ABILITIES[id];
       const noIchor = a.ichor > s.ichor;
       const none = !off && !noIchor && abilityTargets(s, u.id, id).length === 0;
       const chalks = !!a.ichor && u.quieting >= RULES.maxQuieting - 1;
-      quick += `<button type="button" class="chip ${a.ichor ? 'ich' : ''} ${chalks ? 'chalks' : ''} ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" title="${esc(a.description)}${a.ichor ? ' Costs 1 Ichor and gives the user 1 Quieting.' : ''}" ${off || none || noIchor ? 'disabled' : ''}>${a.name}</button>`;
-      html += `<button type="button" class="act ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" ${off || none || noIchor ? 'disabled' : ''}><b>${a.name}</b><span class="cost ${a.ichor ? 'ich' : ''}">1 action${a.ichor ? ' + 1 Ichor, +1 Quieting' : ''}<kbd>${KEYS[i + 1]?.toUpperCase() ?? ''}</kbd></span><span class="desc">${a.description}${(u.upgrades ?? []).filter((k) => UPGRADES[k].ability === id).map((k) => ` <span class="up">${UPGRADES[k].name}: ${UPGRADES[k].effect}</span>`).join('')}${chalks ? ' <span class="warn">Using it turns them to chalk.</span>' : ''}${none ? ' No target in reach.' : ''}${noIchor ? ' No Ichor left.' : ''}</span></button>`;
+      quick += `<button type="button" class="chip ${a.ichor ? 'ich' : ''} ${chalks ? 'chalks' : ''} ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" title="${esc(a.description)}${a.ichor ? ' Costs 1 Ichor and gives the user 1 Quieting.' : ''}" ${off || none || noIchor ? 'disabled' : ''}>${abilityIcon(id)}${a.name}</button>`;
+      html += `<button type="button" class="act ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" ${off || none || noIchor ? 'disabled' : ''}><b>${abilityIcon(id)}${a.name}</b><span class="cost ${a.ichor ? 'ich' : ''}">1 action${a.ichor ? ' + 1 Ichor, +1 Quieting' : ''}<kbd>${KEYS[i + 1]?.toUpperCase() ?? ''}</kbd></span><span class="desc">${a.description}${(u.upgrades ?? []).filter((k) => UPGRADES[k].ability === id).map((k) => ` <span class="up">${UPGRADES[k].name}: ${UPGRADES[k].effect}</span>`).join('')}${chalks ? ' <span class="warn">Using it turns them to chalk.</span>' : ''}${none ? ' No target in reach.' : ''}${noIchor ? ' No Ichor left.' : ''}</span></button>`;
     }
     const done = playing && ctl.ready().length === 0;
     $('acts').innerHTML = (done ? '<p class="hint">Everyone has acted this round. End the turn.</p>' : '') + html;

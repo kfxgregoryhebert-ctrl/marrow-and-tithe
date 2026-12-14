@@ -34,6 +34,10 @@ When a rule changes, change `src/core/data.ts` (or the core logic), add or updat
 - `scripts/sweep.ts` — the bot plays many whole Act 1 runs and reports where companies were lost, how the Tithe was paid, which classes die and how, and any moment a battle couldn't be won on foot: `npx vite-node scripts/sweep.ts 150` (`BOT_DIFF=gentle|hard|cruel`, `BOT_FILL=squad`, `SWEEP_FROM=<seed>`).
 - `scripts/jobs.ts` — plays many of the side jobs posted at Lantern Gate (cull, seal, hold, salvage) with a fresh squad and compares wins, length, losses and pay: `npx vite-node scripts/jobs.ts 150`.
 
+## Roadmap
+
+`ROADMAP.md` is the agreed improvement plan, in order. Tick items off as they ship and keep it current.
+
 ## Commands
 
 - `npm install` once, then `npm run dev` to play locally.
