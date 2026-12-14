@@ -6,7 +6,7 @@ import { sceneTitle } from './pixelScenes';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function renderTitle(el: HTMLElement, saved: CampaignState | null): void {
+export function renderTitle(el: HTMLElement, saved: CampaignState | null, hallCount = 0): void {
   const resume = saved && saved.phase !== 'over' && saved.phase !== 'complete';
   const where = saved
     ? saved.phase === 'complete'
@@ -32,6 +32,7 @@ export function renderTitle(el: HTMLElement, saved: CampaignState | null): void 
         <button class="btn danger" type="button" data-newrun-yes>Yes, start again</button>
         <button class="btn" type="button" data-newrun-no>Keep it</button>
       </div>
+      ${hallCount ? `<button class="btn" type="button" data-hall>The Hall of the Fallen<small>${hallCount} compan${hallCount === 1 ? 'y' : 'ies'} remembered</small></button>` : ''}
       <button class="btn" type="button" data-help>How to play</button>
       <button class="btn" type="button" data-open-settings>Settings</button>
     </div>

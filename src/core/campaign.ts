@@ -10,7 +10,7 @@ import { TRAITS, WOUNDS, mergeMods, type TraitId, type WoundId } from './traits'
 import type { BattleState, Elite, EnemyKind, Objective, Pos, SquadKind, UpgradeId } from './types';
 import { CLASS_UPGRADES, RANKS, RANK_HP, UPGRADES, pendingRank, rankOf, rankReached } from './growth';
 import { placeOfMap, trailOf, type TrailStop } from './atlas';
-import { FAMILY_NAMES, FIRST_NAMES, FOUNDER_NAMES, cleanName, suggestName, type BackgroundId, type Difficulty, type KeepsakeId } from './opening';
+import { FAMILY_NAMES, FIRST_NAMES, FOUNDER_NAMES, cleanName, suggestName, type BackgroundId, type Difficulty, type KeepsakeId, type UnlockId } from './opening';
 import type { SetupId } from './act1';
 
 export type { Faction } from './act1';
@@ -35,6 +35,10 @@ export const CAMPAIGN = {
   /** Optional contracts cost time: this many marks of interest accrue while the company works. */
   optionalInterest: 15,
   restHealFraction: 0.5,
+  /** A Watchman founder knows where a company can sleep: rest heals this much instead. */
+  watchmanHeal: 0.75,
+  /** A Tithe-runner founder knows which figures the collector rounds: the Tithe is this much less. */
+  runnerTitheOff: 2,
   restDreadRecovery: 1,
   tonicCost: 1,
   recruitCost: 2,
@@ -230,6 +234,8 @@ export interface CampaignState {
   gateSeen?: GateEventId[];
   /** contractsDone when the last gate event happened. */
   lastGateEvent?: number;
+  /** Which company this is, for the Hall of the Fallen. Old saves get one when loaded. */
+  runId?: number;
   phase: CampaignPhase;
   rng: number;
   nextId: number;
@@ -487,7 +493,11 @@ function addTrust(c: CampaignState, f: Faction, n: number) {
  * A new company. `known` lists classes the player has opened in earlier companies (kept outside the
  * rules, with the player's settings): two debtors of each wait among the first three to choose from.
  */
-export function newCampaign(seed: number, known: SquadKind[] = []): CampaignState {
+/**
+ * A new company. `known` are classes earlier companies opened; `unlocks` what earlier companies earned
+ * (hall.ts); `fallen` a debtor an earlier company lost, whose keepsake this one carries if that is unlocked.
+ */
+export function newCampaign(seed: number, known: SquadKind[] = [], unlocks: UnlockId[] = [], fallen?: { name: string; kind: SquadKind }): CampaignState {
   const c: CampaignState = {
     day: 1,
     step: 0,
@@ -526,6 +536,10 @@ export function newCampaign(seed: number, known: SquadKind[] = []): CampaignStat
     c.starters.push(b);
   }
   for (const kind of BASE_CLASSES) join(c, { ...c.starters.find((m) => m.kind === kind)! });
+  c.runId = seed;
+  for (const u of unlocks) c.flags[`unlocked:${u}`] = true;
+  // A keepsake of someone an earlier company lost, for whoever signs first.
+  if (fallen && unlocks.includes('fallenKeepsake')) c.relics.push(`${pick(c, KEEPSAKES[fallen.kind])} of ${fallen.name}`);
   // Which clue points at the informer is drawn per company, so replays differ.
   c.flags[rand(c) < 0.5 ? 'clueWick' : 'clueLetter'] = true;
   refreshCandidates(c);
@@ -571,8 +585,9 @@ export function pickStarters(c: CampaignState, ids: number[]): boolean {
   }
   c.members = [];
   for (const m of chosen) {
-    join(c, { ...m });
-    log(c, `${m.name} signs the Ledger as a ${SQUAD[m.kind].name}. ${TRAITS[m.trait].name}: ${TRAITS[m.trait].origin}`);
+    const n = { ...m };
+    join(c, n);
+    log(c, `${m.name} signs the Ledger as a ${SQUAD[m.kind].name}. ${TRAITS[m.trait].name}: ${TRAITS[m.trait].origin}${n.relic ? ` Carries the ${n.relic}, left by a company that fell before the Tally.` : ''}`);
   }
   c.starters = undefined;
   advance(c);
@@ -873,7 +888,8 @@ export function skipOptional(c: CampaignState): boolean {
 // ---- Between battles -------------------------------------------------------
 
 export function tithe(c: CampaignState): number {
-  return c.titheDoubled ? c.titheAmount * 2 : c.titheAmount;
+  const due = c.titheDoubled ? c.titheAmount * 2 : c.titheAmount;
+  return Math.max(0, due - (c.background === 'runner' ? CAMPAIGN.runnerTitheOff : 0));
 }
 
 export function canTakeContract(c: CampaignState): boolean {
@@ -983,6 +999,7 @@ export function payTitheIchor(c: CampaignState): boolean {
   const amount = tithe(c);
   if (!c.titheDue || c.ichor < amount) return false;
   c.ichor -= amount;
+  c.flags.titheIchor = true;
   closeTithe(c, `The Tithe is paid: ${amount} Ichor to the Church.`);
   return true;
 }
@@ -1321,8 +1338,8 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
   for (const m of c.members) {
     // Whoever sat this battle out at the gate gets a full rest: every HP back and no Dread.
     const benched = !b.units.some((u) => u.memberId === m.id);
-    m.hp = benched ? m.maxHp : Math.min(m.maxHp, m.hp + Math.ceil(m.maxHp * CAMPAIGN.restHealFraction));
-    m.dread = benched ? 0 : Math.max(0, m.dread - CAMPAIGN.restDreadRecovery);
+    m.hp = benched ? m.maxHp : Math.min(m.maxHp, m.hp + Math.ceil(m.maxHp * (c.background === 'watchman' ? CAMPAIGN.watchmanHeal : CAMPAIGN.restHealFraction)));
+    m.dread = benched ? 0 : Math.max(0, m.dread - CAMPAIGN.restDreadRecovery - (c.keepsake === 'bones' ? 1 : 0));
   }
 
   report.back = c.members.filter((m) => b.units.some((u) => u.memberId === m.id)).map((m) => ({ name: m.name, kind: m.kind, hp: m.hp, maxHp: m.maxHp, dread: m.dread }));

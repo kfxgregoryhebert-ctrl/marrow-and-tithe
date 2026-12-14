@@ -24,9 +24,9 @@ The improvement plan agreed with the project lead on 2026-12-14, in order. Tick 
 - [x] Side jobs on layouts put together from hand-made pieces: four sets (a hollow, a ledge, a gallery, a pump room), each tied to its place and only once the company has fought there; half of side jobs use one.
 - [x] Occasional gate events between battles: eight (a debtor, a fight in the Rib Quarter, a Church audit, a widow's hook, Pilgrims at the cistern, a physician's apprentice, the collector's runner, a loud night), each once a run, in `act1.ts`.
 
-## 5. Between runs
-- [ ] A Hall of the Fallen on the title screen: every company founded, how far it got, who it lost and how.
-- [ ] Small unlocks for new companies (a founder background, a keepsake, a starting relic) earned by milestones.
+## 5. Between runs (shipped 2026-12-14)
+- [x] A Hall of the Fallen on the title screen: every company founded, how far it got, who it lost and how (kept in the browser, apart from the save).
+- [x] Small unlocks for new companies earned by milestones: the Tithe-runner trade (pay a Tithe in Ichor), Her prayer-bones (reach chapter 3), the Watchman trade (finish Act 1), and a keepsake of the last debtor an earlier company lost (lose a debtor).
 
 ## 6. Accessibility
 - [ ] Pattern fills so threat and forecast tiles never rely on red and green alone.

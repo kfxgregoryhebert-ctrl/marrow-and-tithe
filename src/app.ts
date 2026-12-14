@@ -1,6 +1,6 @@
 // The app: one company (campaign) moving between Lantern Gate and battles.
 // Saves to the browser after every change so a reload picks up where you left off.
-import { promote, dismissReport, pickStarters, sign, choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, strikeFromLedger, recruit, skipOptional, takeContract, tonic, mapOf, chooseGate, type CampaignState } from './core/campaign';
+import { promote, dismissReport, pickStarters, sign, choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, strikeFromLedger, recruit, skipOptional, takeContract, tonic, mapOf, chooseGate, currentSetup, type CampaignState } from './core/campaign';
 import type { BattleState, SquadKind, UpgradeId } from './core/types';
 import { TRAITS, WOUNDS, type WoundId } from './core/traits';
 import type { Controller } from './view/controller';
@@ -8,6 +8,9 @@ import { gateStatus, mapThumb, renderGate } from './view/gate';
 import { renderBriefing, renderReport } from './view/screens';
 import { STORY } from './core/act1';
 import { renderTitle } from './view/title';
+import { fallenToCarry, hallEntry, unlocksFrom, type HallOutcome } from './core/hall';
+import { loadHall, noteInHall } from './hallStore';
+import { hallPage } from './view/hall';
 import { Guide } from './view/guide';
 import { suggestName, type Difficulty } from './core/opening';
 import { battleTip, markTip } from './view/tips';
@@ -75,7 +78,7 @@ export class App {
         return;
       }
       if (saved.campaign.phase === 'battle') saved.campaign.phase = 'gate';
-    } else this.campaign = newCampaign(Date.now() % 2147483646, knownClasses());
+    } else this.campaign = this.freshCompany();
     this.showGate();
   }
 
@@ -90,6 +93,21 @@ export class App {
     } catch {
       return null;
     }
+  }
+
+  /** Write this company's line in the Hall of the Fallen, once it has been signed. */
+  private noteHall(outcome?: HallOutcome) {
+    const c = this.campaign;
+    if (!c || currentSetup(c) === 'signing') return;
+    c.runId ??= Date.now();
+    noteInHall(hallEntry(c, Date.now(), outcome));
+  }
+
+  /** A new company, starting with whatever earlier ones have opened. The one in play, if unfinished, is abandoned. */
+  private freshCompany(): CampaignState {
+    if (this.campaign && this.campaign.phase !== 'over' && this.campaign.phase !== 'complete') this.noteHall('abandoned');
+    const hall = loadHall();
+    return newCampaign(Date.now() % 2147483646, knownClasses(), unlocksFrom(hall), fallenToCarry(hall));
   }
 
   /** The company in play, or the one kept in this browser: what the settings save to a file. */
@@ -111,6 +129,7 @@ export class App {
 
   private save() {
     rememberClasses(this.campaign);
+    this.noteHall();
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(this.snapshot()));
     } catch {
@@ -120,10 +139,11 @@ export class App {
 
   showTitle() {
     document.body.dataset.screen = 'title';
+    document.body.classList.remove('hall-open');
     sound.setScore('gate');
     document.body.removeAttribute('data-fit');
     const saved = this.load();
-    renderTitle($('title'), saved?.campaign ?? null);
+    renderTitle($('title'), saved?.campaign ?? null, loadHall().length);
     window.scrollTo({ top: 0 });
   }
 
@@ -135,6 +155,11 @@ export class App {
     const confirmBox = $('title').querySelector<HTMLElement>('.confirm');
     if (d.continue !== undefined) this.resume();
     else if (d.help !== undefined) document.body.classList.add('help-open');
+    else if (d.hall !== undefined) {
+      document.body.classList.add('hall-open');
+      $('title').innerHTML = hallPage(loadHall());
+      window.scrollTo({ top: 0 });
+    } else if (d.hallBack !== undefined) this.showTitle();
     else if (d.newrun !== undefined) {
       const saved = this.load();
       if (saved && saved.campaign.phase !== 'over' && saved.campaign.phase !== 'complete' && confirmBox) confirmBox.hidden = false;
@@ -144,7 +169,12 @@ export class App {
   }
 
   private startNew() {
-    this.campaign = newCampaign(Date.now() % 2147483646, knownClasses());
+    // From the title the company kept in this browser may not be loaded yet; it is the one being left behind.
+    if (!this.campaign) {
+      const saved = this.load();
+      if (saved) this.campaign = saved.campaign;
+    }
+    this.campaign = this.freshCompany();
     sound.play('page');
     this.showGate();
   }
@@ -448,7 +478,7 @@ export class App {
       e.preventDefault(); // the toggle sits in a row that would otherwise open or close
       if (toggleSquad(c, Number(d.squad)) === 'full') this.gateNotice = 'The squad is full: take someone out first.';
     } else if (d.fill !== undefined) fillSquad(c);
-    else if (d.new !== undefined) this.campaign = newCampaign(Date.now() % 2147483646, knownClasses());
+    else if (d.new !== undefined) this.campaign = this.freshCompany();
     this.showGate(t);
   }
 }

@@ -418,6 +418,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
       'Before the debt was yours you had a trade of your own. It won\'t pay the Church, but it will be some use to a company.',
     ],
     choices: (Object.keys(BACKGROUNDS) as BackgroundId[]).map((id) => ({
+      when: (f: Flags) => !BACKGROUNDS[id].unlock || !!f[`unlocked:${BACKGROUNDS[id].unlock}`],
       label: BACKGROUNDS[id].label,
       note: BACKGROUNDS[id].effect,
       effect: { background: id, ledger: BACKGROUNDS[id].ledger, ...(id === 'deserter' ? { trust: { church: -1 } } : {}) },
@@ -430,6 +431,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
       f.originSmuggler ? 'The clerks went through her things twice. They did not find the false bottom in the lamp, and you did not mention it.' : '',
     ].filter(Boolean),
     choices: (Object.keys(KEEPSAKES) as KeepsakeId[]).map((id) => ({
+      when: (f: Flags) => !KEEPSAKES[id].unlock || !!f[`unlocked:${KEEPSAKES[id].unlock}`],
       label: KEEPSAKES[id].label,
       note: KEEPSAKES[id].effect,
       effect: { keepsake: id, ledger: KEEPSAKES[id].ledger },

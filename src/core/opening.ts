@@ -2,14 +2,18 @@
 // how hard the Limb is. Their words come from the World Bible ("The opening"); their numbers from the
 // Combat Rules Sheet's campaign section. The mother's trades are story choices in act1.ts.
 
-export type BackgroundId = 'bonesetter' | 'clerk' | 'gravedigger' | 'deserter';
-export type KeepsakeId = 'knife' | 'lamp' | 'beads' | 'book';
+export type BackgroundId = 'bonesetter' | 'clerk' | 'gravedigger' | 'deserter' | 'runner' | 'watchman';
+export type KeepsakeId = 'knife' | 'lamp' | 'beads' | 'book' | 'bones';
+/** Earned by an earlier company on this browser (see hall.ts); until then the choice isn't offered. */
+export type UnlockId = 'runner' | 'watchman' | 'bones' | 'fallenKeepsake';
 export type Difficulty = 'gentle' | 'hard' | 'cruel';
 
 export interface Lasting {
   name: string;
   /** What it does, in a few words, shown on the choice and the company's page. */
   effect: string;
+  /** Offered only once an earlier company has earned it. */
+  unlock?: UnlockId;
 }
 
 export const BACKGROUNDS: Record<BackgroundId, Lasting & { label: string; ledger: string }> = {
@@ -17,6 +21,8 @@ export const BACKGROUNDS: Record<BackgroundId, Lasting & { label: string; ledger
   clerk: { name: 'Clerk', label: 'Kept accounts in the counting-house', effect: 'Interest is 2 in the hundred per job instead of 3', ledger: 'The founder kept accounts in a counting-house, and reads interest like a hymn.' },
   gravedigger: { name: 'Gravedigger', label: 'Dug graves for the Rib Quarter', effect: 'Keepsakes of the dead give +3 max HP instead of +2', ledger: 'The founder dug graves in the Rib Quarter, and knows what the dead leave behind.' },
   deserter: { name: 'Deserter', label: 'Soldiered for a Baron, and walked away', effect: 'Recruits cost 1 Ichor instead of 2 · the Church trusts you less', ledger: 'The founder soldiered for a Baron and walked away from it. Hard people know the look.' },
+  runner: { name: 'Tithe-runner', unlock: 'runner', label: 'Ran slates for the Tithe-collector', effect: 'The Tithe costs 2 Ichor less', ledger: 'The founder ran slates for the Tithe-collector as a child, and knows which figures he rounds.' },
+  watchman: { name: 'Watchman', unlock: 'watchman', label: 'Walked the night watch at the gate', effect: 'Rest at the gate heals three quarters of HP instead of half', ledger: 'The founder walked the night watch at Lantern Gate, and knows where a company can sleep.' },
 };
 
 export const KEEPSAKES: Record<KeepsakeId, Lasting & { label: string; ledger: string }> = {
@@ -24,6 +30,7 @@ export const KEEPSAKES: Record<KeepsakeId, Lasting & { label: string; ledger: st
   lamp: { name: 'Her lamp', label: 'Her lamp', effect: 'Every battle starts with 1 more Ichor', ledger: 'The founder carries Mother\'s lamp, a thumb of Ichor still in it.' },
   beads: { name: 'Her Pilgrim beads', label: 'Her Pilgrim beads', effect: 'Each squad member shrugs off the first Quieting an enemy gives them in a battle', ledger: 'The founder carries Mother\'s Pilgrim beads, chalk-white and worn smooth.' },
   book: { name: 'Her account book', label: 'Her account book', effect: 'Each job takes 12 marks off the debt instead of 10', ledger: 'The founder carries Mother\'s account book. Every payment she made is in it.' },
+  bones: { name: 'Her prayer-bones', unlock: 'bones', label: 'Her prayer-bones', effect: 'Rest at the gate takes 2 Dread off instead of 1', ledger: 'The founder carries Mother\'s prayer-bones, knuckles of some saint, wrapped in red thread.' },
 };
 
 export const DIFFICULTIES: Record<Difficulty, Lasting & { blurb: string }> = {

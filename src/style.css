@@ -886,3 +886,38 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .aicon { flex: none; image-rendering: pixelated; vertical-align: -2px; margin-right: 6px; }
 #quick .chip { display: inline-flex; align-items: center; }
 .act b { display: inline-flex; align-items: center; }
+
+/* The Hall of the Fallen */
+.hall { display: grid; gap: 18px; }
+.hall-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.hall-head h2 { margin: 2px 0 4px; }
+.hall-unlocks ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.hall-unlocks li { padding-left: 22px; position: relative; color: var(--muted); }
+.hall-unlocks li::before { content: ''; position: absolute; left: 2px; top: 6px; width: 10px; height: 10px; border: 2px solid var(--muted); border-radius: 2px; }
+.hall-unlocks li.earned { color: var(--ink); }
+.hall-unlocks li.earned::before { background: var(--ichor); border-color: var(--ichor); }
+.hall-unlocks small { display: block; opacity: 0.8; }
+.hall-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+.hall-entry { border: 1px solid var(--line); border-radius: 8px; padding: 14px; background: var(--panel); display: grid; gap: 8px; align-content: start; }
+.hall-entry.fell { border-left: 3px solid var(--threat); }
+.hall-entry.complete { border-left: 3px solid var(--ichor); }
+.hall-entry.abandoned { opacity: 0.8; }
+.hall-entry header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.hall-entry h3 { margin: 0; }
+.hall-entry p { margin: 0; }
+.hall-lost { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hall-lost li { display: flex; gap: 8px; align-items: center; }
+.hall-lost img { image-rendering: pixelated; flex: none; }
+.hall-lost span { display: grid; }
+.hall-lost small { color: var(--muted); }
+.hall-left { color: var(--muted); font-size: 15px; }
+/* The Hall opens over the title screen, and scrolls. */
+body[data-screen='title'].hall-open { overflow: auto; }
+body[data-screen='title'].hall-open .wrap { height: auto; display: block; }
+body[data-screen='title'].hall-open #title { display: block; }
+.hall h2 { font: 600 clamp(30px, 6vw, 42px)/1.05 'Grenze Gotisch', serif; margin: 2px 0 6px; }
+.hall h3 { font: 600 24px/1.05 'Grenze Gotisch', serif; margin: 0; }
+.hall .kicker { margin: 0; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ichor); }
+.hall-head .btn { flex: none; }
+.hall-unlocks li { font-size: 15px; }
+.hall .note { white-space: normal; }
