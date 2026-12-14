@@ -1030,3 +1030,43 @@ describe('a harder fight', () => {
     expect(first(t, 'husk').hp).toBe(ENEMIES.husk.hp - 3);
   });
 });
+
+describe('burning Ichor into a free ability', () => {
+  it('a burnt Strike hits 2 harder, costs 1 Ichor and gives 1 Quieting', () => {
+    const s = battle(['WI.....', '.......', '......H']);
+    const w = first(s, 'warden');
+    s.ichor = 2;
+    performAbility(s, w.id, 'strike', { x: 1, y: 0 }, true);
+    expect(first(s, 'inquisitor').hp).toBe(ENEMIES.inquisitor.hp - 4);
+    expect(s.ichor).toBe(1);
+    expect(w.quieting).toBe(1);
+  });
+
+  it('a burnt Shove throws 2 tiles, and the strike goes with it', () => {
+    const s = battle(['WH.....', '.......', '......I']);
+    const h = first(s, 'husk');
+    s.strikes = [{ by: h.id, from: { x: 1, y: 0 }, target: { x: 0, y: 0 }, damage: 2, quieting: 0 }];
+    s.ichor = 1;
+    performAbility(s, first(s, 'warden').id, 'shove', { x: 1, y: 0 }, true);
+    expect(h.x).toBe(3);
+    expect(s.strikes[0].target).toEqual({ x: 2, y: 0 });
+  });
+
+  it('a burnt Hook reaches 6', () => {
+    const s = battle(['T.....H', '.......', '......I']);
+    const t = first(s, 'tithe');
+    s.ichor = 1;
+    expect(abilityTargets(s, t.id, 'hook')).toHaveLength(0);
+    expect(abilityTargets(s, t.id, 'hook', true)).toContainEqual({ x: 6, y: 0 });
+  });
+
+  it('needs the Ichor, and only free abilities have a burnt form', () => {
+    const s = battle(['WH.....', '.......', '......I']);
+    const w = first(s, 'warden');
+    s.ichor = 0;
+    expect(abilityTargets(s, w.id, 'strike', true)).toHaveLength(0);
+    s.ichor = 3;
+    expect(abilityTargets(s, w.id, 'slam', true)).toHaveLength(0);
+    expect(abilityTargets(s, w.id, 'strike', true)).toHaveLength(1);
+  });
+});

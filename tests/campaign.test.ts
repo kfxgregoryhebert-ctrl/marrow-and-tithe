@@ -88,6 +88,8 @@ function win(b: BattleState, rounds = 3): BattleState {
   b.spawns = [];
   b.round = rounds;
   b.phase = 'won';
+  // Everything spent: unspent battle Ichor coming home has its own test.
+  b.ichor = 0;
   return b;
 }
 
@@ -1247,5 +1249,21 @@ describe('gate events', () => {
     startGateEvent(c, 'widow');
     chooseGate(c, 0);
     expect(c.relics).toContain('Tapping hook of a Ledges man');
+  });
+});
+
+describe('unspent battle Ichor', () => {
+  it('is bottled and brought home after a won battle, one for every two left', () => {
+    const c = fresh(11);
+    advanceTo(c, 'story');
+    const b = win(startBattle(c));
+    b.ichor = 5;
+    const before = c.ichor;
+    finishBattle(c, b);
+    const bottled = Math.floor(5 / CAMPAIGN.bottleEvery);
+    expect(c.report!.pay.bottled).toBe(bottled);
+    expect(c.ichor).toBe(before + c.report!.pay.total);
+    expect(c.report!.pay.total).toBe(c.report!.pay.base + c.report!.pay.bonus - c.report!.pay.docked + bottled);
+    expect(c.ledger.some((l) => /bottled/.test(l.text))).toBe(true);
   });
 });

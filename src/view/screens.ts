@@ -196,6 +196,7 @@ export function renderReport(el: HTMLElement, c: CampaignState): void {
         <table class="statement">
           <tr><td>The contract pays</td><td>+${p.base} Ichor</td></tr>
           ${p.bonus ? `<tr><td>Bonus</td><td>+${p.bonus} Ichor</td></tr>` : ''}
+          ${p.bottled ? `<tr><td>Unspent battle Ichor, bottled</td><td>+${p.bottled} Ichor</td></tr>` : ''}
           ${p.docked ? `<tr><td>Docked: ${esc(r.lost.join(', '))} lost</td><td class="bad">−${p.docked} Ichor</td></tr>` : r.lost.length ? `<tr><td>${esc(r.lost.join(', '))} lost</td><td></td></tr>` : ''}
           <tr class="sum"><td>Company stock</td><td>${r.ichor.before} → <b>${r.ichor.after}</b> Ichor</td></tr>
         </table>

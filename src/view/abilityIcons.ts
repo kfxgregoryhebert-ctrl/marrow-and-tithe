@@ -2,7 +2,9 @@
 // Each is 9×9: '#' takes the button's own text colour, '+' Ichor gold, 'r' blood, 'q' the Quiet's violet.
 import type { AbilityId } from '../core/types';
 
-const ICONS: Record<AbilityId | 'move', string[]> = {
+const ICONS: Record<AbilityId | 'move' | 'burn', string[]> = {
+  // A drop of Ichor, catching fire.
+  burn: ['....+....', '....+....', '...+++...', '..+++++..', '..++#++..', '.+++#+++.', '.++###++.', '..+++++..', '...+++...'],
   move: ['.........', '...###...', '...###...', '...###...', '...###...', '...####..', '..######.', '..######.', '.........'],
   strike: ['.......##', '......###', '.....###.', '....###..', '.#.###...', '..###....', '..##.....', '.#..#....', '#........'],
   shove: ['.........', '....#....', '....##...', '#######..', '########.', '#######..', '....##...', '....#....', '.........'],
@@ -26,7 +28,7 @@ const FILL: Record<string, string> = { '#': 'currentColor', '+': '#f0b72f', r: '
 const cache = new Map<string, string>();
 
 /** The icon for an action as inline SVG (empty for one without an icon). */
-export function abilityIcon(id: AbilityId | 'move'): string {
+export function abilityIcon(id: AbilityId | 'move' | 'burn'): string {
   const hit = cache.get(id);
   if (hit !== undefined) return hit;
   const rows = ICONS[id];

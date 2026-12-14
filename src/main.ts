@@ -70,7 +70,7 @@ function sfxFor(e: GameEvent): Sfx | Sfx[] | null {
       return e.byEnemy ? 'quiet' : null;
     case 'ability':
       // Each class has its own voice; an Ichor ability adds the Ichor's ring.
-      return ABILITIES[e.ability].ichor ? [CLASS_SOUND[e.ability], 'ichor'] : CLASS_SOUND[e.ability];
+      return ABILITIES[e.ability].ichor || e.power ? [CLASS_SOUND[e.ability], 'ichor'] : CLASS_SOUND[e.ability];
     case 'collapse':
       return 'spasm';
     case 'barrelLost':

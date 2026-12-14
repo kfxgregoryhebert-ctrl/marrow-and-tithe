@@ -926,3 +926,8 @@ body[data-screen='title'].hall-open #title { display: block; }
 #board:focus-visible { outline: 2px solid var(--ichor); outline-offset: 3px; }
 /* With a controller, the focused control is always marked. */
 body.pad :focus { outline: 3px solid var(--ichor); outline-offset: 2px; }
+/* Burning Ichor into a free ability. */
+.act .desc .burnt { display: block; color: var(--ichor); font-weight: 700; }
+.act.burn { border-style: dashed; border-color: color-mix(in srgb, var(--ichor) 55%, transparent); }
+.act.burn.on { background: color-mix(in srgb, var(--ichor) 18%, var(--panel)); border-style: solid; border-color: var(--ichor); }
+.chip.burn.on { background: color-mix(in srgb, var(--ichor) 30%, transparent); }

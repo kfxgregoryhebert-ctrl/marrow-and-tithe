@@ -35,7 +35,7 @@ const STEPS: Step[] = [
   },
   {
     title: 'Purple lines and gold abilities',
-    text: 'Purple lines add Quieting instead of damage. At 4 a member turns to chalk for good, so kill the Pilgrim Chanters early. Gold abilities are your strongest. They spend the battle\'s own Ichor (2 to start, +1 for each kill, never the company\'s stock) and add Quieting. Win the battle to finish the guide.',
+    text: 'Purple lines add Quieting instead of damage. At 4 a member turns to chalk for good, so kill the Pilgrim Chanters early. Gold abilities are your strongest. They spend the battle\'s own Ichor (2 to start, +1 for each kill) and add Quieting. Burn Ichor makes any free ability stronger for 1. What you don\'t spend is bottled and brought home. Win the battle to finish the guide.',
     until: 'endTurn',
   },
 ];

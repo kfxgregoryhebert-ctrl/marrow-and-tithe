@@ -7,6 +7,8 @@ import type { BattleState, DeathCause, Elite, EnemyKind, GameEvent, NeutralKind,
 export interface Ctx {
   s: BattleState;
   events: GameEvent[];
+  /** The ability being used has Ichor burnt into it (its empowered form). */
+  power?: boolean;
 }
 
 /** A new unit, at full health. An elite enemy is tougher and carries its extra. */
@@ -166,7 +168,7 @@ export function displace(c: Ctx, u: Unit, to: Pos): void {
       c.s.strikes = c.s.strikes.filter((k) => k !== st);
       c.events.push({ type: 'strikeCancelled', by: u.id });
     } else {
-      c.events.push({ type: 'strikeTurned', by: u.id, from: st.target, to: target });
+      c.events.push({ type: 'strikeTurned', by: u.id, from: st.target, to: target, carried: true });
       st.target = target;
       st.from = { x: st.from.x + dx, y: st.from.y + dy };
       if (st.area) st.area = st.area.map((q) => ({ x: q.x + dx, y: q.y + dy }));

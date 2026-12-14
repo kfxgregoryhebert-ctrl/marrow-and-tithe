@@ -973,8 +973,9 @@ export class BattleScene extends Phaser.Scene {
     const tx = this.cx(e.target.x), ty = this.cy(e.target.y) - 6;
     this.lastFrom = at;
     this.lastBlow = e.ability;
-    const ichor = ['slam', 'mend', 'toll', 'burst', 'takeChalk', 'flare'].includes(e.ability);
+    const ichor = e.power || ['slam', 'mend', 'toll', 'burst', 'takeChalk', 'flare'].includes(e.ability);
     if (ichor) this.flare(e.unit);
+    if (e.power) this.floatText(t.root.x, t.root.y - 34, 'Ichor burnt', '#f0b72f', 16);
     switch (e.ability) {
       case 'strike':
       case 'lash':
@@ -1147,8 +1148,9 @@ export class BattleScene extends Phaser.Scene {
         case 'strikeTurned': {
           // The blow is knocked aside: a spark slides from the old target to the new.
           const fx = this.cx(e.from.x), fy = this.cy(e.from.y) - 6;
-          this.floatText(fx, fy - 20, 'Turned', '#f0b72f');
-          await this.glob(e.from, e.to, C.ichor);
+          // Carried along by a push or a drag, the aim just slides with its striker.
+          if (!e.carried) this.floatText(fx, fy - 20, 'Turned', '#f0b72f');
+          await this.glob(e.from, e.to, e.carried ? C.threat : C.ichor);
           break;
         }
         case 'snuffed': {

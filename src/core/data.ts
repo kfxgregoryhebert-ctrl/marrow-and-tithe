@@ -4,6 +4,8 @@ import type { AbilityId, Elite, EnemyKind, NeutralKind, SquadKind, UnitKind } fr
 
 export const RULES = {
   actionsPerRound: 2,
+  /** Burning Ichor into a free ability: its cost in battle Ichor (and the Quieting it gives the user). */
+  empowerCost: 1,
   /** Of a unit's actions each round, only one may be an ability: move and act, act and move, or move twice. */
   oneAbilityPerRound: true,
   /** How far a melee striker follows a mark who stepped away before its strike lands (0: not at all). */
@@ -110,23 +112,25 @@ export interface AbilityDef {
   /** Ichor spent; 1 also adds 1 Quieting to the user. */
   ichor: 0 | 1;
   description: string;
+  /** A free ability's Ichor-burnt form: what spending 1 Ichor (and taking 1 Quieting) adds. */
+  empowered?: string;
 }
 
 export const ABILITIES: Record<AbilityId, AbilityDef> = {
-  strike: { name: 'Strike', ichor: 0, description: 'Adjacent enemy takes 2, or 3 if it was pushed or dragged this round.' },
-  shove: { name: 'Shove', ichor: 0, description: 'Push an adjacent enemy 1 tile; its strike moves with it. Into a pit, it falls.' },
+  strike: { name: 'Strike', ichor: 0, description: 'Adjacent enemy takes 2, or 3 if it was pushed or dragged this round.', empowered: 'Burn Ichor: takes 2 more.' },
+  shove: { name: 'Shove', ichor: 0, description: 'Push an adjacent enemy 1 tile; its strike moves with it. Into a pit, it falls.', empowered: 'Burn Ichor: pushed 2 tiles.' },
   slam: { name: 'Quake Slam', ichor: 1, description: 'Every adjacent enemy takes 2 and is pushed away. Target the Warden.' },
-  drain: { name: 'Drain', ichor: 0, description: 'Adjacent enemy takes 2; heal yourself 2.' },
+  drain: { name: 'Drain', ichor: 0, description: 'Adjacent enemy takes 2; heal yourself 2.', empowered: 'Burn Ichor: takes 1 more, and heal 2 more.' },
   mend: { name: 'Ichor Mend', ichor: 1, description: 'Ally within 3 tiles heals 5 and sheds 2 Dread.' },
-  hook: { name: 'Hook', ichor: 0, description: 'Enemy 2–4 tiles away in a line takes 1 and is dragged to you. Over a pit, it falls.' },
-  lash: { name: 'Lash', ichor: 0, description: 'Adjacent enemy takes 2.' },
+  hook: { name: 'Hook', ichor: 0, description: 'Enemy 2–4 tiles away in a line takes 1 and is dragged to you. Over a pit, it falls.', empowered: 'Burn Ichor: reaches 6 tiles and takes 1 more.' },
+  lash: { name: 'Lash', ichor: 0, description: 'Adjacent enemy takes 2.', empowered: 'Burn Ichor: takes 4.' },
   toll: { name: 'Blood Toll', ichor: 1, description: 'Enemy up to 4 tiles away in a line takes 4.' },
-  bolt: { name: 'Bolt', ichor: 0, description: 'Enemy 2–5 tiles away in a line takes 1 and is knocked back 1; its strike moves with it. Fires over people, not walls.' },
+  bolt: { name: 'Bolt', ichor: 0, description: 'Enemy 2–5 tiles away in a line takes 1 and is knocked back 1; its strike moves with it. Fires over people, not walls.', empowered: 'Burn Ichor: takes 1 more and is knocked back 2.' },
   burst: { name: 'Burst Shell', ichor: 1, description: 'Enemy 2–5 tiles away in a line takes 3; everyone next to it takes 1, friends too.' },
-  hush: { name: 'Hush', ichor: 0, description: 'Enemy within 2 tiles takes 1, loses its strike and cannot move next enemy turn. Not the heavy.' },
+  hush: { name: 'Hush', ichor: 0, description: 'Enemy within 2 tiles takes 1, loses its strike and cannot move next enemy turn. Not the heavy.', empowered: 'Burn Ichor: reaches 1 tile further and holds it two enemy turns.' },
   takeChalk: { name: 'Take the Chalk', ichor: 1, description: 'Ally within 3 tiles sheds up to 2 Quieting onto the Binder. She never takes enough to go past 3.' },
-  pole: { name: 'Lamp-Pole', ichor: 0, description: 'Enemy 1–2 tiles away in a line takes 2.' },
-  turn: { name: 'Turn the Blow', ichor: 0, description: 'An enemy strike within 4 tiles lands 1 tile further on. Into a wall or off the edge, it is lost.' },
+  pole: { name: 'Lamp-Pole', ichor: 0, description: 'Enemy 1–2 tiles away in a line takes 2.', empowered: 'Burn Ichor: takes 1 more and is pushed 1 tile away.' },
+  turn: { name: 'Turn the Blow', ichor: 0, description: 'An enemy strike within 4 tiles lands 1 tile further on. Into a wall or off the edge, it is lost.', empowered: 'Burn Ichor: the strike moves 1 tile further still.' },
   flare: { name: 'Flare', ichor: 1, description: 'Pick a tile within 4: enemies on it and next to it take 1 and lose their strikes; a dashed circle there is put out.' },
 };
 

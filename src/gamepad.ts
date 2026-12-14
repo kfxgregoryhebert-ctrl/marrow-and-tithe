@@ -4,9 +4,9 @@
 //   d-pad or left stick  aim over the board / move between buttons
 //   A  act on the aimed tile, press a button      B  back out (Esc)
 //   X  next squad member      LB  previous member  RB  next action (Move, then each ability)
-//   Y  show threats           Back  undo           Start  end the turn          Right stick click: details
+//   Y  show threats   LT  burn Ichor   Back  undo           Start  end the turn          Right stick click: details
 
-const BTN = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 8, start: 9, rs: 11, up: 12, down: 13, left: 14, right: 15 } as const;
+const BTN = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, back: 8, start: 9, rs: 11, up: 12, down: 13, left: 14, right: 15 } as const;
 type Dir = 'up' | 'down' | 'left' | 'right';
 const ARROW: Record<Dir, string> = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
 const FIRST_REPEAT = 320;
@@ -86,6 +86,7 @@ function pressed(b: number): void {
         }
       }
     } else if (b === BTN.y) key('t');
+    else if (b === BTN.lt) key('q');
     else if (b === BTN.back) key('z');
     else if (b === BTN.start) key('e');
     else if (b === BTN.rs) key('i');

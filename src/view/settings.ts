@@ -31,6 +31,7 @@ export const KEY_ROWS: [string, string][] = [
   ['T', 'Show every tile an enemy can strike next round'],
   ['I', 'Everything about the aimed unit'],
   ['Space or E', 'End the turn'],
+  ['Q', 'Burn Ichor into the next free ability'],
   ['?', 'This list'],
 ];
 
@@ -42,6 +43,7 @@ export const PAD_ROWS: [string, string][] = [
   ['X  /  LB', 'Next / previous squad member'],
   ['RB', 'Next action: Move, then each ability'],
   ['Y', 'Show threats'],
+  ['LT', 'Burn Ichor into the next free ability'],
   ['Back', 'Undo'],
   ['Start', 'End the turn'],
   ['Right stick (press)', 'Everything about the aimed unit'],

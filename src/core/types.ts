@@ -199,7 +199,7 @@ export type GameEvent =
   | { type: 'damage'; unit: number; amount: number; hpAfter: number }
   | { type: 'heal'; unit: number; amount: number; hpAfter: number }
   | { type: 'death'; unit: number; cause: DeathCause }
-  | { type: 'ability'; unit: number; ability: AbilityId; target: Pos }
+  | { type: 'ability'; unit: number; ability: AbilityId; target: Pos; power?: boolean }
   | { type: 'strikeLands'; by: number; target: Pos; hit: number | null; area?: Pos[] }
   | { type: 'strikeCancelled'; by: number }
   | { type: 'graze'; by: number; unit: number }
@@ -213,7 +213,7 @@ export type GameEvent =
   | { type: 'valve'; at: Pos; /** Shut from below because the Spasms cut it off from the squad. */ cutOff?: boolean }
   | { type: 'warded'; unit: number }
   | { type: 'hushed'; unit: number }
-  | { type: 'strikeTurned'; by: number; from: Pos; to: Pos }
+  | { type: 'strikeTurned'; by: number; from: Pos; to: Pos; carried?: boolean }
   | { type: 'snuffed'; at: Pos }
   | { type: 'ichorGain'; unit: number; amount: number }
   | { type: 'enemyMove'; unit: number; from: Pos; to: Pos }

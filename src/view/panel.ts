@@ -5,7 +5,7 @@ import { RANKS, UPGRADES } from '../core/growth';
 import { rankMark } from './ranks';
 import { ABILITIES, ELITE_HP, ELITES, ENEMIES, NEUTRALS, RULES, SQUAD, unitName } from '../core/data';
 import { bossOf, enemiesRemaining } from '../core/battle';
-import { abilityTargets, disengagers } from '../core/battle';
+import { abilityCost, abilityTargets, canEmpower, disengagers } from '../core/battle';
 import type { BattleState, EnemyKind, GameEvent, NeutralKind, Pos, SquadKind, Unit } from '../core/types';
 import { isHeavy } from '../core/effects';
 import type { Controller, Mode } from './controller';
@@ -19,14 +19,13 @@ export function bindPanel(ctl: Controller): void {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-unit]');
     if (b) ctl.select(Number(b.dataset.unit));
   });
-  $('quick').addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-mode]');
-    if (b && !b.disabled) ctl.setMode(b.dataset.mode as Mode);
-  });
-  $('acts').addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-mode]');
-    if (b && !b.disabled) ctl.setMode(b.dataset.mode as Mode);
-  });
+  for (const id of ['quick', 'acts'])
+    $(id).addEventListener('click', (e) => {
+      const p = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-power]');
+      if (p && !p.disabled) return ctl.togglePower();
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-mode]');
+      if (b && !b.disabled) ctl.setMode(b.dataset.mode as Mode);
+    });
   $('undo').addEventListener('click', () => ctl.undo());
   $('zone-btn').addEventListener('click', () => ctl.toggleZone());
   // Phones: the selected member's card, every action and the log open in a sheet.
@@ -58,6 +57,10 @@ export function bindPanel(ctl: Controller): void {
       e.preventDefault();
       void ctl.endTurn();
     } else if (k === 'z') ctl.undo();
+    else if (k === 'q') {
+      const p = document.querySelector<HTMLButtonElement>('#acts [data-power]');
+      if (p && !p.disabled) ctl.togglePower();
+    }
     else if (k === 't') ctl.toggleZone();
     else if (k === 'escape') {
       document.body.classList.remove('info-open');
@@ -300,14 +303,22 @@ function render(ctl: Controller): void {
     let html = `<button type="button" class="act ${ctl.mode === 'move' ? 'on' : ''}" data-mode="move" aria-pressed="${ctl.mode === 'move'}" ${off ? 'disabled' : ''}><b>${abilityIcon('move')}Move</b><span class="cost">1 action<kbd>A</kbd></span><span class="desc">Up to ${Math.max(1, def.move + (u.mods?.move ?? 0))} tiles. Gold squares show where.${grazers.length ? ` <span class="warn">Next to ${grazers.length > 1 ? `${grazers.length} enemies` : nameOf(ctl, s, grazers[0].id)}: walking away costs ${grazers.length * RULES.disengageDamage} HP.</span>` : ''}</span></button>`;
     // The same choices as compact chips for the phone's pinned bar.
     let quick = `<button type="button" class="chip ${ctl.mode === 'move' ? 'on' : ''}" data-mode="move" aria-pressed="${ctl.mode === 'move'}" ${off ? 'disabled' : ''}>${abilityIcon('move')}Move</button>`;
+    // Burning Ichor into the next free ability.
+    const pw = ctl.power;
+    const canBurn = playing && !off && !(u.acted && RULES.oneAbilityPerRound) && s.ichor >= RULES.empowerCost && def.abilities.some((id) => canEmpower(id));
+    const burnChalks = u.quieting >= RULES.maxQuieting - 1;
+    html = `<button type="button" class="act burn ${pw ? 'on' : ''}" data-power aria-pressed="${pw}" ${canBurn || pw ? '' : 'disabled'}><b>${abilityIcon('burn')}Burn Ichor${pw ? ': on' : ''}</b><span class="cost ich">+${RULES.empowerCost} Ichor, +1 Quieting<kbd>Q</kbd></span><span class="desc">${pw ? 'The next free ability below is burnt: read its gold line. Press again to take it back.' : 'Burn Ichor into a free ability: it hits harder or reaches further.'}${burnChalks ? ' <span class="warn">Burning it turns them to chalk.</span>' : ''}${s.ichor < RULES.empowerCost ? ' No Ichor left.' : ''}</span></button>` + html;
+    quick = `<button type="button" class="chip ich burn ${pw ? 'on' : ''}" data-power aria-pressed="${pw}" title="Burn Ichor into the next free ability (Q)" ${canBurn || pw ? '' : 'disabled'}>${abilityIcon('burn')}Burn</button>` + quick;
     for (const [i, id] of def.abilities.entries()) {
       const a = ABILITIES[id];
-      const noIchor = a.ichor > s.ichor;
+      const burnt = pw && canEmpower(id);
+      const noIchor = abilityCost(id, burnt) > s.ichor;
       const acted = !off && !!u.acted && RULES.oneAbilityPerRound;
-      const none = !off && !acted && !noIchor && abilityTargets(s, u.id, id).length === 0;
-      const chalks = !!a.ichor && u.quieting >= RULES.maxQuieting - 1;
-      quick += `<button type="button" class="chip ${a.ichor ? 'ich' : ''} ${chalks ? 'chalks' : ''} ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" aria-pressed="${ctl.mode === id}" title="${esc(a.description)}${a.ichor ? ' Costs 1 Ichor and gives the user 1 Quieting.' : ''}" ${off || acted || none || noIchor ? 'disabled' : ''}>${abilityIcon(id)}${a.name}</button>`;
-      html += `<button type="button" class="act ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" aria-pressed="${ctl.mode === id}" ${off || acted || none || noIchor ? 'disabled' : ''}><b>${abilityIcon(id)}${a.name}</b><span class="cost ${a.ichor ? 'ich' : ''}">1 action${a.ichor ? ' + 1 Ichor, +1 Quieting' : ''}<kbd>${KEYS[i + 1]?.toUpperCase() ?? ''}</kbd></span><span class="desc">${a.description}${(u.upgrades ?? []).filter((k) => UPGRADES[k].ability === id).map((k) => ` <span class="up">${UPGRADES[k].name}: ${UPGRADES[k].effect}</span>`).join('')}${chalks ? ' <span class="warn">Using it turns them to chalk.</span>' : ''}${acted ? ' Already used an ability this round.' : ''}${none ? ' No target in reach.' : ''}${noIchor ? ' No Ichor left.' : ''}</span></button>`;
+      const noForm = pw && !canEmpower(id);
+      const none = !off && !acted && !noIchor && !noForm && abilityTargets(s, u.id, id, burnt).length === 0;
+      const chalks = (!!a.ichor || burnt) && u.quieting >= RULES.maxQuieting - 1;
+      quick += `<button type="button" class="chip ${a.ichor ? 'ich' : ''} ${chalks ? 'chalks' : ''} ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" aria-pressed="${ctl.mode === id}" title="${esc(a.description)}${a.ichor ? ' Costs 1 Ichor and gives the user 1 Quieting.' : ''}" ${off || acted || none || noIchor || noForm ? 'disabled' : ''}>${abilityIcon(id)}${a.name}</button>`;
+      html += `<button type="button" class="act ${ctl.mode === id ? 'on' : ''}" data-mode="${id}" aria-pressed="${ctl.mode === id}" ${off || acted || none || noIchor || noForm ? 'disabled' : ''}><b>${abilityIcon(id)}${a.name}</b><span class="cost ${a.ichor || burnt ? 'ich' : ''}">1 action${a.ichor || burnt ? ` + ${abilityCost(id, burnt)} Ichor, +1 Quieting` : ''}<kbd>${KEYS[i + 1]?.toUpperCase() ?? ''}</kbd></span><span class="desc">${a.description}${burnt ? ` <span class="burnt">${esc(a.empowered!)}</span>` : ''}${noForm ? ' Has no burnt form: it already runs on Ichor.' : ''}${(u.upgrades ?? []).filter((k) => UPGRADES[k].ability === id).map((k) => ` <span class="up">${UPGRADES[k].name}: ${UPGRADES[k].effect}</span>`).join('')}${chalks ? ' <span class="warn">Using it turns them to chalk.</span>' : ''}${acted ? ' Already used an ability this round.' : ''}${none ? ' No target in reach.' : ''}${noIchor ? ' No Ichor left.' : ''}</span></button>`;
     }
     const done = playing && ctl.ready().length === 0;
     $('acts').innerHTML = (done ? '<p class="hint">Everyone has acted this round. End the turn.</p>' : '') + html;

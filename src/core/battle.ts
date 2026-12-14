@@ -90,18 +90,28 @@ export function moveTargets(s: BattleState, unitId: number): Pos[] {
   return canAct(s, u) ? reachable(s, u) : [];
 }
 
-export function abilityTargets(s: BattleState, unitId: number, ability: AbilityId): Pos[] {
+/** What using this ability costs in battle Ichor: its own price, or the price of burning Ichor into a free one. */
+export function abilityCost(ability: AbilityId, power = false): number {
+  return ABILITIES[ability].ichor + (power ? RULES.empowerCost : 0);
+}
+
+/** Whether this ability has an Ichor-burnt form. */
+export const canEmpower = (ability: AbilityId) => !!ABILITIES[ability].empowered;
+
+/** Tiles this ability can be used on; `power` asks for its Ichor-burnt form (none if it has none). */
+export function abilityTargets(s: BattleState, unitId: number, ability: AbilityId, power = false): Pos[] {
   const u = unitById(s, unitId);
   if (!canAct(s, u) || (u.acted && RULES.oneAbilityPerRound)) return [];
   if (!(SQUAD[u.kind as SquadKind]?.abilities as AbilityId[] | undefined)?.includes(ability)) return [];
-  if (ABILITIES[ability].ichor > s.ichor) return [];
-  return ABILITY_IMPL[ability].targets(s, u);
+  if (power && !canEmpower(ability)) return [];
+  if (abilityCost(ability, power) > s.ichor) return [];
+  return ABILITY_IMPL[ability].targets(s, u, power);
 }
 
 /** What an ability would do, worked out on a copy of the battle: the events, and the battle after. Exact, since randomness is part of the copy. */
-export function forecastAbility(s: BattleState, unitId: number, ability: AbilityId, target: Pos): { events: GameEvent[]; after: BattleState } | null {
+export function forecastAbility(s: BattleState, unitId: number, ability: AbilityId, target: Pos, power = false): { events: GameEvent[]; after: BattleState } | null {
   const after = cloneState(s);
-  const events = performAbility(after, unitId, ability, target);
+  const events = performAbility(after, unitId, ability, target, power);
   return events.length ? { events, after } : null;
 }
 
@@ -150,13 +160,13 @@ export function performMove(s: BattleState, unitId: number, to: Pos): GameEvent[
   return c.events;
 }
 
-export function performAbility(s: BattleState, unitId: number, ability: AbilityId, target: Pos): GameEvent[] {
+export function performAbility(s: BattleState, unitId: number, ability: AbilityId, target: Pos, power = false): GameEvent[] {
   const u = unitById(s, unitId);
-  if (!canAct(s, u) || !hasPos(abilityTargets(s, unitId, ability), target)) return [];
-  const c: Ctx = { s, events: [{ type: 'ability', unit: u.id, ability, target }] };
+  if (!canAct(s, u) || !hasPos(abilityTargets(s, unitId, ability, power), target)) return [];
+  const c: Ctx = { s, events: [{ type: 'ability', unit: u.id, ability, target, ...(power ? { power: true } : {}) }], power };
   u.ap--;
   u.acted = true;
-  const cost = ABILITIES[ability].ichor;
+  const cost = abilityCost(ability, power);
   s.ichor -= cost;
   const before = living(s, 'enemy').length;
   ABILITY_IMPL[ability].apply(c, u, target);

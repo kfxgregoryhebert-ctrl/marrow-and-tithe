@@ -61,6 +61,8 @@ export const CAMPAIGN = {
   /** Chance that something happens at the gate on coming back from a battle, and the battles between two. */
   gateEventChance: 0.35,
   gateEventGap: 2,
+  /** Unspent battle Ichor brought home after a won battle: 1 company Ichor for every this many left. */
+  bottleEvery: 2,
   /** Striking a member from the Ledger: their debt goes back on the Church's rolls, and this much lands on yours. */
   strikeDebt: 20,
   /** Added to that for each rank they reached (Blooded, Hardened): the Church knows what they were worth. */
@@ -161,7 +163,8 @@ export interface Report {
   back: { name: string; kind: SquadKind; hp: number; maxHp: number; dread: number }[];
   /** Protected people lost. */
   lost: string[];
-  pay: { base: number; bonus: number; docked: number; total: number };
+  /** `bottled`: battle Ichor left unspent and brought home (counted in `total`). */
+  pay: { base: number; bonus: number; docked: number; total: number; bottled?: number };
   debt: { before: number; paid: number; interest: number; extra: number; after: number };
   ichor: { before: number; after: number };
   /** Everything the Ledger gained from the battle, oldest first. */
@@ -1331,8 +1334,14 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
     report.debt.extra = CAMPAIGN.optionalInterest;
     log(c, `Work done: ${contract.title.toLowerCase()} for the ${FACTION_NAMES[contract.giver]}. +${reward} Ichor; the time cost ${CAMPAIGN.optionalInterest} marks in interest.`);
   }
-  c.ichor += reward;
-  report.pay.total = reward;
+  // Battle Ichor left unspent is bottled and brought home: 1 for every CAMPAIGN.bottleEvery left in the pool.
+  const bottled = Math.floor(Math.max(0, b.ichor) / CAMPAIGN.bottleEvery);
+  if (bottled > 0) {
+    report.pay.bottled = bottled;
+    log(c, `${b.ichor} Ichor left unspent in the fight is bottled and brought home: +${bottled}.`);
+  }
+  c.ichor += reward + bottled;
+  report.pay.total = reward + bottled;
   report.debt.paid = debtPaid(c);
   report.debt.interest = battleInterest(c);
   if (!c.debtHistory?.length) c.debtHistory = [{ day: c.day - 2, debt: debtBefore, why: 'Before' }];

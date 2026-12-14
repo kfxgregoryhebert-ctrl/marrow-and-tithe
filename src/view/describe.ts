@@ -59,7 +59,7 @@ export function describe(e: GameEvent, s: BattleState, names: Record<number, str
     case 'hushed':
       return `${name(e.unit)} is hushed: it cannot move next enemy turn.`;
     case 'strikeTurned':
-      return `${name(e.by)}'s strike is turned aside, one tile further on.`;
+      return e.carried ? `${name(e.by)}'s strike moves with it.` : `${name(e.by)}'s strike is turned aside, one tile further on.`;
     case 'snuffed':
       return 'The Flare puts out a dashed circle: nothing claws up there.';
     case 'warded':

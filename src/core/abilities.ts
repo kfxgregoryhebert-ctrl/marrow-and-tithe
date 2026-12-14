@@ -78,9 +78,13 @@ const light = (u: Unit, p: Pos): Pos[] =>
 const away = (from: Unit, target: Unit) => [Math.sign(target.x - from.x), Math.sign(target.y - from.y)] as const;
 
 interface AbilityImpl {
-  targets(s: BattleState, u: Unit): Pos[];
+  /** `power`: the Ichor-burnt form, which may reach further. */
+  targets(s: BattleState, u: Unit, power?: boolean): Pos[];
   apply(c: Ctx, u: Unit, target: Pos): void;
 }
+
+/** Extra from burning Ichor into a free ability: `n` when empowered, else 0. */
+const more = (c: Ctx, n: number) => (c.power ? n : 0);
 
 export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
   strike: {
@@ -88,7 +92,7 @@ export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
     // 2, or 3 with Heavy Hands; 1 more on an enemy that was pushed or dragged this round (a set-up blow).
     apply: (c, u, p) => {
       const e = unitAt(c.s, p);
-      hit(c, u, p, (has(u, 'heavyHands') ? 3 : 2) + (e?.movedRound === c.s.round ? 1 : 0));
+      hit(c, u, p, (has(u, 'heavyHands') ? 3 : 2) + (e?.movedRound === c.s.round ? 1 : 0) + more(c, 2), c.power);
     },
   },
   shove: {
@@ -97,7 +101,11 @@ export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
       const t = unitAt(c.s, p);
       if (!t) return;
       if (has(u, 'hardShove')) hit(c, u, p, 1);
-      if (!t.dead) push(c, t, ...away(u, t));
+      const [dx, dy] = away(u, t);
+      const was = { x: t.x, y: t.y };
+      if (!t.dead) push(c, t, dx, dy);
+      // Burnt Ichor throws it a second tile, if the first one moved it.
+      if (c.power && !t.dead && !samePos(t, was)) push(c, t, dx, dy);
     },
   },
   slam: {
@@ -116,8 +124,8 @@ export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
   drain: {
     targets: adjacentEnemies,
     apply: (c, u, p) => {
-      hit(c, u, p, has(u, 'bloodletter') ? 3 : 2);
-      heal(c, u, RULES.drainHeal + (has(u, 'deepDrain') ? 1 : 0));
+      hit(c, u, p, (has(u, 'bloodletter') ? 3 : 2) + more(c, 1), c.power);
+      heal(c, u, RULES.drainHeal + (has(u, 'deepDrain') ? 1 : 0) + more(c, 2));
     },
   },
   mend: {
@@ -130,17 +138,17 @@ export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
     },
   },
   hook: {
-    targets: (s, u) => lineTargets(s, u, 2, has(u, 'longHook') ? 5 : 4),
+    targets: (s, u, power) => lineTargets(s, u, 2, power ? 6 : has(u, 'longHook') ? 5 : 4),
     apply: (c, u, p) => {
       const t = unitAt(c.s, p);
       if (!t) return;
-      hit(c, u, p, has(u, 'sharpHook') ? 2 : 1);
+      hit(c, u, p, (has(u, 'sharpHook') ? 2 : 1) + more(c, 1), c.power);
       if (!t.dead) drag(c, t, u);
     },
   },
   lash: {
     targets: adjacentEnemies,
-    apply: (c, u, p) => hit(c, u, p, 2),
+    apply: (c, u, p) => hit(c, u, p, 2 + more(c, 2), c.power),
   },
   toll: {
     targets: (s, u) => lineTargets(s, u, 1, has(u, 'longToll') ? 5 : 4),
@@ -151,8 +159,12 @@ export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
     apply: (c, u, p) => {
       const t = unitAt(c.s, p);
       if (!t) return;
-      hit(c, u, p, has(u, 'heavyBolt') ? 2 : 1);
-      if (!t.dead) push(c, t, ...away(u, t));
+      hit(c, u, p, (has(u, 'heavyBolt') ? 2 : 1) + more(c, 1), c.power);
+      const [dx, dy] = away(u, t);
+      const was = { x: t.x, y: t.y };
+      if (!t.dead) push(c, t, dx, dy);
+      // Burnt Ichor throws it a second tile, if the first one moved it.
+      if (c.power && !t.dead && !samePos(t, was)) push(c, t, dx, dy);
     },
   },
   burst: {
@@ -167,14 +179,14 @@ export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
     },
   },
   hush: {
-    targets: (s, u) => living(s, 'enemy').filter((e) => dist(e, u) <= (has(u, 'farHush') ? 3 : 2) && !isHeavy(e)).map((e) => ({ x: e.x, y: e.y })),
+    targets: (s, u, power) => living(s, 'enemy').filter((e) => dist(e, u) <= (has(u, 'farHush') ? 3 : 2) + (power ? 1 : 0) && !isHeavy(e)).map((e) => ({ x: e.x, y: e.y })),
     apply: (c, u, p) => {
       const e = unitAt(c.s, p);
       if (!e) return;
-      hit(c, u, p, has(u, 'sharpHush') ? 2 : 1);
+      hit(c, u, p, has(u, 'sharpHush') ? 2 : 1, c.power);
       if (e.dead) return;
       cancelStrike(c, e);
-      e.hushed = has(u, 'deepHush') ? 2 : 1;
+      e.hushed = has(u, 'deepHush') || c.power ? 2 : 1;
       c.events.push({ type: 'hushed', unit: e.id });
     },
   },
@@ -191,7 +203,11 @@ export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
   },
   pole: {
     targets: (s, u) => lineTargets(s, u, 1, 2),
-    apply: (c, u, p) => hit(c, u, p, has(u, 'hotPole') ? 3 : 2),
+    apply: (c, u, p) => {
+      const t = unitAt(c.s, p);
+      hit(c, u, p, (has(u, 'hotPole') ? 3 : 2) + more(c, 1), c.power);
+      if (c.power && t && !t.dead) push(c, t, ...away(u, t));
+    },
   },
   turn: {
     targets: (s, u) =>
@@ -205,7 +221,7 @@ export const ABILITY_IMPL: Record<AbilityId, AbilityImpl> = {
       if (!e || !st) return;
       const d = strikeHeading(st.from, st.target);
       // A Hardened Lamplighter turns it two tiles; a wall or the edge on the way still loses it.
-      const steps = has(u, 'hardTurn') ? 2 : 1;
+      const steps = (has(u, 'hardTurn') ? 2 : 1) + more(c, 1);
       let to = st.target;
       for (let i = 0; i < steps; i++) {
         to = { x: to.x + d.x, y: to.y + d.y };

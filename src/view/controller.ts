@@ -87,10 +87,20 @@ export class Controller {
     return this.history.length > 0 && this.state.phase === 'player' && !this.busy;
   }
 
+  /** Burn Ichor into the next ability (its empowered form). Cleared once used, or when someone else is picked. */
+  power = false;
+
+  togglePower() {
+    if (this.busy) return;
+    this.power = !this.power;
+    this.disarm();
+    this.changed();
+  }
+
   highlights(): Highlights {
-    const tiles = this.selected === null || this.busy ? [] : this.mode === 'move' ? moveTargets(this.state, this.selected) : this.mode ? abilityTargets(this.state, this.selected, this.mode) : [];
+    const tiles = this.selected === null || this.busy ? [] : this.mode === 'move' ? moveTargets(this.state, this.selected) : this.mode ? abilityTargets(this.state, this.selected, this.mode, this.power) : [];
     const aimed = this.aim && tiles.some((t) => samePos(t, this.aim!)) ? this.aim : null;
-    const forecast = aimed && this.mode && this.mode !== 'move' && this.selected !== null ? forecastAbility(this.state, this.selected, this.mode, aimed) : null;
+    const forecast = aimed && this.mode && this.mode !== 'move' && this.selected !== null ? forecastAbility(this.state, this.selected, this.mode, aimed, this.power) : null;
     const zone = this.showZone && !this.busy && this.state.phase === 'player' ? dangerZone(cloneState(this.state)) : null;
     const follow = this.mode === 'move' && this.selected !== null ? this.state.strikes.filter((st) => st.mark === this.selected).flatMap((st) => followTiles(this.state, st)) : [];
     return { tiles, kind: this.mode === 'move' ? 'move' : this.mode ? 'target' : null, selected: this.selected, aim: aimed, forecast, zone, cursor: this.busy ? null : this.cursor, follow };
@@ -145,6 +155,7 @@ export class Controller {
     if (!u || u.dead || u.side !== 'squad' || this.busy) return;
     this.selected = id;
     this.mode = u.ap > 0 ? 'move' : null;
+    this.power = false;
     this.disarm();
     this.changed();
   }
@@ -227,7 +238,8 @@ export class Controller {
       paths.set(id, pathTo(this.state, unitById(this.state, id)!, p));
       events = performMove(this.state, id, p);
     } else {
-      events = performAbility(this.state, id, this.mode as AbilityId, p);
+      events = performAbility(this.state, id, this.mode as AbilityId, p, this.power);
+      if (events.length) this.power = false;
     }
     if (!events.length) return;
     this.onAction(this.mode === 'move' ? 'move' : 'ability');

@@ -4,7 +4,7 @@
 // Run with: npx vite-node scripts/bot.ts [games]
 import { UPGRADES } from '../src/core/growth';
 import { EVENTS, GATE_EVENTS, STORY, type StoryId } from '../src/core/act1';
-import { barrelsLeft, objectiveInReach, abilityTargets, cloneState, createBattle, endTurn, moveTargets, performAbility, performMove } from '../src/core/battle';
+import { abilityCost, canEmpower, barrelsLeft, objectiveInReach, abilityTargets, cloneState, createBattle, endTurn, moveTargets, performAbility, performMove } from '../src/core/battle';
 import { dist, living } from '../src/core/board';
 import {
   choose,
@@ -117,7 +117,7 @@ function stepsToRow(s: BattleState, from: { x: number; y: number }, row: number)
 
 type Plan = ((s: BattleState) => void) & { acts?: Act[] };
 /** One player action, so a battle the bot plays can be replayed elsewhere (the browser walk-through). */
-export type Act = { unit: number; kind: 'move'; to: Pos } | { unit: number; kind: 'ability'; ability: AbilityId; at: Pos } | { kind: 'end' };
+export type Act = { unit: number; kind: 'move'; to: Pos } | { unit: number; kind: 'ability'; ability: AbilityId; at: Pos; power?: boolean } | { kind: 'end' };
 
 /** BOT_NOICHOR=1: a squad that never spends Ichor, to see how far the free kit alone goes. */
 const NO_ICHOR = !!process.env.BOT_NOICHOR;
@@ -143,18 +143,21 @@ function bestAction(s: BattleState, collect?: (p: Plan) => void): { plan: Plan; 
     // Like a careful player, never spend the Ichor that would turn someone to chalk.
     const abilities = (SQUAD[u.kind as SquadKind].abilities as AbilityId[]).filter((a) => !(ABILITIES[a].ichor && (NO_ICHOR || u.quieting >= RULES.maxQuieting - 1)));
     const tag = (plan: Plan, acts: Act[]) => Object.assign(plan, { acts });
-    for (const a of abilities) for (const p of abilityTargets(s, u.id, a)) consider(tag((t) => performAbility(t, u.id, a, p), [{ unit: u.id, kind: 'ability', ability: a, at: p }]));
+    // Each ability as it is, and burnt with Ichor where it has that form (unless the bot keeps off Ichor).
+    const forms = (a: AbilityId) => (canEmpower(a) && !NO_ICHOR && u.quieting < RULES.maxQuieting - 1 ? [false, true] : [false]);
+    for (const a of abilities) for (const pw of forms(a)) for (const p of abilityTargets(s, u.id, a, pw)) consider(tag((t) => performAbility(t, u.id, a, p, pw), [{ unit: u.id, kind: 'ability', ability: a, at: p, power: pw }]));
     for (const to of moveTargets(s, u.id)) {
       consider(tag((t) => performMove(t, u.id, to), [{ unit: u.id, kind: 'move', to }]));
       if (u.ap < 2) continue;
       const after = cloneState(s);
       performMove(after, u.id, to);
       for (const a of abilities)
-        for (const p of abilityTargets(after, u.id, a))
-          consider(tag((t) => {
-            performMove(t, u.id, to);
-            performAbility(t, u.id, a, p);
-          }, [{ unit: u.id, kind: 'move', to }, { unit: u.id, kind: 'ability', ability: a, at: p }]));
+        for (const pw of forms(a))
+          for (const p of abilityTargets(after, u.id, a, pw))
+            consider(tag((t) => {
+              performMove(t, u.id, to);
+              performAbility(t, u.id, a, p, pw);
+            }, [{ unit: u.id, kind: 'move', to }, { unit: u.id, kind: 'ability', ability: a, at: p, power: pw }]));
     }
   }
   return best;
@@ -165,7 +168,7 @@ function apply(s: BattleState, acts: Act[]): void {
   for (const a of acts) {
     if (s.phase !== 'player') return;
     if (a.kind === 'move') performMove(s, a.unit, a.to);
-    else if (a.kind === 'ability') performAbility(s, a.unit, a.ability, a.at);
+    else if (a.kind === 'ability') performAbility(s, a.unit, a.ability, a.at, a.power);
   }
 }
 
@@ -224,7 +227,7 @@ export function playBattle(s: BattleState, maxRounds = 30, log?: Act[]): number 
   while (s.phase === 'player' && s.round <= maxRounds) {
     if (process.env.BOT_PLAN) {
       const acts = planTurn(s);
-      for (const a of acts) if (a.kind === 'ability') ICHOR_SPENT.n += ABILITIES[a.ability].ichor;
+      for (const a of acts) if (a.kind === 'ability') ICHOR_SPENT.n += abilityCost(a.ability, a.power);
       apply(s, acts);
       log?.push(...acts);
     } else for (let guard = 0; guard < 20; guard++) {
@@ -232,7 +235,7 @@ export function playBattle(s: BattleState, maxRounds = 30, log?: Act[]): number 
       const b = bestAction(s);
       if (!b || b.value <= now) break;
       b.plan(s);
-      for (const a of b.plan.acts ?? []) if (a.kind === 'ability') ICHOR_SPENT.n += ABILITIES[a.ability].ichor;
+      for (const a of b.plan.acts ?? []) if (a.kind === 'ability') ICHOR_SPENT.n += abilityCost(a.ability, a.power);
       if (log) log.push(...(b.plan.acts ?? []));
       if (s.phase !== 'player') break;
     }
