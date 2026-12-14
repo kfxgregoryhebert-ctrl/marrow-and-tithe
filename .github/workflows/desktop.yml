@@ -1,5 +1,5 @@
 # Builds the desktop game for Windows, macOS and Linux and attaches the installers to a draft release.
-# Run it from the Actions tab (Run workflow). Add `--features steam` to the args for a Steam build.
+# Run it from the Actions tab (Run workflow). tauri-action calls `npm run tauri build`, hence that script. Add `--features steam` to the args for a Steam build.
 name: Desktop builds
 
 on:
@@ -26,8 +26,8 @@ jobs:
             args: ''
     runs-on: ${{ matrix.platform }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
