@@ -62,6 +62,40 @@ const DRAW: Record<UnitKind, Draw> = {
     g.fillCircle(s(20), s(18), s(13)).strokeCircle(s(20), s(18), s(13));
     g.fillStyle(BRUISE_DARK).fillCircle(s(15), s(18), s(3.5)).fillCircle(s(25), s(18), s(3.5));
   },
+  hound: (g) => {
+    // A long low hound of bruised flesh, a bone skull reaching forward.
+    g.fillStyle(BRUISE).lineStyle(s(2), BRUISE_DARK).fillEllipse(s(17), s(23), s(24), s(12)).strokeEllipse(s(17), s(23), s(24), s(12));
+    g.fillStyle(BONE).fillEllipse(s(31), s(18), s(11), s(8)).strokeEllipse(s(31), s(18), s(11), s(8));
+    g.lineStyle(s(2.5), BRUISE_DARK).lineBetween(s(9), s(27), s(7), s(36)).lineBetween(s(25), s(27), s(27), s(36));
+    g.fillStyle(ICHOR).fillCircle(s(31), s(16.5), s(1.6));
+  },
+  ringer: (g) => {
+    // A great iron bell under a rust yoke.
+    g.lineStyle(s(3), RUST).lineBetween(s(8), s(7), s(32), s(7));
+    g.fillStyle(0x8e8c84).lineStyle(s(2), DARK);
+    const bell = pts(14, 10, 26, 10, 29, 28, 33, 32, 7, 32, 11, 28);
+    g.fillPoints(bell, true).strokePoints(bell, true);
+    g.fillStyle(DARK).fillCircle(s(20), s(34), s(2.5));
+    g.lineStyle(s(1.5), CHALK, 0.8).strokeCircle(s(20), s(22), s(18));
+  },
+  knife: (g) => {
+    // A dark hood and a bright blade, a pouch of stolen gold.
+    g.fillStyle(0x4a3326).lineStyle(s(2), DARK);
+    const hood = pts(20, 5, 31, 34, 9, 34);
+    g.fillPoints(hood, true).strokePoints(hood, true);
+    g.fillStyle(0xc99f7f).fillEllipse(s(20), s(16), s(7), s(8));
+    g.lineStyle(s(2.5), 0xe8e6de).lineBetween(s(27), s(28), s(35), s(18));
+    g.fillStyle(ICHOR).fillCircle(s(9), s(30), s(3.5));
+  },
+  scab: (g) => {
+    g.fillStyle(BRUISE).lineStyle(s(2), BRUISE_DARK).fillEllipse(s(20), s(24), s(30), s(24)).strokeEllipse(s(20), s(24), s(30), s(24));
+    g.fillStyle(RUST).fillEllipse(s(14), s(20), s(8), s(5)).fillEllipse(s(25), s(18), s(8), s(5)).fillEllipse(s(21), s(29), s(9), s(5));
+    g.fillStyle(ICHOR).fillCircle(s(19), s(23), s(1.5));
+  },
+  scabling: (g) => {
+    g.fillStyle(BRUISE).lineStyle(s(2), BRUISE_DARK).fillEllipse(s(20), s(28), s(18), s(14)).strokeEllipse(s(20), s(28), s(18), s(14));
+    g.fillStyle(RUST).fillEllipse(s(17), s(26), s(6), s(4)).fillEllipse(s(24), s(30), s(5), s(3));
+  },
   spitter: (g) => {
     g.fillStyle(BRUISE).lineStyle(s(2), BRUISE_DARK).fillEllipse(s(20), s(21), s(30), s(26)).strokeEllipse(s(20), s(21), s(30), s(26));
     g.fillStyle(BRUISE_DARK).fillEllipse(s(20), s(23), s(16), s(12));

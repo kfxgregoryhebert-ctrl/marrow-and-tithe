@@ -1,12 +1,13 @@
 import { objectiveInReach, abilityTargets, createBattle, forecastAbility, endTurn, moveTargets, performAbility, performMove, type Scenario } from '../src/core/battle';
 import { living, reachable, unitAt } from '../src/core/board';
 import { RULES } from '../src/core/data';
-import { dangerZone, planEnemies, strikeTargetsFrom } from '../src/core/enemyAI';
+import { dangerZone, planEnemies, strikePower, strikeTargetsFrom } from '../src/core/enemyAI';
+import { damage, type Ctx } from '../src/core/effects';
 import { DEFAULT_SEED, RIB_HOLLOW } from '../src/core/scenarios';
 import type { BattleState, EnemyKind, SquadKind, Unit , UpgradeId } from '../src/core/types';
 
 const SQUAD_CH: Record<string, SquadKind> = { W: 'warden', L: 'leech', T: 'tithe', G: 'gunner', B: 'binder', A: 'lamplighter' };
-const ENEMY_CH: Record<string, EnemyKind> = { H: 'husk', S: 'spitter', P: 'penitent', I: 'inquisitor', K: 'pikeman', C: 'chanter', M: 'chalkMother' };
+const ENEMY_CH: Record<string, EnemyKind> = { H: 'husk', S: 'spitter', P: 'penitent', I: 'inquisitor', K: 'pikeman', C: 'chanter', M: 'chalkMother', D: 'hound', R: 'ringer', X: 'knife', Y: 'scab' };
 
 /** Build a scenario from a picture: . floor, # wall, O pit, W/L/T squad, H/S/P/I enemies. */
 function scenario(rows: string[], spawnRounds: number[] = []): Scenario {
@@ -870,5 +871,93 @@ describe('what the end of a battle remembers', () => {
     // The roll call counts who killed what.
     expect(w.kills).toBe(1);
     expect(h.diedRound).toBe(1);
+  });
+});
+
+describe('the new enemies', () => {
+  it('a Marrow Hound goes for whoever stands alone', () => {
+    // Two targets the same distance off: the Warden beside the Leech, the Tithe-Collector on her own.
+    const s = battle(['WL...T', '......', '...D..']);
+    planEnemies({ s, events: [] });
+    const t = first(s, 'tithe');
+    expect(s.strikes[0].target).toEqual({ x: t.x, y: t.y });
+  });
+
+  it("a Bell-Ringer's toll pushes everyone within reach a step away from it, into a pit if there is one", () => {
+    const s = battle(['......', '.W.R.L', 'O.....']);
+    const w = first(s, 'warden'), l = first(s, 'leech');
+    planEnemies({ s, events: [] });
+    // The Ringer plans a toll, not a blow. Put it back where it stood and let it ring.
+    expect(s.strikes[0].damage).toBe(0);
+    const r = first(s, 'ringer');
+    [r.x, r.y] = [3, 1];
+    s.strikes = [{ by: r.id, from: { x: r.x, y: r.y }, target: { x: r.x, y: r.y }, damage: 0, quieting: 0 }];
+    const ev = endTurn(s);
+    expect(ev.some((e) => e.type === 'tolled')).toBe(true);
+    expect([w.x, w.y]).toEqual([0, 1]);
+    expect([l.x, l.y]).toEqual([5, 1]);
+  });
+
+  it('a toll can push someone into the Wound', () => {
+    const s = battle(['......', 'OW.R..', '......']);
+    const w = first(s, 'warden'), r = first(s, 'ringer');
+    s.strikes = [{ by: r.id, from: { x: r.x, y: r.y }, target: { x: r.x, y: r.y }, damage: 0, quieting: 0 }];
+    endTurn(s);
+    expect(w.dead).toBe(true);
+    expect(w.deathCause).toBe('fell');
+  });
+
+  it('a Gutter Knife steals Ichor with its hit, and it bleeds back when the Knife dies', () => {
+    const s = battle(['W.....', 'X.....', '......']);
+    const w = first(s, 'warden'), x = first(s, 'knife');
+    const before = s.ichor;
+    s.strikes = [{ by: x.id, from: { x: x.x, y: x.y }, target: { x: w.x, y: w.y }, damage: 1, quieting: 0 }];
+    endTurn(s);
+    expect(s.ichor).toBe(before - 1);
+    expect(x.stolen).toBe(1);
+    const c: Ctx = { s, events: [] };
+    damage(c, x, 99);
+    // Its stolen Ichor, plus the Ichor every kill bleeds.
+    expect(s.ichor).toBe(Math.min(RULES.ichorPool, before - 1 + 1 + RULES.ichorPerKill));
+  });
+
+  it('a Scab cut down splits into two Scablings; one that falls is just gone', () => {
+    const s = battle(['W.....', '..Y...', '......']);
+    const c: Ctx = { s, events: [] };
+    damage(c, first(s, 'scab'), 99);
+    expect(living(s, 'enemy').map((u) => u.kind)).toEqual(['scabling', 'scabling']);
+    expect(c.events.some((e) => e.type === 'split')).toBe(true);
+    const s2 = battle(['W.....', '..Y...', '......']);
+    const y = first(s2, 'scab');
+    s2.tiles[1][3] = 'pit';
+    performMove(s2, first(s2, 'warden').id, { x: 1, y: 1 });
+    performAbility(s2, first(s2, 'warden').id, 'shove', { x: y.x, y: y.y });
+    expect(living(s2, 'enemy')).toHaveLength(0);
+  });
+
+  it('elites are tougher, and their extra changes what they do', () => {
+    const { state: s } = createBattle({ ...scenario(['W.....', '......', '..H.II']), enemies: [{ kind: 'husk', x: 2, y: 2, elite: 'enraged' }, { kind: 'inquisitor', x: 4, y: 2, elite: 'armoured' }, { kind: 'inquisitor', x: 5, y: 2, elite: 'chanting' }] }, 1);
+    const [h, a, q] = s.units.filter((u) => u.side === 'enemy');
+    expect(h.maxHp).toBe(4 + 2);
+    expect(strikePower(h).damage).toBe(3);
+    expect(strikePower(q).quieting).toBe(1);
+    const c: Ctx = { s, events: [] };
+    damage(c, a, 3);
+    expect(a.hp).toBe(a.maxHp - 2);
+    damage(c, a, 1);
+    expect(a.hp).toBe(a.maxHp - 3);
+  });
+
+  it('the Chalk Mother, brought to half health, calls a Chanter, once', () => {
+    const s = battle(['W.....', '......', '...M..'], [], { objective: { type: 'boss' } });
+    const m = first(s, 'chalkMother');
+    const c: Ctx = { s, events: [] };
+    damage(c, m, m.maxHp / 2 - 1);
+    expect(m.rallied).toBeFalsy();
+    damage(c, m, 1);
+    expect(m.rallied).toBe(true);
+    expect(living(s, 'enemy').filter((u) => u.kind === 'chanter')).toHaveLength(RULES.motherRally);
+    damage(c, m, 1);
+    expect(living(s, 'enemy').filter((u) => u.kind === 'chanter')).toHaveLength(RULES.motherRally);
   });
 });

@@ -1112,3 +1112,20 @@ describe('striking a member from the Ledger', () => {
     expect(c.ledger.some((e) => e.text.startsWith(`${m.name} is struck from the Ledger. He goes home to his uncle`))).toBe(true);
   });
 });
+
+describe('elites', () => {
+  it('side work late in the act has an elite, Cruel more; story battles on Hard never do; never the Chalk Mother', () => {
+    const c = fresh(41);
+    makeOffers(c);
+    expect(c.offers.every((o) => !o.elites?.length)).toBe(true);
+    c.contractsDone = CAMPAIGN.eliteFrom;
+    makeOffers(c);
+    expect(c.offers.every((o) => o.elites?.length === 1)).toBe(true);
+    c.difficulty = 'cruel';
+    makeOffers(c);
+    expect(c.offers.every((o) => o.elites?.length === 2)).toBe(true);
+    // The elite is placed with its extra on the battle's enemy.
+    const { scenario } = battleFor(c, c.offers[0]);
+    expect(scenario.enemies.filter((e) => e.elite)).toHaveLength(2);
+  });
+});

@@ -1,9 +1,13 @@
 // Every tunable number lives here and mirrors the Combat Rules Sheet (v1).
 // Change a number in the sheet first, then here, and log it in the sheet's change log.
-import type { AbilityId, EnemyKind, NeutralKind, SquadKind, UnitKind } from './types';
+import type { AbilityId, Elite, EnemyKind, NeutralKind, SquadKind, UnitKind } from './types';
 
 export const RULES = {
   actionsPerRound: 2,
+  /** Chanters the Chalk Mother calls when first brought to half health. */
+  motherRally: 1,
+  /** How far a Bell-Ringer's toll reaches. */
+  tollReach: 2,
   shakenActions: 1,
   shakenAt: 3,
   maxDread: 5,
@@ -41,13 +45,20 @@ export interface EnemyDef extends UnitDef {
   damage: number;
   /**
    * melee: an adjacent tile · line: 2–3 tiles away in a straight line · pike: 1–2 tiles in a straight line ·
-   * chant: any squad unit within 3 tiles, adding Quieting · benediction: a squad unit within 3 tiles and the 4 tiles around it.
+   * chant: any squad unit within 3 tiles, adding Quieting · benediction: a squad unit within 3 tiles and the 4 tiles around it ·
+   * toll: its own tile; when it lands, every squad unit within tollReach is pushed 1 tile straight away from it.
    */
-  reach: 'melee' | 'line' | 'pike' | 'chant' | 'benediction';
+  reach: 'melee' | 'line' | 'pike' | 'chant' | 'benediction' | 'toll';
   /** Quieting each strike adds to a squad unit it hits. */
   quieting?: number;
   /** Cannot be shoved or dragged; it takes the bump damage instead. */
   heavy?: boolean;
+  /** Hunts whoever stands alone: prefers a squad unit with no ally beside it. */
+  hunter?: boolean;
+  /** Its hit on a squad unit steals 1 Ichor from the battle's pool; what it stole bleeds back when it dies. */
+  thief?: boolean;
+  /** Killed (not by a fall), it splits into two of these on open tiles beside it. */
+  splits?: EnemyKind;
   blurb: string;
 }
 
@@ -63,6 +74,14 @@ export const SQUAD: Record<SquadKind, UnitDef & { role: string; abilities: Abili
 /** The three classes every company starts with. The others join through the story. */
 export const BASE_CLASSES: SquadKind[] = ['warden', 'leech', 'tithe'];
 
+/** What each elite extra does, in words, and its numbers. */
+export const ELITES: Record<Elite, { name: string; effect: string }> = {
+  armoured: { name: 'Armoured', effect: 'Takes 1 less from each hit.' },
+  enraged: { name: 'Enraged', effect: 'Strikes 1 harder.' },
+  chanting: { name: 'Chanting', effect: 'Its strikes also add 1 Quieting.' },
+};
+export const ELITE_HP = 2;
+
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   husk: { name: 'Husk', hp: 4, move: 3, damage: 2, reach: 'melee', blurb: 'Shambling dead. Moves 3, hits an adjacent tile for 2.' },
   spitter: { name: 'Bile Spitter', hp: 3, move: 2, damage: 2, reach: 'line', blurb: 'Spits 2–3 tiles in a straight line for 2. Cannot hit adjacent tiles.' },
@@ -72,7 +91,12 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   chanter: { name: 'Pilgrim Chanter', hp: 3, move: 2, damage: 0, quieting: 1, reach: 'chant', blurb: 'Sings the Quiet. Marks a squad unit within 3 tiles: it gains 1 Quieting unless the Chanter is moved or killed first.' },
   churchPike: { name: 'Church Pike', hp: 5, move: 2, damage: 2, reach: 'pike', blurb: 'A Tithe-house guard in the Church\'s white. Strikes 1–2 tiles away in a straight line for 2.' },
   hireling: { name: 'Lantern Hireling', hp: 5, move: 2, damage: 2, reach: 'pike', blurb: 'A pike hired by Vell\'s Lanterns. Strikes 1–2 tiles away in a straight line for 2. Paid to fight, not to die.' },
-  chalkMother: { name: 'The Chalk Mother', hp: 16, move: 1, damage: 2, quieting: 1, reach: 'benediction', heavy: true, blurb: 'The Pilgrims\' leader. Her Benediction hits a squad unit within 3 tiles and the four tiles around it: 2 damage and 1 Quieting each. Too heavy to shove or drag.' },
+  hound: { name: 'Marrow Hound', hp: 3, move: 5, damage: 2, reach: 'melee', hunter: true, blurb: 'A starved thing bred in the marrow. Moves 5, hits an adjacent tile for 2, and goes for whoever stands alone.' },
+  ringer: { name: 'Bell-Ringer', hp: 4, move: 2, damage: 0, reach: 'toll', blurb: 'A Pilgrim with a cracked hand-bell. Its toll pushes every squad unit within 2 tiles 1 tile straight away from it, into a pit if there is one. Moved or killed first, it never rings.' },
+  knife: { name: 'Gutter Knife', hp: 4, move: 4, damage: 1, reach: 'melee', thief: true, blurb: 'A Gutter cutpurse for hire. Moves 4, hits an adjacent tile for 1 and steals 1 Ichor from the squad. Kill it and the Ichor bleeds back.' },
+  scab: { name: 'Scab', hp: 5, move: 2, damage: 2, reach: 'melee', splits: 'scabling', blurb: 'A crust of the Wound that walks. Moves 2, hits for 2. Killed, it splits into two Scablings, unless it dies in a pit.' },
+  scabling: { name: 'Scabling', hp: 2, move: 3, damage: 1, reach: 'melee', blurb: 'Half a Scab, still crawling. Moves 3, hits for 1.' },
+  chalkMother: { name: 'The Chalk Mother', hp: 16, move: 1, damage: 2, quieting: 1, reach: 'benediction', heavy: true, blurb: 'The Pilgrims\' leader. Her Benediction hits a squad unit within 3 tiles and the four tiles around it: 2 damage and 1 Quieting each. Brought to half health, she calls a Chanter to her side. Too heavy to shove or drag.' },
 };
 
 export interface AbilityDef {

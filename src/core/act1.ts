@@ -194,7 +194,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     mapId: 'coyles-holdfast',
     intro: 'Pilgrims came over the wall of Baron Coyle\'s holdfast in the night, singing. They are not after his barrels. They are after his daughter Wren, who is already halfway to the Quiet, and whom they mean to carry the rest of the way.',
     goal: 'Kill every enemy. Keep Wren and the two servants alive. If Wren falls, the Pilgrims carry her off.',
-    enemies: ['husk', 'husk', 'husk', 'spitter', 'chanter', 'penitent'],
+    enemies: ['husk', 'husk', 'hound', 'spitter', 'chanter', 'penitent'],
     neutrals: [
       { kind: 'wren', x: 3, y: 5, name: 'Wren Coyle', flag: 'wrenTaken', lost: 'The Pilgrims carry Wren Coyle off over the wall. Her father pays them to give her back. He does not pay the Tally.' },
       { kind: 'tapper', x: 2, y: 4, name: 'Mags, the cook', lost: 'Mags, Coyle\'s cook, died in the holdfast. The Baron docks the pay.' },
@@ -223,7 +223,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     mapId: 'tapping-lines',
     intro: 'Chalk is coming up through Coyle\'s tapping lines. Tappers are going Quiet at their posts with their hands still on the valves. The Church wants the lines shut before the chalk reaches the gate.',
     goal: 'Shut all three valves: move a squad member onto each gold wheel. If an enemy stands on one, shove or hook it off. Chanters raise Quieting across the field while you work.',
-    enemies: ['chanter', 'chanter', 'husk', 'husk', 'husk', 'penitent', 'penitent'],
+    enemies: ['chanter', 'chanter', 'ringer', 'husk', 'husk', 'penitent', 'penitent'],
     spawnRounds: [2, 2, 3, 4],
     spawnKinds: ['husk', 'chanter'],
     objective: {
@@ -242,7 +242,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     mapId: 'tapping-lines-lower',
     intro: 'Coyle\'s men know the tapping lines like their own veins. Two of them lead the Tally down toward the shrine, and the Pilgrims are waiting on the lower terraces.',
     goal: 'Kill every enemy. Keep Coyle\'s two guides alive: each one lost costs 1 Ichor of the pay.',
-    enemies: ['husk', 'husk', 'husk', 'chanter', 'spitter', 'penitent'],
+    enemies: ['husk', 'husk', 'scab', 'chanter', 'spitter', 'penitent'],
     neutrals: [
       { kind: 'tapper', x: 1, y: 6, name: 'Ferrin, Coyle\'s guide', lost: 'Ferrin, one of Coyle\'s guides, died on the lower lines. Coyle docks the pay.' },
       { kind: 'tapper', x: 6, y: 6, name: 'Ada, Coyle\'s guide', lost: 'Ada, one of Coyle\'s guides, died on the lower lines. Coyle docks the pay.' },
@@ -270,7 +270,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     mapId: 'quieted-gallery',
     intro: 'The deep path runs through a gallery where the Pilgrims bring their Quieted to stand. Dozens of them, chalk-white, faces lifted. They say the Quieted are still aware. Pilgrims guard the far side.',
     goal: 'Bring the whole squad to the far edge (the gold row). The Quieted block your way like walls. Breaking one costs the Pilgrims\' trust.',
-    enemies: ['husk', 'husk', 'husk', 'spitter', 'spitter', 'chanter', 'penitent'],
+    enemies: ['husk', 'husk', 'hound', 'spitter', 'hound', 'chanter', 'penitent'],
     neutrals: [statue(1, 3), statue(5, 3), statue(3, 5), statue(6, 5), statue(2, 1), statue(4, 2)],
     spawnRounds: [2, 2, 3, 4, 5],
     spawnKinds: ['husk'],
@@ -308,7 +308,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     mapId: 'coyles-holdfast',
     intro: 'The inquisitor has a writ for every barrel in Coyle\'s cellar. Coyle\'s pikemen have torches, and they would rather burn the Ichor than hand it over. Coyle is not with them. He is upstairs, with Wren.',
     goal: 'Kill every enemy. Coyle\'s men will try to burn the barrels: each one lost costs 1 Ichor of the pay.',
-    enemies: ['pikeman', 'pikeman', 'pikeman', 'pikeman', 'pikeman'],
+    enemies: ['pikeman', 'pikeman', 'pikeman', 'pikeman', 'knife'],
     neutrals: [
       { kind: 'barrel', x: 2, y: 4, name: 'A barrel', lost: 'One of Coyle\'s barrels burns. The Church docks the pay.' },
       { kind: 'barrel', x: 5, y: 4, name: 'A barrel', lost: 'One of Coyle\'s barrels burns. The Church docks the pay.' },
@@ -328,7 +328,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
         ? { intro: 'The Sleeper convulses as it has not in forty years. The Limb is splitting open, Coyle\'s men are fleeing through you, and the only way out is down. The Lanterns are nowhere: Brannoc\'s last letter sent them to the wrong ledge.' }
         : {
             intro: 'The Sleeper convulses as it has not in forty years. The Limb is splitting open, Coyle\'s men are fleeing through you, and the only way out is down. Ser Odile\'s hirelings already hold the high shelf, and in the chaos no one is asking who is on whose side.',
-            enemies: ['pikeman', 'pikeman', 'husk', 'husk', 'inquisitor', 'penitent', 'hireling', 'hireling'],
+            enemies: ['pikeman', 'knife', 'husk', 'scab', 'inquisitor', 'penitent', 'hireling', 'hireling'],
           },
     intro: 'The Sleeper convulses as it has not in forty years. The Limb is splitting open, Coyle\'s men are fleeing through you, and the only way out is down.',
     goal: 'Survive 6 rounds. The ground gives way every 2 rounds.',
@@ -337,9 +337,9 @@ export const STORY: Record<StoryId, StoryBattle> = {
       title: 'The Limb is open',
       line: 'Where the ledge was, the dark goes all the way down, and far below it there is lamplight.',
     },
-    enemies: ['pikeman', 'pikeman', 'husk', 'husk', 'inquisitor', 'penitent'],
+    enemies: ['pikeman', 'pikeman', 'husk', 'scab', 'inquisitor', 'penitent'],
     spawnRounds: [2, 3, 4, 5],
-    spawnKinds: ['husk', 'pikeman'],
+    spawnKinds: ['husk', 'pikeman', 'knife'],
     objective: { type: 'survive', rounds: 6 },
     spasmInterval: 2,
     reward: 2,

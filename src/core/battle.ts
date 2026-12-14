@@ -1,18 +1,18 @@
 // The battle state machine: set-up, player actions and the enemy phase.
 // Every function that changes the state returns the events it caused, in order.
 import { ABILITY_IMPL } from './abilities';
-import { hasPos, inBounds, isOpen, key, living, neighbours, random, reachable, samePos, unitAt, unitById } from './board';
-import { ABILITIES, ENEMIES, RULES, SQUAD, sideOf, unitHp } from './data';
-import { addQuieting, damage, kill, type Ctx } from './effects';
+import { dist, hasPos, inBounds, isOpen, key, living, neighbours, random, reachable, samePos, tileAt, unitAt, unitById } from './board';
+import { ABILITIES, ENEMIES, RULES, SQUAD } from './data';
+import { addQuieting, damage, displace, kill, makeUnit, type Ctx } from './effects';
 import { planEnemies } from './enemyAI';
-import type { AbilityId, BattleState, EnemyKind, GameEvent, NeutralKind, Objective, Pos, SquadKind, Tile, Unit, UnitKind, UnitMods, UpgradeId, Theme } from './types';
+import type { AbilityId, BattleState, Elite, EnemyKind, GameEvent, NeutralKind, Objective, Pos, SquadKind, Tile, Unit, UnitMods, UpgradeId, Theme } from './types';
 
 export interface Scenario {
   name: string;
   /** Rows of the map: '.' floor, '#' bone wall, 'O' pit. */
   map: string[];
   squad: { kind: SquadKind; x: number; y: number }[];
-  enemies: { kind: EnemyKind; x: number; y: number }[];
+  enemies: { kind: EnemyKind; x: number; y: number; elite?: Elite }[];
   /** People to protect, who never move or act. */
   neutrals?: { kind: NeutralKind; x: number; y: number }[];
   /** Rounds at whose start a reinforcement is marked; it arrives in the following enemy phase. */
@@ -25,26 +25,6 @@ export interface Scenario {
   spasmInterval?: number;
   /** The look of the place (art only). */
   theme?: Theme;
-}
-
-function makeUnit(s: BattleState, kind: UnitKind, x: number, y: number): Unit {
-  const side = sideOf(kind);
-  const hp = unitHp(kind);
-  const isSquad = side === 'squad';
-  return {
-    id: s.nextId++,
-    kind,
-    side,
-    x,
-    y,
-    hp,
-    maxHp: hp,
-    ap: isSquad ? RULES.actionsPerRound : 0,
-    dread: 0,
-    quieting: 0,
-    halfHpTriggered: false,
-    dead: false,
-  };
 }
 
 /** Campaign carry-over: the squad's current condition and the Ichor brought into battle. */
@@ -85,7 +65,7 @@ export function createBattle(sc: Scenario, seed: number, opts: BattleOptions = {
       s.units.push(u);
     });
   } else for (const u of sc.squad) s.units.push(makeUnit(s, u.kind, u.x, u.y));
-  for (const e of sc.enemies) s.units.push(makeUnit(s, e.kind, e.x, e.y));
+  for (const e of sc.enemies) s.units.push(makeUnit(s, e.kind, e.x, e.y, e.elite));
   for (const n of sc.neutrals ?? []) s.units.push(makeUnit(s, n.kind, n.x, n.y));
   s.startEnemies = sc.enemies.length;
   if (s.objective.type === 'valves') s.shut = [];
@@ -193,7 +173,19 @@ export function endTurn(s: BattleState): GameEvent[] {
     const by = unitById(s, st.by);
     if (!by || by.dead || !samePos(by, st.from)) continue;
     const victim = unitAt(s, st.target);
+    // A Bell-Ringer's toll: every squad unit within 3 is pushed a step straight away from it.
+    if (ENEMIES[by.kind as EnemyKind]?.reach === 'toll') {
+      c.events.push({ type: 'strikeLands', by: st.by, target: st.target, hit: null });
+      tollBell(c, by);
+      continue;
+    }
     c.events.push({ type: 'strikeLands', by: st.by, target: st.target, hit: victim?.id ?? null, area: st.area });
+    // A Gutter Knife's hit on a squad unit takes 1 Ichor from the pool.
+    if (ENEMIES[by.kind as EnemyKind]?.thief && victim?.side === 'squad' && s.ichor > 0) {
+      s.ichor--;
+      by.stolen = (by.stolen ?? 0) + 1;
+      c.events.push({ type: 'stolen', by: by.id, from: victim.id });
+    }
     for (const p of [st.target, ...(st.area ?? [])]) {
       const v = unitAt(s, p);
       if (!v) continue;
@@ -367,6 +359,27 @@ export function strandedValves(c: Ctx): void {
     (s.shut ??= []).push({ ...v });
     c.events.push({ type: 'valve', at: { ...v }, cutOff: true });
   }
+}
+
+/**
+ * The toll: each squad unit within 3 of the Ringer moves 1 tile straight away from it (along the longer
+ * axis), farthest first so those behind make room. A wall, the edge or someone in the way holds them;
+ * a pit takes them.
+ */
+function tollBell(c: Ctx, by: Unit): void {
+  const s = c.s;
+  const pushed: number[] = [];
+  const near = living(s, 'squad').filter((u) => dist(u, by) <= RULES.tollReach).sort((a, b) => dist(b, by) - dist(a, by));
+  for (const u of near) {
+    const dx = u.x - by.x, dy = u.y - by.y;
+    const step = Math.abs(dx) >= Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
+    if (!step.x && !step.y) continue;
+    const to = { x: u.x + step.x, y: u.y + step.y };
+    if (!inBounds(s, to) || tileAt(s, to) === 'wall' || unitAt(s, to)) continue;
+    displace(c, u, to);
+    pushed.push(u.id);
+  }
+  c.events.push({ type: 'tolled', by: by.id, pushed });
 }
 
 /** Barrels still on the ground in a salvage battle. */

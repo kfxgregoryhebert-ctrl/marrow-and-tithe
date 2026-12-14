@@ -14,10 +14,10 @@ The improvement plan agreed with the project lead on 2026-12-14, in order. Tick 
 - [x] Battle layers that thicken when someone is near death or a Spasm is due.
 - [x] Sounds of their own for each class.
 
-## 3. Enemy variety
-- [ ] Marrow Hound (fast, fragile, hunts whoever is alone), Bell-Ringer (its toll pushes the whole squad 1 tile), Gutter Knife (steals Ichor on reaching a member), Scab (splits in two when killed).
-- [ ] Elite variants: gold-rimmed, one extra trait (armoured, enraged, chanting), for later side jobs and Cruel.
-- [ ] The Chalk Mother changes at half health: she calls her Penitents and the altar starts to crack.
+## 3. Enemy variety (shipped 2026-12-14)
+- [x] Marrow Hound (fast, fragile, hunts whoever is alone), Bell-Ringer (its toll pushes everyone within 2 a step away), Gutter Knife (each hit steals 1 battle Ichor; it bleeds back when the Knife dies), Scab (splits into two Scablings when killed, unless it falls).
+- [x] Elite variants: a coloured ring, +2 HP and one gift (armoured, enraged, chanting), on later side jobs and on Cruel; never the Chalk Mother.
+- [x] The Chalk Mother changes at half health: she calls a Chanter to her side. (Penitents walled her off and doubled the fight's length in bot runs, so a Chanter it is. The altar cracking was left out.)
 - Each checked with the bot and logged in the Combat Rules Sheet.
 
 ## 4. Side-job maps and gate events

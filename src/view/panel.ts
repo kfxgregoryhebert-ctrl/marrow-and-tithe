@@ -3,7 +3,7 @@ import { abilityIcon } from './abilityIcons';
 import { unitAt, unitById } from '../core/board';
 import { RANKS, UPGRADES } from '../core/growth';
 import { rankMark } from './ranks';
-import { ABILITIES, ENEMIES, NEUTRALS, RULES, SQUAD, unitName } from '../core/data';
+import { ABILITIES, ELITE_HP, ELITES, ENEMIES, NEUTRALS, RULES, SQUAD, unitName } from '../core/data';
 import { bossOf, enemiesRemaining } from '../core/battle';
 import { abilityTargets } from '../core/battle';
 import type { BattleState, EnemyKind, GameEvent, NeutralKind, SquadKind, Unit } from '../core/types';
@@ -168,9 +168,10 @@ export function statusCard(ctl: Controller, id: number): string {
     const def = ENEMIES[u.kind as EnemyKind];
     const st = s.strikes.find((x) => x.by === u.id);
     const target = st ? unitAt(s, st.target) : undefined;
-    head = `<b>${def.name}</b><span class="note">${isHeavy(u) ? 'Heavy: can\'t be pushed or hushed' : 'Enemy'}</span>`;
-    lines.push(hp, `<p>${esc(def.blurb)}</p>`);
-    lines.push(`<p>${st ? `<span class="warn">Next enemy turn: ${st.damage ? `strikes for ${st.damage}${st.area ? ' (and the tiles around)' : ''}` : `+${st.quieting} Quieting`}${target ? ` on ${esc(nameOf(ctl, s, target.id))}` : ' on an empty tile'}.</span>` : 'No strike planned yet.'}</p>`);
+    head = `<b>${u.elite ? `${ELITES[u.elite].name} ` : ''}${def.name}</b><span class="note">${isHeavy(u) ? 'Heavy: can\'t be pushed or hushed' : u.elite ? 'Elite' : 'Enemy'}</span>`;
+    lines.push(hp, `<p>${esc(def.blurb)}</p>`, ...enemyNotes(u).map((x) => `<p>${x}</p>`));
+    if (st && def.reach === 'toll') lines.push(`<p><span class="warn">Next enemy turn: tolls its bell. Everyone of yours within ${RULES.tollReach} is pushed a step straight away from it.</span></p>`);
+    else lines.push(`<p>${st ? `<span class="warn">Next enemy turn: ${st.damage ? `strikes for ${st.damage}${st.area ? ' (and the tiles around)' : ''}` : `+${st.quieting} Quieting`}${target ? ` on ${esc(nameOf(ctl, s, target.id))}` : ' on an empty tile'}.</span>` : 'No strike planned yet.'}</p>`);
     if (u.hushed) lines.push('<p><b>Hushed:</b> cannot move next enemy turn.</p>');
   } else {
     const def = NEUTRALS[u.kind as NeutralKind];
@@ -178,6 +179,15 @@ export function statusCard(ctl: Controller, id: number): string {
     lines.push(hp, `<p>${esc(def.blurb)}</p>`);
   }
   return `<div class="shead">${head}</div>${lines.join('')}`;
+}
+
+/** What sets this enemy apart from others of its kind: its elite gift, stolen Ichor, a rallied Mother. */
+function enemyNotes(u: Unit): string[] {
+  const out: string[] = [];
+  if (u.elite) out.push(`<b>Elite, ${ELITES[u.elite].name}:</b> ${ELITES[u.elite].effect} (+${ELITE_HP} HP)`);
+  if (u.stolen) out.push(`<b>Carrying ${u.stolen} stolen Ichor:</b> it bleeds back when this one dies.`);
+  if (u.rallied) out.push('<b>Rallied:</b> she has called a Chanter to her side.');
+  return out;
 }
 
 /** The battle's win condition, in a few words for the status bar. */
@@ -287,7 +297,8 @@ function render(ctl: Controller): void {
   } else if (foe && !foe.dead) {
     const def = ENEMIES[foe.kind as EnemyKind];
     const strike = s.strikes.find((st) => st.by === foe.id);
-    $('foe').innerHTML = `<div class="foe"><b>${def.name}</b> · ${foe.hp}/${foe.maxHp} HP<br>${def.blurb}<br>${strike ? `Will strike for ${strike.damage} next turn.` : 'No strike planned.'}</div>`;
+    const notes = enemyNotes(foe);
+    $('foe').innerHTML = `<div class="foe"><b>${foe.elite ? `${ELITES[foe.elite].name} ` : ''}${def.name}</b> · ${foe.hp}/${foe.maxHp} HP<br>${def.blurb}<br>${notes.length ? `${notes.join('<br>')}<br>` : ''}${strike ? (def.reach === 'toll' ? `Will toll next turn: everyone within ${RULES.tollReach} is pushed a step away.` : `Will strike for ${strike.damage} next turn.`) : 'No strike planned.'}</div>`;
   } else $('foe').innerHTML = '';
 
   // The end of the battle is played by the aftermath (aftermath.ts); during play the card stays hidden.

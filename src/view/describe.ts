@@ -35,6 +35,7 @@ export function describe(e: GameEvent, s: BattleState, names: Record<number, str
     case 'strikeCancelled':
       return `${name(e.by)} loses its strike.`;
     case 'strikeLands':
+      if (unitById(s, e.by)?.kind === 'ringer') return null; // the toll has its own line
       return e.hit === null ? `${name(e.by)} strikes empty ground.` : `${name(e.by)} strikes ${name(e.hit)}.`;
     case 'crack':
       return 'The ground cracks (orange). Next round the Sleeper spasms and cracked ground becomes a pit.';
@@ -61,6 +62,16 @@ export function describe(e: GameEvent, s: BattleState, names: Record<number, str
       return 'The Flare puts out a dashed circle: nothing claws up there.';
     case 'warded':
       return `${name(e.unit)}'s Pilgrim beads take the Quieting instead.`;
+    case 'tolled':
+      return e.pushed.length
+        ? `${name(e.by)}'s bell tolls: ${e.pushed.map(name).join(', ')} ${e.pushed.length > 1 ? 'are' : 'is'} driven back a step.`
+        : `${name(e.by)}'s bell tolls, but no one is moved.`;
+    case 'stolen':
+      return `${name(e.by)} cuts a purse: −1 battle Ichor. Kill it to bleed it back.`;
+    case 'split':
+      return `${name(e.unit)} bursts into ${e.into.length} ${e.into.length > 1 ? 'Scablings' : 'Scabling'}.`;
+    case 'rallied':
+      return `${name(e.unit)} calls her faithful${e.called.length ? `: ${e.called.length > 1 ? `${e.called.length} Chanters come` : 'a Chanter comes'}` : ''}.`;
     case 'ichorGain':
       return `${name(e.unit)} falls: +${e.amount} battle Ichor.`;
     case 'valve':

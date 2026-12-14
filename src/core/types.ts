@@ -12,7 +12,10 @@ export interface Pos {
 }
 
 export type SquadKind = 'warden' | 'leech' | 'tithe' | 'gunner' | 'binder' | 'lamplighter';
-export type EnemyKind = 'husk' | 'spitter' | 'penitent' | 'inquisitor' | 'pikeman' | 'chanter' | 'chalkMother' | 'hireling' | 'churchPike';
+export type EnemyKind = 'husk' | 'spitter' | 'penitent' | 'inquisitor' | 'pikeman' | 'chanter' | 'chalkMother' | 'hireling' | 'churchPike' | 'hound' | 'ringer' | 'knife' | 'scab' | 'scabling';
+
+/** An elite enemy's extra: armoured takes 1 less from each hit, enraged strikes 1 harder, chanting adds Quieting to its strikes. */
+export type Elite = 'armoured' | 'enraged' | 'chanting';
 export type NeutralKind = 'tapper' | 'wren' | 'statue' | 'cart' | 'barrel';
 export type UnitKind = SquadKind | EnemyKind | NeutralKind;
 
@@ -75,6 +78,12 @@ export interface Unit {
   dead: boolean;
   deathCause?: DeathCause;
   /** The round it died in. */
+  /** An elite enemy: gold-rimmed, +2 HP, and one extra. */
+  elite?: Elite;
+  /** Ichor a Gutter Knife has stolen this battle; it bleeds back when the Knife dies. */
+  stolen?: number;
+  /** The Chalk Mother has called her Penitents (at half health). */
+  rallied?: boolean;
   /** Enemies this unit's own actions killed this battle (pushes into the Wound included), for the roll call. */
   kills?: number;
   diedRound?: number;
@@ -175,6 +184,10 @@ export type AbilityId =
 export type GameEvent =
   | { type: 'move'; unit: number; from: Pos; to: Pos; forced: boolean; climbed?: boolean }
   | { type: 'barrel'; at: Pos; by: number }
+  | { type: 'tolled'; by: number; pushed: number[] }
+  | { type: 'stolen'; by: number; from: number }
+  | { type: 'split'; unit: number; into: number[] }
+  | { type: 'rallied'; unit: number; called: number[] }
   | { type: 'barrelLost'; at: Pos; cutOff?: boolean }
   | { type: 'bump'; unit: number; into: Pos }
   | { type: 'damage'; unit: number; amount: number; hpAfter: number }

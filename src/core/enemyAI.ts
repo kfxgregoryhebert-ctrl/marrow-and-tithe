@@ -9,7 +9,7 @@
 // What it avoids: standing next to pits or cracks (an easy shove), ranged enemies standing next to the squad,
 // and piling more damage onto a unit that is already sure to die.
 import { DIRS, dist, inBounds, isOpen, living, neighbours, random, reachable, tileAt, unitAt } from './board';
-import { ENEMIES, NEUTRALS } from './data';
+import { ENEMIES, NEUTRALS, RULES } from './data';
 import type { Ctx } from './effects';
 import type { BattleState, EnemyKind, NeutralKind, Pos, Unit } from './types';
 
@@ -26,6 +26,11 @@ export const AI = {
   besidePit: -12,
   rangedBesideSquad: -15,
   jitter: 4,
+  /** A hunter's liking for a squad unit with no ally beside it. */
+  alone: 28,
+  /** A toll's worth per squad unit it would push, and more for one it would push into a pit. */
+  tollPush: 34,
+  tollPit: 80,
 };
 
 /** The Quieted (chalk statues) are neutral but never a target. */
@@ -60,11 +65,38 @@ function reachTiles(s: BattleState, e: Unit, from: Pos): Pos[] {
       return living(s, 'squad')
         .filter((u) => dist(u, from) <= 3)
         .map((u) => ({ x: u.x, y: u.y }));
+    case 'toll':
+      return [from];
   }
+}
+
+/** How much this enemy's strike does: elites hit harder. */
+export function strikePower(e: Unit): { damage: number; quieting: number } {
+  const def = ENEMIES[e.kind as EnemyKind];
+  return {
+    damage: def.damage ? def.damage + (e.elite === 'enraged' ? 1 : 0) : 0,
+    quieting: (def.quieting ?? 0) + (e.elite === 'chanting' ? 1 : 0),
+  };
+}
+
+/** What a toll from `from` would do: how many it would push, and how many into a pit. */
+function tollWorth(s: BattleState, from: Pos): { pushed: number; pits: number } {
+  let pushed = 0, pits = 0;
+  for (const u of living(s, 'squad')) {
+    if (dist(u, from) > RULES.tollReach) continue;
+    const dx = u.x - from.x, dy = u.y - from.y;
+    const step = Math.abs(dx) >= Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) };
+    const to = { x: u.x + step.x, y: u.y + step.y };
+    if (!inBounds(s, to) || tileAt(s, to) === 'wall' || unitAt(s, to)) continue;
+    pushed++;
+    if (tileAt(s, to) === 'pit') pits++;
+  }
+  return { pushed, pits };
 }
 
 /** Units this enemy could strike if it stood at `from`. */
 export function strikeTargetsFrom(c: Ctx, e: Unit, from: Pos): Pos[] {
+  if (ENEMIES[e.kind as EnemyKind].reach === 'toll') return tollWorth(c.s, from).pushed ? [from] : [];
   const quietOnly = !ENEMIES[e.kind as EnemyKind].damage;
   return reachTiles(c.s, e, from).filter((p) => canBeStruck(unitAt(c.s, p), quietOnly));
 }
@@ -82,6 +114,16 @@ function escapeTiles(c: Ctx): Pos[] {
 }
 
 function areaOf(kind: EnemyKind, target: Pos, c: Ctx): Pos[] | undefined {
+  // A toll is shown over everything it reaches, though it hurts no one.
+  if (ENEMIES[kind].reach === 'toll') {
+    const out: Pos[] = [];
+    for (let y = target.y - RULES.tollReach; y <= target.y + RULES.tollReach; y++)
+      for (let x = target.x - RULES.tollReach; x <= target.x + RULES.tollReach; x++) {
+        const p = { x, y };
+        if ((x !== target.x || y !== target.y) && dist(p, target) <= RULES.tollReach && inBounds(c.s, p) && tileAt(c.s, p) !== 'wall') out.push(p);
+      }
+    return out;
+  }
   if (ENEMIES[kind].reach !== 'benediction') return undefined;
   return neighbours(target).filter((p) => inBounds(c.s, p));
 }
@@ -91,14 +133,21 @@ const planned = (c: Ctx, p: Pos) => c.s.strikes.filter((st) => st.target.x === p
 
 function scoreStrike(c: Ctx, e: Unit, target: Pos): number {
   const def = ENEMIES[e.kind as EnemyKind];
+  if (def.reach === 'toll') {
+    const w = tollWorth(c.s, target);
+    return w.pushed * AI.tollPush + w.pits * AI.tollPit + random(c.s) * AI.jitter;
+  }
   const victim = unitAt(c.s, target)!;
+  const power = strikePower(e);
   let score = (victim.side === 'neutral' ? AI.baseNeutral : AI.baseSquad) - victim.hp * AI.perHp + random(c.s) * AI.jitter;
-  if (def.damage) {
+  if (power.damage) {
     const before = planned(c, target);
     if (before >= victim.hp) score += AI.overkill;
-    else if (before + def.damage >= victim.hp) score += AI.kill;
+    else if (before + power.damage >= victim.hp) score += AI.kill;
   }
-  if (def.quieting) score += victim.quieting * AI.quietingPerLevel;
+  if (power.quieting) score += victim.quieting * AI.quietingPerLevel;
+  // A hunter goes for whoever stands alone.
+  if (def.hunter && victim.side === 'squad' && !neighbours(victim).some((p) => unitAt(c.s, p)?.side === 'squad')) score += AI.alone;
   const area = areaOf(e.kind as EnemyKind, target, c);
   if (area) score += area.filter((p) => unitAt(c.s, p)?.side === 'squad').length * AI.areaPerUnit;
   return score;
@@ -170,8 +219,7 @@ export function planEnemies(c: Ctx): void {
         from: { ...best.at },
         target: best.target,
         area: areaOf(e.kind as EnemyKind, best.target, c),
-        damage: def.damage,
-        quieting: def.quieting ?? 0,
+        ...strikePower(e),
       });
   }
 }
@@ -193,9 +241,10 @@ export function dangerZone(s: BattleState): Pos[] {
     const def = ENEMIES[e.kind as EnemyKind];
     const home = { x: e.x, y: e.y };
     for (const at of [home, ...reachable(s, e)]) {
-      if (def.reach === 'chant' || def.reach === 'benediction') {
-        for (let y = at.y - 3; y <= at.y + 3; y++)
-          for (let x = at.x - 3; x <= at.x + 3; x++) if (dist({ x, y }, at) <= 3) add({ x, y });
+      if (def.reach === 'chant' || def.reach === 'benediction' || def.reach === 'toll') {
+        const r = def.reach === 'toll' ? RULES.tollReach : 3;
+        for (let y = at.y - r; y <= at.y + r; y++)
+          for (let x = at.x - r; x <= at.x + r; x++) if (dist({ x, y }, at) <= r) add({ x, y });
         continue;
       }
       e.x = at.x;

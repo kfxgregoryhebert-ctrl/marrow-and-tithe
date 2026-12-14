@@ -2,7 +2,7 @@
 // A low drone under everything, the Sleeper's slow heartbeat, and short effects for what happens.
 // Browsers only allow sound after the player's first click or tap, so nothing plays until then.
 
-export type Sfx = 'ui' | 'move' | 'hit' | 'strike' | 'death' | 'fall' | 'quiet' | 'spasm' | 'crack' | 'ichor' | 'heal' | 'spawn' | 'win' | 'lose' | 'page' | 'beat' | 'bone' | 'leech' | 'chain' | 'gun' | 'chalk' | 'lamp';
+export type Sfx = 'ui' | 'move' | 'hit' | 'strike' | 'death' | 'fall' | 'quiet' | 'spasm' | 'crack' | 'ichor' | 'heal' | 'spawn' | 'win' | 'lose' | 'page' | 'beat' | 'bone' | 'leech' | 'chain' | 'gun' | 'chalk' | 'lamp' | 'bell' | 'steal' | 'split';
 
 const SETTINGS_KEY = 'marrow-and-tithe/settings';
 
@@ -518,6 +518,20 @@ class Audio {
         // The Sleeper's heart, once a round: lub, dub.
         this.tone('sine', 64, 40, 0.28, 0.32);
         return this.tone('sine', 58, 36, 0.24, 0.2, 0.3);
+      case 'bell':
+        // A cracked iron bell: a clangy strike with an off partial, ringing out.
+        this.tone('square', 220, 218, 0.08, 0.1);
+        this.tone('sine', 220, 219, 1.6, 0.22);
+        this.tone('sine', 466, 463, 1.2, 0.1);
+        return this.tone('sine', 587, 583, 0.8, 0.06);
+      case 'steal':
+        // A quick snatch and the clink of a coin going the wrong way.
+        this.hiss('highpass', 3000, 5000, 0.08, 0.25);
+        return this.tone('sine', 1568, 1046, 0.25, 0.08, 0.05);
+      case 'split':
+        // A wet tear.
+        this.hiss('lowpass', 1400, 200, 0.35, 0.5);
+        return this.tone('sawtooth', 110, 55, 0.3, 0.1);
       case 'lose':
         // The heartbeat, twice, then nothing.
         for (const [t, l] of [[0, 0.6], [0.28, 0.4], [1.4, 0.35], [1.68, 0.2]] as const) this.tone('sine', 80, 38, 0.4, l, t);

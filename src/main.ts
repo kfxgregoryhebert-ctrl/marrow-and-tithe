@@ -73,7 +73,14 @@ function sfxFor(e: GameEvent): Sfx | Sfx[] | null {
     case 'crack':
       return 'crack';
     case 'spawn':
+    case 'rallied':
       return 'spawn';
+    case 'tolled':
+      return 'bell';
+    case 'stolen':
+      return 'steal';
+    case 'split':
+      return 'split';
     case 'round':
       return 'beat';
     case 'phase':

@@ -15,6 +15,8 @@ const GAP = 2;
 /** Multiplied into the ground's colours so units stand out from it. */
 const GROUND_DIM = 0xb4aca4;
 
+const ELITE_COLOR: Record<string, number> = { armoured: 0xc9c0b0, enraged: 0xff6a3d, chanting: 0xb493de };
+
 const C = {
   bg: 0x0b0807,
   floor: 0x3b2723,
@@ -624,16 +626,23 @@ export class BattleScene extends Phaser.Scene {
         }
     }
     // What will land on each tile next enemy phase: damage and Quieting, added up across strikes.
-    const danger = new Map<string, { dmg: number; q: number }>();
-    for (const st of s.strikes)
+    // A Bell-Ringer's toll hurts no one: its tiles show which way they push instead.
+    const danger = new Map<string, { dmg: number; q: number; push?: string }>();
+    for (const st of s.strikes) {
+      const toll = st.damage === 0 && st.quieting === 0 && (st.area?.length ?? 0) > 0;
       for (const p of [st.target, ...(st.area ?? [])]) {
         if (p.x < 0 || p.y < 0 || p.x >= s.width || p.y >= s.height) continue;
         const k = `${p.x},${p.y}`;
         const d = danger.get(k) ?? { dmg: 0, q: 0 };
+        if (toll && (p.x !== st.target.x || p.y !== st.target.y)) {
+          const dx = p.x - st.target.x, dy = p.y - st.target.y;
+          d.push ??= Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? '→' : '←') : dy > 0 ? '↓' : '↑';
+        }
         d.dmg += st.damage;
         d.q += st.quieting;
         danger.set(k, d);
       }
+    }
     for (const t of this.dmgTexts) t.destroy();
     this.dmgTexts = [];
 
@@ -684,10 +693,13 @@ export class BattleScene extends Phaser.Scene {
         }
         if (o.type === 'reach' && y === o.row && tile !== 'wall' && tile !== 'pit') g.fillStyle(C.ichor, 0.14).fillRect(px, py, w, w).lineStyle(2, C.ichor, 0.5).strokeRect(px + 3, py + 3, w - 6, w - 6);
         const d = danger.get(`${x},${y}`);
-        if (d) {
+        if (d && (d.dmg || d.q)) {
           g.fillStyle(d.dmg ? C.threat : C.quiet, d.dmg ? 0.38 : 0.32).fillRoundedRect(px, py, w, w, 4);
-          const label = [d.dmg ? `−${d.dmg}` : '', d.q ? `Q+${d.q}` : ''].filter(Boolean).join(' ');
+          const label = [d.dmg ? `−${d.dmg}` : '', d.q ? `Q+${d.q}` : '', d.push ?? ''].filter(Boolean).join(' ');
           this.dmgTexts.push(this.add.text(px + w - 4, py + 2, label, { fontFamily: 'Alegreya Sans, sans-serif', fontSize: '15px', fontStyle: 'bold', color: d.dmg ? '#ffd9d2' : '#e6d8fb' }).setOrigin(1, 0).setDepth(6));
+        } else if (d?.push) {
+          g.fillStyle(C.bone, 0.16).fillRoundedRect(px, py, w, w, 4);
+          this.dmgTexts.push(this.add.text(px + w - 4, py + 2, d.push, { fontFamily: 'Alegreya Sans, sans-serif', fontSize: '17px', fontStyle: 'bold', color: '#f4ead8' }).setOrigin(1, 0).setDepth(6));
         }
       }
     }
@@ -721,6 +733,8 @@ export class BattleScene extends Phaser.Scene {
       const x2 = this.cx(st.target.x), y2 = this.cy(st.target.y);
       const ang = Math.atan2(y2 - y1, x2 - x1);
       const ex = x2 - Math.cos(ang) * 14, ey = y2 - Math.sin(ang) * 14;
+      // A toll is shown by its ring of push arrows, not by a line to itself.
+      if (st.target.x === st.from.x && st.target.y === st.from.y && !st.damage && !st.quieting) continue;
       const color = st.damage ? C.threat : C.quiet;
       g.lineStyle(4, color, 0.95).lineBetween(x1, y1, ex, ey);
       g.fillStyle(color).fillTriangle(
@@ -748,6 +762,12 @@ export class BattleScene extends Phaser.Scene {
     base.fillStyle(0x000000, 0.45).fillEllipse(0, 27, TILE * 0.62, 15);
     const ring = u.side === 'squad' ? C.bone : u.side === 'enemy' ? C.threat : u.kind === 'statue' ? null : C.ichor;
     if (ring !== null) base.lineStyle(2, ring, 0.75).strokeEllipse(0, 27, TILE * 0.7, 18);
+    // An elite stands on a second, brighter ring in the colour of its gift, with three studs.
+    if (u.elite) {
+      const col = ELITE_COLOR[u.elite];
+      base.lineStyle(3, col, 0.95).strokeEllipse(0, 27, TILE * 0.82, 23);
+      base.fillStyle(col).fillRect(-3, 37, 6, 4).fillRect(-TILE * 0.41 - 2, 25, 5, 4).fillRect(TILE * 0.41 - 3, 25, 5, 4);
+    }
     const hp = this.add.graphics();
     const badge = this.add.text(-TILE / 2 + 4, -TILE / 2 + 3, '', { fontFamily: 'Alegreya Sans, sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#f0b72f', backgroundColor: '#000000', padding: { x: 3, y: 1 } });
     const chalk = this.add.image(0, -4, this.textureFor(u)).setScale(this.tokenScale(u)).setTintFill(0xe9e2d4).setAlpha(0.85).setVisible(false);
@@ -1022,6 +1042,16 @@ export class BattleScene extends Phaser.Scene {
         await this.wait(260);
         this.dust(tx, ty);
         break;
+      case 'toll': {
+        // The bell: three dull rings rolling out to the edge of its reach.
+        await this.pose(e.by, e.target, 0);
+        const bx = by?.root.x ?? tx, byy = (by?.root.y ?? ty) - 6;
+        const r = TILE * (RULES.tollReach + 0.5);
+        this.shake(160, 0.003);
+        for (let i = 0; i < 3; i++) this.time.delayedCall(i * 150 * this.speed, () => this.ring(bx, byy, 0xd9cbb4, 12, r, 4 - i));
+        await this.wait(360);
+        return;
+      }
       case 'benediction':
         await this.pose(e.by, e.target, 0.1);
         for (const p of [e.target, ...(e.area ?? [])]) this.ring(this.cx(p.x), this.cy(p.y) - 6, C.quiet, 6, 34, 4);
@@ -1189,6 +1219,53 @@ export class BattleScene extends Phaser.Scene {
           }
           t.root.destroy();
           this.tokens.delete(e.unit);
+          break;
+        }
+        case 'stolen': {
+          // A gold mote snatched from the victim to the Knife.
+          const from = unitById(after, e.from), to = unitById(after, e.by);
+          const ft = this.tokens.get(e.from);
+          if (ft) this.floatText(ft.root.x, ft.root.y - 30, '−1 Ichor', '#f0b72f');
+          if (from && to && ft) {
+            const tt = this.tokens.get(e.by);
+            const p = (t: Token) => ({ x: Math.round((t.root.x - TILE / 2) / TILE), y: Math.round((t.root.y - TILE / 2) / TILE) });
+            this.motes(p(ft), tt ? p(tt) : to, C.ichor);
+          }
+          await this.wait(240);
+          break;
+        }
+        case 'tolled':
+          for (const id of e.pushed) {
+            const t = this.tokens.get(id);
+            if (t) this.floatText(t.root.x, t.root.y - 30, 'Driven back', '#d9cbb4', 16);
+          }
+          break;
+        case 'split':
+        case 'rallied': {
+          // New bodies: Scablings burst out of a Scab; a Chanter comes to the Mother's call.
+          const src = unitById(after, e.unit);
+          const ids = e.type === 'split' ? e.into : e.called;
+          const ox = src ? this.cx(src.x) : 0, oy = src ? this.cy(src.y) : 0;
+          if (e.type === 'split') {
+            this.burst(ox, oy, 0x6b2620, 14, 6);
+            this.burst(ox, oy, C.ichor, 6, 4);
+          } else {
+            this.wash(C.quiet, 0.2, 420);
+            if (src) {
+              this.floatText(ox, oy - 34, 'She calls her faithful', '#e6d8fb', 18);
+              for (let i = 0; i < 3; i++) this.time.delayedCall(i * 140 * this.speed, () => this.ring(ox, oy - 6, C.quiet, 10, 70, 4));
+            }
+          }
+          for (const id of ids) {
+            const u = unitById(after, id);
+            if (!u || this.tokens.has(id)) continue;
+            const t = this.makeToken(u);
+            this.drawHp(t, u);
+            if (src) t.root.setPosition(ox, oy);
+            t.root.setScale(0.3).setAlpha(0);
+            this.tween({ targets: t.root, x: this.cx(u.x), y: this.cy(u.y), scale: 1, alpha: 1, duration: 320, ease: 'Back.easeOut' });
+          }
+          await this.wait(380);
           break;
         }
         case 'collapse':

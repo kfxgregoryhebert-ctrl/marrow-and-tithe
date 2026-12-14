@@ -559,7 +559,100 @@ function lamplighter(): Grid {
   return g.outline();
 }
 
-export const UNIT_SPRITES: Record<string, () => Grid> = { warden, leech, tithe, gunner, binder, lamplighter, husk, spitter, penitent, inquisitor, pikeman, chanter, chalkMother, tapper, wren, hireling, statue, churchPike, cart, barrel };
+
+function hound(): Grid {
+  const g = new Grid(24, 24);
+  // A low, long hound of skinned flesh, all ribs, mid-lope.
+  g.line(5, 16, 3, 22, 'p').line(6, 16, 4, 22, 'p');
+  g.line(9, 17, 10, 22, 'p');
+  g.line(15, 17, 14, 22, 'p');
+  g.line(18, 16, 20, 22, 'p').line(17, 16, 19, 22, 'p');
+  g.ellipse(11.5, 14, 7.5, 3.6, 'P');
+  // A tail like a whip.
+  g.line(4, 13, 1, 9, 'p');
+  // A long bone skull of a head, low and reaching.
+  g.ellipse(18.5, 11, 2.8, 2.6, 'c');
+  g.rect(19, 11, 5, 2, 'c');
+  g.line(17, 8, 16, 6, 'p').line(18, 8, 17, 6, 'p');
+  g.shade();
+  for (const x of [8, 10, 12, 14]) g.line(x, 12, x, 16, 'q', true);
+  g.set(19, 10, 'G', true).set(18, 10, 'Q', true);
+  g.line(20, 13, 23, 13, 'Q', true);
+  g.set(21, 13, 'W', true).set(23, 12, 'W', true);
+  g.set(3, 22, 'q', true).set(20, 22, 'q', true);
+  return g.outline();
+}
+
+function ringer(): Grid {
+  const g = new Grid(24, 24);
+  // A hunched bell-ringer in a rust robe, hauling a great iron bell.
+  for (let y = 10; y <= 22; y++) {
+    const half = 3 + (y - 10) * 0.3;
+    g.rect(Math.round(9 - half), y, Math.round(half * 2), 1, 'r');
+  }
+  g.ellipse(9, 7, 3, 3.2, 'r');
+  g.ellipse(9.5, 7.5, 1.6, 1.8, 'S');
+  // The bell, slung from a yoke.
+  g.line(10, 4, 18, 4, 'b');
+  g.line(17, 4, 17, 8, 'i');
+  for (let y = 9; y <= 19; y++) {
+    const half = 2 + (y - 9) * 0.38;
+    g.rect(Math.round(17.5 - half), y, Math.round(half * 2), 1, 'I');
+  }
+  g.shade();
+  g.line(13, 19, 22, 19, 'n', true);
+  g.rect(16, 20, 2, 2, 'i', true);
+  g.line(15, 11, 15, 16, 'W', true);
+  g.set(9, 7, 'k', true).set(10, 7, 'k', true);
+  g.line(6, 14, 11, 14, 'x', true);
+  g.outline();
+  // The toll, rippling out.
+  for (const [x, y] of [[23, 13], [23, 15], [22, 11], [22, 17], [1, 3], [3, 2]]) g.set(x, y, 'c', true);
+  return g;
+}
+
+function knife(): Grid {
+  const g = new Grid(24, 24);
+  // A lean gutter knife in a ragged hood, crouched to spring.
+  g.line(9, 17, 7, 22, 'm').line(10, 17, 8, 22, 'm');
+  g.line(14, 17, 16, 22, 'm').line(13, 17, 15, 22, 'm');
+  g.ellipse(11.5, 13, 4, 4.8, 'l');
+  g.ellipse(12, 7, 3.4, 3.4, 'l');
+  g.ellipse(12.8, 7.6, 1.8, 2, 'S');
+  // One arm low with the blade, one clutching a pouch.
+  g.line(15, 12, 19, 15, 'l');
+  g.line(8, 12, 6, 16, 'l');
+  g.shade();
+  g.line(19, 15, 22, 12, 'I', true).set(22, 11, 'W', true);
+  g.ellipse(6, 17, 1.6, 1.4, 'G', true).set(6, 18, 'g', true);
+  g.set(12, 7, 'k', true).set(14, 7, 'k', true);
+  g.line(12, 9, 14, 9, 't', true);
+  g.line(9, 15, 14, 15, 'x', true);
+  return g.outline();
+}
+
+/** A heap of crusted flesh. The small one is what's left when it bursts. */
+function scabGrid(small: boolean): Grid {
+  const g = new Grid(24, 24);
+  const k = small ? 0.62 : 1;
+  const cx = 12, base = 22;
+  g.ellipse(cx, base - 6 * k, 8 * k, 6.5 * k, 'P');
+  g.ellipse(cx - 2 * k, base - 11 * k, 5 * k, 4 * k, 'P');
+  // Stubby claws at the foot.
+  g.line(cx - 7 * k, base - 2, cx - 9 * k, base, 'p').line(cx + 7 * k, base - 2, cx + 9 * k, base, 'p');
+  g.shade();
+  // Dark scab plates, cracked, oozing gold.
+  const plates = small ? [[11, 16], [14, 18]] : [[8, 12], [13, 9], [15, 15], [9, 17], [12, 14]];
+  for (const [x, y] of plates) g.ellipse(x, y, 1.8 * k + 0.4, 1.2 * k + 0.4, 'x', true).set(x, y, 'r', true);
+  const cracks = small ? [[12, 18]] : [[10, 14], [14, 12], [12, 18]];
+  for (const [x, y] of cracks) g.set(x, y, 'G', true);
+  g.set(Math.round(cx - 3 * k), Math.round(base - 11 * k), 'G', true).set(Math.round(cx - 1 * k), Math.round(base - 11 * k), 'G', true);
+  return g.outline();
+}
+const scab = () => scabGrid(false);
+const scabling = () => scabGrid(true);
+
+export const UNIT_SPRITES: Record<string, () => Grid> = { warden, leech, tithe, gunner, binder, lamplighter, husk, spitter, penitent, inquisitor, pikeman, chanter, chalkMother, tapper, wren, hireling, statue, churchPike, cart, barrel, hound, ringer, knife, scab, scabling };
 
 // ---- Tiles (16×16) ---------------------------------------------------------
 

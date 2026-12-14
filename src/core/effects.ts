@@ -1,16 +1,58 @@
 // The primitive things that happen to units: damage, healing, death, being pushed or dragged.
 // Each records GameEvents so the view can animate them in order.
-import { inBounds, living, tileAt, unitAt } from './board';
-import { ENEMIES, NEUTRALS, RULES } from './data';
-import type { BattleState, DeathCause, EnemyKind, GameEvent, NeutralKind, Pos, Unit } from './types';
+import { inBounds, living, neighbours, tileAt, unitAt } from './board';
+import { ELITE_HP, ENEMIES, NEUTRALS, RULES, sideOf, unitHp } from './data';
+import type { BattleState, DeathCause, Elite, EnemyKind, GameEvent, NeutralKind, Pos, Unit, UnitKind } from './types';
 
 export interface Ctx {
   s: BattleState;
   events: GameEvent[];
 }
 
+/** A new unit, at full health. An elite enemy is tougher and carries its extra. */
+export function makeUnit(s: BattleState, kind: UnitKind, x: number, y: number, elite?: Elite): Unit {
+  const side = sideOf(kind);
+  const hp = unitHp(kind) + (elite ? ELITE_HP : 0);
+  return {
+    id: s.nextId++,
+    kind,
+    side,
+    x,
+    y,
+    hp,
+    maxHp: hp,
+    ap: side === 'squad' ? RULES.actionsPerRound : 0,
+    dread: 0,
+    quieting: 0,
+    halfHpTriggered: false,
+    dead: false,
+    ...(elite ? { elite } : {}),
+  };
+}
+
+/** The nearest open floor tiles to `from`, nearest first, walking out from it (up to `n`). */
+export function openNear(s: BattleState, from: Pos, n: number): Pos[] {
+  const out: Pos[] = [];
+  const seen = new Set([`${from.x},${from.y}`]);
+  const queue = [{ x: from.x, y: from.y }];
+  while (queue.length && out.length < n) {
+    const p = queue.shift()!;
+    for (const q of neighbours(p)) {
+      const k = `${q.x},${q.y}`;
+      if (seen.has(k) || !inBounds(s, q) || tileAt(s, q) === 'wall' || tileAt(s, q) === 'pit') continue;
+      seen.add(k);
+      queue.push(q);
+      if (tileAt(s, q) === 'floor' && !unitAt(s, q)) out.push(q);
+      if (out.length >= n) break;
+    }
+  }
+  return out;
+}
+
 export function damage(c: Ctx, u: Unit | undefined, amount: number): void {
   if (!u || u.dead || amount <= 0) return;
+  // An armoured elite takes 1 less from each hit, but never less than 1.
+  if (u.elite === 'armoured') amount = Math.max(1, amount - 1);
   u.hp -= amount;
   c.events.push({ type: 'damage', unit: u.id, amount, hpAfter: Math.max(0, u.hp) });
   if (u.hp <= 0) {
@@ -20,6 +62,17 @@ export function damage(c: Ctx, u: Unit | undefined, amount: number): void {
   if (u.side === 'squad' && u.hp <= u.maxHp / 2 && !u.halfHpTriggered) {
     u.halfHpTriggered = true;
     addDread(u, RULES.dreadOnHalfHp);
+  }
+  // The Chalk Mother, brought to half health, calls a Chanter to her side, once.
+  if (u.kind === 'chalkMother' && !u.rallied && u.hp <= u.maxHp / 2) {
+    u.rallied = true;
+    const called: number[] = [];
+    for (const p of openNear(c.s, u, RULES.motherRally)) {
+      const p2 = makeUnit(c.s, 'chanter', p.x, p.y);
+      c.s.units.push(p2);
+      called.push(p2.id);
+    }
+    c.events.push({ type: 'rallied', unit: u.id, called });
   }
 }
 
@@ -58,6 +111,27 @@ export function kill(c: Ctx, u: Unit, cause: DeathCause): void {
   u.diedRound = c.s.round;
   c.s.strikes = c.s.strikes.filter((st) => st.by !== u.id);
   c.events.push({ type: 'death', unit: u.id, cause });
+  if (u.side === 'enemy') {
+    const def = ENEMIES[u.kind as EnemyKind];
+    // A Gutter Knife bleeds back what it stole.
+    if (u.stolen) {
+      const back = Math.min(u.stolen, RULES.ichorPool - c.s.ichor);
+      if (back > 0) {
+        c.s.ichor += back;
+        c.events.push({ type: 'ichorGain', unit: u.id, amount: back });
+      }
+    }
+    // A Scab cut down splits in two; one that falls into the Wound is gone.
+    if (def.splits && cause === 'slain') {
+      const into: number[] = [];
+      for (const p of openNear(c.s, u, 2)) {
+        const n = makeUnit(c.s, def.splits, p.x, p.y);
+        c.s.units.push(n);
+        into.push(n.id);
+      }
+      if (into.length) c.events.push({ type: 'split', unit: u.id, into });
+    }
+  }
   if (u.side === 'squad') {
     for (const a of living(c.s, 'squad')) if (!a.mods?.fearless) addDread(a, RULES.dreadOnAllyLost);
   } else if (u.side === 'neutral') {

@@ -43,6 +43,11 @@ export const GLOSSARY: Term[] = [
   T('Hardened', 'Hardened', 'A member who has survived 5 battles. A second upgrade, and 1 more max HP.'),
   T('Scaffold-Gunner', 'Scaffold-Gunners|Scaffold-Gunner', 'A Baron\'s tapper with a bolt-gun: shoots over people\'s heads from 2 to 5 tiles, but can\'t hit anything next to her.'),
   T('Chalk-Binder', 'Chalk-Binders|Chalk-Binder', 'A Pilgrim who turned back from the chalk. Hushes enemies so they can\'t move, and takes the Quiet off her friends onto herself.'),
+  T('Marrow Hound', 'Marrow Hounds|Marrow Hound|Hounds|Hound', 'A fast, starved beast. It runs down whoever stands alone, so keep the squad close.'),
+  T('Bell-Ringer', 'Bell-Ringers|Bell-Ringer', 'A Pilgrim with a cracked bell. Its toll pushes your squad within 2 tiles a step away, into pits if they stand at the edge. It does no harm itself.'),
+  T('Gutter Knife', 'Gutter Knives|Gutter Knife', 'A cutpurse for hire. Each hit steals 1 battle Ichor; kill it and the Ichor comes back.'),
+  T('Scab', 'Scabs|Scab', 'A walking crust of the Wound. Killed, it splits into two Scablings. Drop it in a pit and it is simply gone.'),
+  T('elite', 'elites|elite|Elite', 'A tougher enemy, ringed in colour: 2 more HP and one gift. Armoured takes 1 less from each hit, Enraged hits 1 harder, Chanting adds Quieting to its blows.'),
   T('Lamplighter', 'Lamplighters|Lamplighter', 'One of Vell\'s Lanterns, gone over. Turns enemy blows aside so they land a tile further on, and puts out what claws up.'),
 ];
 

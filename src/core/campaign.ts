@@ -6,7 +6,7 @@ import type { BattleOptions, Scenario } from './battle';
 import { BASE_CLASSES, RULES, SQUAD } from './data';
 import { MAPS, type BattleMap } from './scenarios';
 import { TRAITS, WOUNDS, mergeMods, type TraitId, type WoundId } from './traits';
-import type { BattleState, EnemyKind, Objective, Pos, SquadKind, UpgradeId } from './types';
+import type { BattleState, Elite, EnemyKind, Objective, Pos, SquadKind, UpgradeId } from './types';
 import { CLASS_UPGRADES, RANKS, RANK_HP, UPGRADES, pendingRank, rankOf, rankReached } from './growth';
 import { placeOfMap, trailOf, type TrailStop } from './atlas';
 import { FAMILY_NAMES, FIRST_NAMES, FOUNDER_NAMES, cleanName, suggestName, type BackgroundId, type Difficulty, type KeepsakeId } from './opening';
@@ -50,6 +50,8 @@ export const CAMPAIGN = {
   gutterTonicCost: 2,
   orphanBloodDread: 2,
   /** Striking a member from the Ledger: their debt goes back on the Church's rolls, and this much lands on yours. */
+  /** Side work from this many battles fought on has an elite among the enemies. */
+  eliteFrom: 4,
   strikeDebt: 20,
   /** Added to that for each rank they reached (Blooded, Hardened): the Church knows what they were worth. */
   strikeDebtPerRank: 10,
@@ -109,6 +111,8 @@ export interface Contract {
   story?: StoryId;
   /** What an optional job asks, for the briefing (story battles keep theirs in the script). */
   goal?: string;
+  /** Which of the enemies (by index) are elites, and their extra. */
+  elites?: { at: number; kind: Elite }[];
   /** Set when this contract is one road of a branch. */
   road?: { branch: BranchId; index: number };
 }
@@ -257,6 +261,17 @@ function tune(c: CampaignState, o: Contract): Contract {
   } else if (d === 'cruel') {
     o.enemies.push(o.spawnKinds?.[0] ?? 'husk');
     if (o.spawnRounds.length) o.spawnRounds = [o.spawnRounds[0], ...o.spawnRounds].sort((a, b) => a - b);
+  }
+  // Elites: side work later in the act has one; Cruel adds one to side work, and one to story battles
+  // after the first few. Never the Chalk Mother.
+  const late = c.contractsDone >= CAMPAIGN.eliteFrom;
+  const n = o.story ? (d === 'cruel' && late ? 1 : 0) : (late ? 1 : 0) + (d === 'cruel' ? 1 : 0) - (d === 'gentle' ? 1 : 0);
+  const open = o.enemies.map((k, i) => (k === 'chalkMother' ? -1 : i)).filter((i) => i >= 0);
+  const kinds: Elite[] = ['armoured', 'enraged', 'chanting'];
+  o.elites = [];
+  for (let k = 0; k < n && open.length; k++) {
+    const at = open.splice(Math.floor(rand(c) * open.length), 1)[0];
+    o.elites.push({ at, kind: pick(c, kinds) });
   }
   return o;
 }
@@ -746,8 +761,9 @@ export function makeOffers(c: CampaignState): void {
     kinds.push(job.kind);
     const map = pick(c, maps);
     maps.splice(maps.indexOf(map), 1);
-    const pool: EnemyKind[] = giver === 'barons' ? ['pikeman', 'pikeman', 'husk', 'inquisitor'] : ['husk', 'spitter', 'chanter', 'penitent'];
-    const spawnKinds: EnemyKind[] = giver === 'barons' ? ['pikeman', 'husk'] : ['husk', 'chanter'];
+    // The Barons' work brings out their pikes and the Gutter's knives; the Church's, the Pilgrims and what the Wound breeds.
+    const pool: EnemyKind[] = giver === 'barons' ? ['pikeman', 'pikeman', 'husk', 'inquisitor', 'knife', 'scab'] : ['husk', 'spitter', 'chanter', 'penitent', 'ringer', 'hound'];
+    const spawnKinds: EnemyKind[] = giver === 'barons' ? ['pikeman', 'knife', 'husk'] : ['husk', 'hound', 'chanter'];
     let count = CAMPAIGN.optionalEnemies;
     let spawnRounds = [2, 4];
     let spasmInterval: number | undefined;
@@ -1111,7 +1127,7 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
   const valves = contract.objective?.type === 'valves' || contract.objective?.type === 'salvage' ? contract.objective.tiles : [];
   const blocked = (x: number, y: number) => neutrals.some((n) => n.x === x && n.y === y) || valves.some((p) => p.x === x && p.y === y);
   for (const y of map.enemyRows) for (let x = 0; x < map.map[y].length; x++) if (map.map[y][x] === '.' && !blocked(x, y)) slots.push({ x, y });
-  const placed = enemies.slice(0, slots.length).map((kind) => ({ kind, ...slots.splice(Math.floor(rand(c) * slots.length), 1)[0] }));
+  const placed = enemies.slice(0, slots.length).map((kind, i) => ({ kind, ...slots.splice(Math.floor(rand(c) * slots.length), 1)[0], ...(contract.elites?.find((e) => e.at === i) ? { elite: contract.elites.find((e) => e.at === i)!.kind } : {}) }));
   return {
     scenario: {
       name: map.name,
