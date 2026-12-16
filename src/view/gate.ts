@@ -8,7 +8,7 @@ import { SCENES, sceneGateHub } from './pixelScenes';
 import { EVENT_PORTRAIT, PORTRAITS, PORTRAIT_NAMES } from './portraits';
 import { debtCard, debtChart, fitScreen } from './screens';
 import { gloss, glossPage } from './glossary';
-import { gateTip } from './tips';
+import { gateTip, type Tip } from './tips';
 import { ACT_1, STORY_MEMBERS, type ChoiceEffect } from '../core/act1';
 import { BACKGROUNDS, DIFFICULTIES, KEEPSAKES, NAME_MAX, type Difficulty } from '../core/opening';
 import { limbMap } from './limbMap';
@@ -615,16 +615,16 @@ export function renderGate(el: HTMLElement, c: CampaignState, notice = ''): void
     };
     el.innerHTML = `
     ${banner(c)}
-    ${tip ? `<aside class="tip-bar"><div><b>${esc(tip.title)}.</b> ${gloss(tip.text)}</div><button class="btn small" type="button" data-tip-ok="${tip.id}">Got it</button></aside>` : ''}
     <div class="hub" data-room="${r}">
       <nav class="hub-scene" aria-label="Lantern Gate">
         <img src="${gridUrl('gate-hub', sceneGateHub)}" alt="">
         ${HUB_SPOTS.map((s) => {
-          const note = spotNote(c, s.id);
+          // A tip waiting in another place shows on that place's button, not as a banner over everything.
+          const note = tip && (tip.room ?? 'board') === s.id && s.id !== r ? { text: tip.title, urgent: true } : spotNote(c, s.id);
           return `<button type="button" class="spot ${s.id === r ? 'on' : ''} ${note.urgent ? 'urgent' : ''}" data-room-go="${s.id}" aria-pressed="${s.id === r}" style="left:${s.x}%;top:${s.y}%">${esc(s.name)}${note.text ? `<small>${esc(note.text)}</small>` : ''}</button>`;
         }).join('')}
       </nav>
-      <div class="room room-${r}">${rooms[r]}</div>
+      <div class="room room-${r}">${tip && (tip.room ?? 'board') === r ? tipNote(tip) : ''}${rooms[r]}</div>
     </div>`;
   });
 }
@@ -648,6 +648,11 @@ export function setRoom(r: string, chosen = false): void {
   if (!HUB_SPOTS.some((s) => s.id === r)) return;
   room = r as HubRoom;
   roomChosen = chosen;
+}
+
+/** A first-time tip, as a short note at the top of the place it's about. */
+function tipNote(t: Tip): string {
+  return `<aside class="tip-note" aria-label="Tip: ${esc(t.title)}"><span class="tip-mark" aria-hidden="true">?</span><p><b>${esc(t.title)}.</b> ${gloss(t.text)}</p><button class="tip-x" type="button" data-tip-ok="${t.id}" aria-label="Got it, hide this tip" title="Got it">×</button></aside>`;
 }
 
 /** A word under each place: what's waiting there. */

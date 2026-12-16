@@ -499,10 +499,13 @@ details.member > summary { grid-template-columns: 36px minmax(0, 1fr) 64px auto 
 .clues b { color: var(--ichor); font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase; }
 .clues ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 .clues li { font-size: 15px; line-height: 1.5; }
-.tip-bar { display: flex; gap: 12px; align-items: center; margin-top: 16px; padding: 12px 14px; background: #241a12; border: 1px solid var(--ichor); border-radius: 8px; font-size: 15px; line-height: 1.5; }
-.tip-bar b { color: var(--ichor); }
-.tip-bar .btn { flex: none; }
-@media (max-width: 600px) { .tip-bar { flex-direction: column; align-items: stretch; } }
+.tip-note { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; max-width: 760px; margin: 0 0 14px; padding: 9px 8px 9px 11px; background: #201610; border: 1px solid #6e5328; border-radius: 6px; font-size: 14.5px; line-height: 1.45; color: var(--muted); animation: tip-in 0.25s ease-out; }
+.tip-note p { margin: 0; }
+.tip-note b { color: var(--ichor); }
+.tip-mark { display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; background: var(--ichor); color: #1a1008; font: 700 14px/1 'Alegreya Sans', sans-serif; }
+.tip-x { display: grid; place-items: center; width: 32px; height: 32px; margin: -5px -2px -5px 0; border: 0; border-radius: 4px; background: none; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; }
+.tip-x:hover, .tip-x:focus-visible { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
+@media (max-width: 600px) { .tip-note { font-size: 13.5px; gap: 8px; } }
 .glossary-box { grid-column: 1 / -1; margin-top: 6px; }
 .glossary-box summary { cursor: pointer; font-weight: 600; color: var(--ichor); }
 #glossary { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 10px 0 0; font-size: 15px; }

@@ -10,7 +10,14 @@ export interface Tip {
   id: string;
   title: string;
   text: string;
+  /** The place at Lantern Gate it belongs to: shown there, and marked on that place's button. */
+  room?: 'board' | 'house' | 'road' | 'chapel' | 'ledger';
 }
+
+/** What the player does that answers a tip, so it goes without needing "Got it". */
+export const TIP_ANSWERED_BY: Record<string, string[]> = {
+  recruit: ['recruit'], classes: ['recruit'], squad: ['squad'], promotion: ['promote'], injury: ['treat'], road: ['road'], optional: ['contract', 'skip'], tithe: ['tithe', 'blood'],
+};
 
 export function tipSeen(id: string): boolean {
   return (loadSettings().tips ?? []).includes(id);
@@ -26,14 +33,14 @@ export function markTip(id: string): void {
 export function gateTip(c: CampaignState): Tip | null {
   const st = currentStep(c);
   const list: (Tip | false)[] = [
-    c.titheDue && { id: 'tithe', title: 'The Tithe', text: `The Church wants ${tithe(c)} Ichor from the company's stock. You can pay it, give one member to the Church instead, or put it off once: then it doubles and an inquisitor joins the next ${CAMPAIGN.shadowBattles} battles against you. Nothing else can happen until it is settled.` },
-    c.members.some((m) => m.wounds.length > 0) && { id: 'injury', title: 'Injuries', text: `A member who ends a battle badly hurt comes back injured. An injury lasts until a Church physician treats it for ${treatCost(c)} Ichor: open the member's card under The company.` },
-    st?.kind === 'branch' && { id: 'road', title: 'A choice of roads', text: 'Each road is a different battle with different people in it. The road you take can\'t be undone, and the others happen without you. Look down a road to see its battle before you choose.' },
-    st?.kind === 'optional' && { id: 'optional', title: 'Optional work', text: `These jobs pay Ichor and earn the giver's trust, but the extra days add ${CAMPAIGN.optionalInterest} marks of interest. Ichor buys tonics, recruits and the Tithe, so a job is worth it when the stock is low. You can press on without one.` },
-    c.members.length > CAMPAIGN.squadSize && { id: 'squad', title: 'More members than places', text: `Only ${CAMPAIGN.squadSize} go into a battle. Choose who with the "In the squad" switch on each member. Those who stay at the gate rest like everyone else.` },
-    c.members.some((m) => pendingRank(m) > 0) && { id: 'promotion', title: 'A promotion', text: 'Members who survive battles grow: Blooded after 2, Hardened after 5. Each time, pick one of two upgrades for their class. Open their card under The company to choose; they can\'t go into the next battle until you do.' },
-    !!c.unlocked?.length && { id: 'classes', title: 'A new kind of fighter', text: `Someone new is waiting at the gate: a class the company couldn't sign before. ${c.members.length < CAMPAIGN.rosterSize ? 'Open "An empty place" under The company to see them.' : 'The company is full; when a place opens, they will be among those waiting.'} The company holds ${CAMPAIGN.rosterSize}, and ${CAMPAIGN.squadSize} go into each battle, so a new class can take a turn while someone rests.` },
-    c.members.length < CAMPAIGN.rosterSize && c.candidates.length > 0 && c.ichor >= recruitCost(c) && { id: 'recruit', title: 'An empty place', text: `The company has room for someone new. Open "An empty place" under The company to sign a recruit for ${recruitCost(c)} Ichor. Each comes with a trait that helps and hurts.` },
+    c.titheDue && { id: 'tithe', room: 'board', title: 'The Tithe', text: `The Church wants ${tithe(c)} Ichor from the company's stock. You can pay it, give one member to the Church instead, or put it off once: then it doubles and an inquisitor joins the next ${CAMPAIGN.shadowBattles} battles against you. Nothing else can happen until it is settled.` },
+    c.members.some((m) => m.wounds.length > 0) && { id: 'injury', room: 'house', title: 'Injuries', text: `A member who ends a battle badly hurt comes back injured. An injury lasts until a Church physician treats it for ${treatCost(c)} Ichor: open the member's card under The company.` },
+    st?.kind === 'branch' && { id: 'road', room: 'board', title: 'A choice of roads', text: 'Each road is a different battle with different people in it. The road you take can\'t be undone, and the others happen without you. Look down a road to see its battle before you choose.' },
+    st?.kind === 'optional' && { id: 'optional', room: 'board', title: 'Optional work', text: `These jobs pay Ichor and earn the giver's trust, but the extra days add ${CAMPAIGN.optionalInterest} marks of interest. Ichor buys tonics, recruits and the Tithe, so a job is worth it when the stock is low. You can press on without one.` },
+    c.members.length > CAMPAIGN.squadSize && { id: 'squad', room: 'house', title: 'More members than places', text: `Only ${CAMPAIGN.squadSize} go into a battle. Choose who with the "In the squad" switch on each member. Those who stay at the gate rest like everyone else.` },
+    c.members.some((m) => pendingRank(m) > 0) && { id: 'promotion', room: 'house', title: 'A promotion', text: 'Members who survive battles grow: Blooded after 2, Hardened after 5. Each time, pick one of two upgrades for their class. Open their card under The company to choose; they can\'t go into the next battle until you do.' },
+    !!c.unlocked?.length && { id: 'classes', room: 'house', title: 'A new kind of fighter', text: `Someone new is waiting at the gate: a class the company couldn't sign before. ${c.members.length < CAMPAIGN.rosterSize ? 'Open "An empty place" under The company to see them.' : 'The company is full; when a place opens, they will be among those waiting.'} The company holds ${CAMPAIGN.rosterSize}, and ${CAMPAIGN.squadSize} go into each battle, so a new class can take a turn while someone rests.` },
+    c.members.length < CAMPAIGN.rosterSize && c.candidates.length > 0 && c.ichor >= recruitCost(c) && { id: 'recruit', room: 'house', title: 'An empty place', text: `The company has room for someone new. Open "An empty place" under The company to sign a recruit for ${recruitCost(c)} Ichor. Each comes with a trait that helps and hurts.` },
   ];
   return (list.filter(Boolean) as Tip[]).find((t) => !tipSeen(t.id)) ?? null;
 }

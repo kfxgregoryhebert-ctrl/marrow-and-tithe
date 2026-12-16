@@ -18,7 +18,7 @@ import { quitGame } from './desktop';
 import { allSlots, clearSlot, firstEmpty, lastSlot, readSlot, writeSlot } from './slots';
 import { Guide } from './view/guide';
 import { suggestName, type Difficulty } from './core/opening';
-import { battleTip, markTip } from './view/tips';
+import { battleTip, markTip, TIP_ANSWERED_BY } from './view/tips';
 import { glossaryList } from './view/glossary';
 import { ending as endingOf, playAftermath } from './view/aftermath';
 import { loadSettings, saveSettings, sound } from './audio';
@@ -464,6 +464,8 @@ export class App {
       this.showGate();
       return;
     }
+    // Doing what a tip explains answers it: it doesn't come back.
+    for (const [tip, keys] of Object.entries(TIP_ANSWERED_BY)) if (keys.some((k) => d[k] !== undefined)) markTip(tip);
     if (d.tipOk) {
       markTip(d.tipOk);
       this.showGate(t);
