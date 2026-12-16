@@ -14,7 +14,8 @@ export interface Scenario {
   squad: { kind: SquadKind; x: number; y: number }[];
   enemies: { kind: EnemyKind; x: number; y: number; elite?: Elite }[];
   /** People to protect, who never move or act. */
-  neutrals?: { kind: NeutralKind; x: number; y: number }[];
+  /** `carried`: struck down, this one is carried off hurt instead of killed. */
+  neutrals?: { kind: NeutralKind; x: number; y: number; carried?: boolean }[];
   /** Rounds at whose start a reinforcement is marked; it arrives in the following enemy phase. */
   spawnRounds: number[];
   /** What a reinforcement can be. Default: Husk or Inquisitor. */
@@ -66,7 +67,11 @@ export function createBattle(sc: Scenario, seed: number, opts: BattleOptions = {
     });
   } else for (const u of sc.squad) s.units.push(makeUnit(s, u.kind, u.x, u.y));
   for (const e of sc.enemies) s.units.push(makeUnit(s, e.kind, e.x, e.y, e.elite));
-  for (const n of sc.neutrals ?? []) s.units.push(makeUnit(s, n.kind, n.x, n.y));
+  for (const n of sc.neutrals ?? []) {
+    const u = makeUnit(s, n.kind, n.x, n.y);
+    if (n.carried) u.carriedOff = true;
+    s.units.push(u);
+  }
   s.startEnemies = sc.enemies.length;
   if (s.objective.type === 'valves') s.shut = [];
   if (s.objective.type === 'salvage') (s.salvaged = []), (s.lostBarrels = []);

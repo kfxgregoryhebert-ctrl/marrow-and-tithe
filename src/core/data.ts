@@ -30,6 +30,8 @@ export const RULES = {
   /** Battle Ichor gained for every enemy killed (struck down or fallen), up to the pool. */
   ichorPerKill: 1,
   maxQuieting: 4,
+  /** The most Quieting enemies can add to one member in one round. */
+  enemyQuietingPerRound: 1,
   quietingBonusAt: 2,
   quietingDamageBonus: 1,
   spasmInterval: 3,

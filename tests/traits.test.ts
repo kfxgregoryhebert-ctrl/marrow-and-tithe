@@ -13,7 +13,7 @@ import {
   tonic,
   tonicCost,
   treatWound,
-  type CampaignState, promote, promotionChoices } from '../src/core/campaign';
+  type CampaignState, chooseGate, promote, promotionChoices } from '../src/core/campaign';
 import { ENEMIES, RULES } from '../src/core/data';
 import type { BattleState, UnitMods } from '../src/core/types';
 
@@ -179,7 +179,8 @@ describe('traits and wounds in the company', () => {
     for (let g = 0; g < 30 && currentStep(c)?.kind !== 'tithe'; g++) {
       const st = currentStep(c)!;
       if (plainOpening(c)) continue;
-      if (st.kind === 'event') choose(c, st.id === 'origin' ? 1 : 0);
+      if (c.gateEvent) chooseGate(c, 0);
+      else if (st.kind === 'event') choose(c, st.id === 'origin' ? 1 : 0);
       else if (st.kind === 'optional') skipOptional(c);
       else finishBattle(c, win(battleOf(c)));
     }

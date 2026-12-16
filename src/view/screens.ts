@@ -174,7 +174,7 @@ export function renderReport(el: HTMLElement, c: CampaignState): void {
       const w = r.wounded.find((x) => x.name === m.name);
       const mem = c.members.find((x) => x.name === m.name);
       const up = r.promoted?.find((x) => x.name === m.name);
-      return `<li><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}${mem ? rankMark(mem) : ''}</b><span class="note">${up ? `<b class="promoted">${up.rank}</b> ` : ''}${SQUAD[m.kind].name}</span></span><span class="cond">${hpBar(m.hp, m.maxHp)}<span class="note">${m.hp}/${m.maxHp} HP${m.dread >= RULES.shakenAt ? ' · shaken' : m.dread ? ` · Dread ${m.dread}` : ''}</span>${w ? `<span class="wound-line">Injured: <b>${esc(w.wound)}.</b> ${esc(w.effect)}</span>` : ''}</span></li>`;
+      return `<li><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}${mem ? rankMark(mem) : ''}</b><span class="note">${up ? `<b class="promoted">${up.rank}</b> ` : ''}${SQUAD[m.kind].name}</span></span><span class="cond">${hpBar(m.hp, m.maxHp)}<span class="note">${m.hp}/${m.maxHp} HP${m.dread >= RULES.shakenAt ? ' · shaken' : m.dread ? ` · Dread ${m.dread}` : ''}${m.quieting ? ` · <span class="q-note">Quieting ${m.quieting} of ${RULES.maxQuieting}</span>` : ''}</span>${w ? `<span class="wound-line">Injured: <b>${esc(w.wound)}.</b> ${esc(w.effect)}</span>` : ''}</span></li>`;
     }),
     ...r.fallen.map((m) => `<li class="fallen"><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}</b><span class="note">${SQUAD[m.kind].name}</span></span><span class="cond">${esc(m.how)}</span></li>`),
   ].join('');
@@ -182,7 +182,7 @@ export function renderReport(el: HTMLElement, c: CampaignState): void {
     {
       tab: 0,
       area: 'squad',
-      html: `<h3>The squad</h3><ul class="report-squad">${squad}</ul>${r.won ? '<p class="hint-line">Back at the gate everyone rests: half their health back, and 1 Dread less.</p>' : ''}`,
+      html: `<h3>The squad</h3><ul class="report-squad">${squad}</ul>${r.calmed?.length ? `<p class="hint-line calmed">Rested at the gate: ${r.calmed.map((m) => `<b>${esc(m.name.split(' ')[0])}</b> (Quieting down to ${m.quieting})`).join(', ')}.</p>` : ''}${r.won ? `<p class="hint-line">Back at the gate everyone rests: half their health back, and 1 Dread less. Quieting stays; whoever sits the next battle out rests ${CAMPAIGN.benchCalm} off.</p>` : ''}`,
     },
     { tab: r.won ? 2 : 1, area: 'ledger', cls: 'ledger-lines', html: `<h3>Written in the Ledger</h3><ol>${r.lines.map((l) => `<li>${gloss(l)}</li>`).join('')}</ol>` },
     { tab: r.won ? 3 : 2, area: 'road', cls: 'onward', html: `<h3>The road</h3>${limbMap(c)}<p class="next">${esc(nextLine(c))}</p>` },
@@ -264,7 +264,8 @@ export function renderBriefing(el: HTMLElement, c: CampaignState, o: Contract, m
       tab: 2,
       area: 'going',
       html: `<h3>Going</h3>
-        <ul class="report-squad">${squad.map((m) => `<li><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}${rankMark(m)}</b><span class="note">${SQUAD[m.kind].name}</span></span><span class="cond">${hpBar(m.hp, m.maxHp)}<span class="note">${m.hp}/${m.maxHp} HP${m.wounds.length ? ` · ${m.wounds.length} ${m.wounds.length > 1 ? 'injuries' : 'injury'}` : ''}</span></span></li>`).join('')}</ul>${squad.map(promotionPicker).join('')}
+        <ul class="report-squad">${squad.map((m) => `<li><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}${rankMark(m)}</b><span class="note">${SQUAD[m.kind].name}</span></span><span class="cond">${hpBar(m.hp, m.maxHp)}<span class="note">${m.hp}/${m.maxHp} HP${m.quieting ? ` · <span class="q-note">Quieting ${m.quieting} of ${RULES.maxQuieting}</span>` : ''}${m.wounds.length ? ` · ${m.wounds.length} ${m.wounds.length > 1 ? 'injuries' : 'injury'}` : ''}</span></span></li>`).join('')}</ul>
+        <p class="hint-line"><b>Quieting lasts.</b> It stays after the battle; at ${RULES.maxQuieting} a member turns to chalk for good. Gold abilities and Burn add it, and so do purple enemy strikes. A member who sits a battle out at the gate rests ${CAMPAIGN.benchCalm} off.</p>${squad.map(promotionPicker).join('')}
         <h3>What it pays</h3>
         <p>+${o.reward} Ichor to the stock, ${debtPaid(c)} marks off the debt; the days add about ${battleInterest(c)}${story ? '' : ` + ${CAMPAIGN.optionalInterest}`} marks of interest.</p>`,
     },

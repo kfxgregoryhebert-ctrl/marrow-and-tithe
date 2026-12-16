@@ -88,6 +88,14 @@ export function heal(c: Ctx, u: Unit, amount: number): void {
 /** Add Quieting to a squad unit. At the maximum it turns to chalk where it stands and becomes a wall. */
 export function addQuieting(c: Ctx, u: Unit, amount: number, byEnemy = false): void {
   if (u.dead || u.side !== 'squad' || amount <= 0) return;
+  // Enemies can quiet a member by at most RULES.enemyQuietingPerRound each round, however many chant at them.
+  if (byEnemy) {
+    const had = u.quietedRound === c.s.round ? u.quietedBy ?? 0 : 0;
+    amount = Math.min(amount, RULES.enemyQuietingPerRound - had);
+    if (amount <= 0) return;
+    u.quietedRound = c.s.round;
+    u.quietedBy = had + amount;
+  }
   u.quieting = Math.min(RULES.maxQuieting, u.quieting + amount);
   c.events.push({ type: 'quieting', unit: u.id, level: u.quieting, byEnemy });
   if (u.quieting >= RULES.maxQuieting) {
@@ -107,7 +115,7 @@ export function addDread(u: Unit, amount: number): void {
 export function kill(c: Ctx, u: Unit, cause: DeathCause): void {
   if (u.dead) return;
   // Some protected people are wanted alive: struck down, they are carried off instead.
-  if (cause === 'slain' && u.side === 'neutral' && NEUTRALS[u.kind as NeutralKind].carried) cause = 'taken';
+  if (cause === 'slain' && u.side === 'neutral' && (NEUTRALS[u.kind as NeutralKind].carried || u.carriedOff)) cause = 'taken';
   u.dead = true;
   u.deathCause = cause;
   u.diedRound = c.s.round;

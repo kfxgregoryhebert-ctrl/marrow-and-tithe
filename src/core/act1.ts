@@ -111,6 +111,8 @@ export interface Protected {
   name: string;
   /** Flag set if they are lost. */
   flag?: string;
+  /** Struck down, they are carried off hurt rather than killed: this Ledger line, and no flag. */
+  hurt?: string;
   /** The Ledger line if they are lost. */
   lost?: string;
   /** Losing them costs no pay (the Quieted are no one's contract). */
@@ -164,13 +166,15 @@ export const STORY: Record<StoryId, StoryBattle> = {
     mapId: 'tapping-ledges',
     intro: 'Pilgrims have taken Baron Coyle\'s tapping ledges and are singing the tappers Quiet. The Church wants them gone before the next harvest.',
     goal: 'Kill every enemy. Keep Coyle\'s two tappers alive: each one lost costs 1 Ichor of the pay. Your squad can walk past them, or trade places with one standing beside you.',
-    enemies: ['husk', 'husk', 'husk', 'spitter', 'chanter', 'penitent'],
+    // The first battle is a lesson, the same on Gentle and Hard (tune() leaves it alone; Cruel still adds):
+    // the tappers start a row clear of the Pilgrims and in reach of the squad, and no Chanters come late.
+    enemies: ['husk', 'husk', 'husk', 'chanter', 'penitent'],
     neutrals: [
-      { kind: 'tapper', x: 1, y: 3, name: 'Old Abner', lost: 'Old Abner died on the ledges. The Church docks the pay.' },
-      { kind: 'tapper', x: 6, y: 3, name: 'Tam Coyle, the Baron\'s nephew', flag: 'tamDied', lost: 'Tam Coyle, the Baron\'s nephew, died on the ledges. The Church docks the pay.' },
+      { kind: 'tapper', x: 1, y: 4, name: 'Old Abner', lost: 'Old Abner died on the ledges. The Church docks the pay.' },
+      { kind: 'tapper', x: 6, y: 4, name: 'Tam Coyle, the Baron\'s nephew', flag: 'tamDied', lost: 'Tam Coyle, the Baron\'s nephew, died on the ledges. The Church docks the pay.', hurt: 'Tam Coyle, the Baron\'s nephew, was carried off the ledges with his arm broken. The Church docks the pay.' },
     ],
-    spawnRounds: [2, 2, 3, 4],
-    spawnKinds: ['husk', 'chanter'],
+    spawnRounds: [3, 4],
+    spawnKinds: ['husk'],
     objective: { type: 'rout' },
     reward: 2,
   },

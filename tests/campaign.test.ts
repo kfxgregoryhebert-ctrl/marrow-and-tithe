@@ -822,11 +822,29 @@ describe('the opening', () => {
     };
     const [g, h, x] = [at('gentle'), at('hard'), at('cruel')];
     const o = (c: CampaignState) => c.offers[0];
-    expect(o(g).enemies.length).toBe(o(h).enemies.length - 1);
+    // The first contract is a lesson: the same on Gentle and Hard, as written; Cruel still adds to it.
+    expect(o(g).story).toBe('ledges');
+    expect(o(g).enemies).toEqual(STORY.ledges.enemies);
+    expect(o(h).enemies).toEqual(STORY.ledges.enemies);
+    expect(o(h).spawnRounds).toEqual(STORY.ledges.spawnRounds);
+    expect(o(g).spawnRounds).toEqual(STORY.ledges.spawnRounds);
     expect(o(x).enemies.length).toBe(o(h).enemies.length + 1);
-    expect(o(g).spawnRounds.length).toBe(o(h).spawnRounds.length - 1);
-    expect(o(x).spawnRounds.length).toBe(o(h).spawnRounds.length + 1);
-    expect(battleFor(g, o(g)).options.ichor).toBe(RULES.battleIchorStart + 1);
+    expect(o(x).spawnRounds.length).toBe(o(h).spawnRounds.length + 2);
+    // From the second contract on, each difficulty changes the fight.
+    const second = (c: CampaignState) => {
+      for (let k = 0; k < 8 && (c.offers[0]?.story === 'ledges' || !c.offers[0]); k++) {
+        if (c.gateEvent) chooseGate(c, 0);
+        else if (currentStep(c)?.kind === 'event') choose(c, 0);
+        else if (currentStep(c)?.kind === 'optional') skipOptional(c);
+        else finishBattle(c, win(startBattle(c)));
+      }
+      return c.offers[0];
+    };
+    const [g2, h2, x2] = [second(g), second(h), second(x)];
+    expect(g2.story).toBe(h2.story);
+    expect(g2.enemies.length).toBe(h2.enemies.length - 1);
+    expect(x2.enemies.length).toBe(h2.enemies.length + 1);
+    expect(battleFor(g, g2).options.ichor).toBe(RULES.battleIchorStart + 1);
     expect([tithe(g), tithe(h), tithe(x)]).toEqual([CAMPAIGN.firstTithe - 3, CAMPAIGN.firstTithe, CAMPAIGN.firstTithe + 3]);
     // The boss is never the enemy Gentle takes away.
     const boss = STORY.mother.enemies;
@@ -992,6 +1010,22 @@ describe('ranks', () => {
     expect(c.report!.promoted!.map((p) => p.rank)).toEqual(['Blooded', 'Blooded', 'Blooded']);
     expect(bench.battles).toBe(1);
     expect(c.ledger.some((l) => l.text.includes('is Blooded'))).toBe(true);
+  });
+
+  it('a member who sits a battle out rests 1 Quieting off; those who fought keep theirs', () => {
+    const c = fresh(14);
+    advanceTo(c, 'story');
+    c.ichor = 20;
+    recruit(c, c.candidates[0].id);
+    const bench = c.members.find((m) => !m.inSquad)!;
+    const fighter = c.members.find((m) => m.inSquad)!;
+    bench.quieting = 3;
+    fighter.quieting = 2;
+    finishBattle(c, win(startBattle(c)));
+    expect(bench.quieting).toBe(3 - CAMPAIGN.benchCalm);
+    expect(fighter.quieting).toBe(2);
+    expect(c.report!.calmed).toEqual([{ name: bench.name, quieting: 3 - CAMPAIGN.benchCalm }]);
+    expect(c.report!.back.find((m) => m.name === fighter.name)!.quieting).toBe(2);
   });
 
   it('upgrades reach the battle: Light Feet moves further', () => {
@@ -1293,5 +1327,21 @@ describe('the founder\'s name', () => {
     sign(c, `${first} Holt`, 'hard');
     const all = [...c.members, ...(c.candidates ?? []), ...(c.starters ?? [])];
     expect(all.some((m) => m.name.split(' ')[0] === first)).toBe(false);
+  });
+});
+
+describe('the first contract is a lesson', () => {
+  it('Tam struck down on the ledges is carried off hurt, not killed: the pay is docked, the story keeps him', async () => {
+    const { kill } = await import('../src/core/effects');
+    const c = fresh(21);
+    advanceTo(c, 'story', 'ledges');
+    const b = startBattle(c);
+    const tam = b.units.filter((u) => u.side === 'neutral')[1];
+    kill({ s: b, events: [] }, tam, 'slain');
+    expect(tam.deathCause).toBe('taken');
+    finishBattle(c, win(b));
+    expect(c.flags.tamDied).toBeFalsy();
+    expect(c.report!.pay.docked).toBeGreaterThan(0);
+    expect(c.ledger.some((l) => l.text.includes('carried off the ledges'))).toBe(true);
   });
 });

@@ -20,7 +20,8 @@ export const AI = {
   perHp: 3,
   kill: 40,
   overkill: -30,
-  quietingPerLevel: 12,
+  /** How much more a Quieting strike likes a victim already Quieted, per level. Kept low so one member isn't hounded to chalk. */
+  quietingPerLevel: 4,
   areaPerUnit: 30,
   cover: 72,
   besidePit: -12,

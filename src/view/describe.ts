@@ -26,7 +26,7 @@ export function describe(e: GameEvent, s: BattleState, names: Record<number, str
         : e.cause === 'quiet'
           ? `${name(e.unit)} goes Quiet and hardens into chalk.`
           : e.cause === 'taken'
-            ? `${name(e.unit)} is carried off by the Pilgrims.`
+            ? unitById(s, e.unit)?.kind === 'wren' ? `${name(e.unit)} is carried off by the Pilgrims.` : `${name(e.unit)} is struck down and carried off the field, hurt.`
             : e.cause === 'fled'
             ? `${name(e.unit)} is cut off by the Wound and flees.`
             : `${name(e.unit)} is slain.`;

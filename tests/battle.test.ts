@@ -1070,3 +1070,21 @@ describe('burning Ichor into a free ability', () => {
     expect(abilityTargets(s, w.id, 'strike', true)).toHaveLength(1);
   });
 });
+
+describe('Quieting from enemies is capped each round', () => {
+  it('two Quieting strikes on one member in one round add only 1', async () => {
+    const { addQuieting } = await import('../src/core/effects');
+    const s = battle(['W..', '...', 'C.C']);
+    const w = first(s, 'warden');
+    const c: Ctx = { s, events: [] };
+    addQuieting(c, w, 1, true);
+    addQuieting(c, w, 2, true);
+    expect(w.quieting).toBe(RULES.enemyQuietingPerRound);
+    // A member's own Ichor still counts in full.
+    addQuieting(c, w, 1);
+    expect(w.quieting).toBe(RULES.enemyQuietingPerRound + 1);
+    s.round++;
+    addQuieting(c, w, 1, true);
+    expect(w.quieting).toBe(RULES.enemyQuietingPerRound + 2);
+  });
+});

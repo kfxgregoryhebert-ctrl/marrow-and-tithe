@@ -35,6 +35,8 @@ export const CAMPAIGN = {
   /** Optional contracts cost time: this many marks of interest accrue while the company works. */
   optionalInterest: 15,
   restHealFraction: 0.5,
+  /** A member who sits a battle out at the gate rests this much Quieting off. The only steady way back from chalk. */
+  benchCalm: 1,
   /** A Watchman founder knows where a company can sleep: rest heals this much instead. */
   watchmanHeal: 0.75,
   /** A Tithe-runner founder knows which figures the collector rounds: the Tithe is this much less. */
@@ -162,7 +164,9 @@ export interface Report {
   /** Lasting wounds taken. */
   wounded: { name: string; wound: string; effect: string }[];
   /** The squad that came back, after the rest. */
-  back: { name: string; kind: SquadKind; hp: number; maxHp: number; dread: number }[];
+  back: { name: string; kind: SquadKind; hp: number; maxHp: number; dread: number; quieting?: number }[];
+  /** Who rested Quieting off at the gate while the others fought. */
+  calmed?: { name: string; quieting: number }[];
   /** Protected people lost. */
   lost: string[];
   /** `bottled`: battle Ichor left unspent and brought home (counted in `total`). */
@@ -284,7 +288,11 @@ function tune(c: CampaignState, o: Contract): Contract {
   const more = (n: number) => {
     for (let k = 0; k < n && o.spawnRounds.length; k++) o.spawnRounds = [...o.spawnRounds, o.spawnRounds[k % o.spawnRounds.length] + (k > 0 ? 1 : 0)].sort((a, b) => a - b);
   };
-  if (d === 'gentle') {
+  // The first contract is a lesson, the same on Gentle and Hard; Cruel adds to it as to everything.
+  const lesson = o.story === 'ledges' && d !== 'cruel';
+  if (lesson) {
+    // nothing
+  } else if (d === 'gentle') {
     let i = o.enemies.length - 1;
     while (i >= 0 && o.enemies[i] === 'chalkMother') i--;
     if (i >= 0 && o.enemies.length > 2) o.enemies.splice(i, 1);
@@ -1222,7 +1230,7 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
       map: map.map,
       squad: members.map((m, i) => ({ kind: m.kind, ...map.squad[i] })),
       enemies: placed,
-      neutrals: neutrals.map(({ kind, x, y }) => ({ kind, x, y })),
+      neutrals: neutrals.map(({ kind, x, y, hurt }) => ({ kind, x, y, ...(hurt ? { carried: true } : {}) })),
       spawnRounds: contract.spawnRounds,
       spawnKinds: contract.spawnKinds,
       objective: contract.objective,
@@ -1347,6 +1355,8 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
       report.pay.docked += CAMPAIGN.neutralLossPay;
     }
     report.lost.push(n.name);
+    // Carried off hurt, not killed: the pay is docked, but the story goes on with them.
+    if (n.hurt && protectedUnits[i].deathCause === 'taken') return void log(c, n.hurt, true);
     if (n.flag && !c.flags[n.flag]) for (const [f, v] of Object.entries(n.trust ?? {})) addTrust(c, f as Faction, v);
     if (n.flag) c.flags[n.flag] = true;
     log(c, n.lost ?? `${n.name} died. The pay is docked.`, true);
@@ -1387,9 +1397,15 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
     const benched = !b.units.some((u) => u.memberId === m.id);
     m.hp = benched ? m.maxHp : Math.min(m.maxHp, m.hp + Math.ceil(m.maxHp * (c.background === 'watchman' ? CAMPAIGN.watchmanHeal : CAMPAIGN.restHealFraction)));
     m.dread = benched ? 0 : Math.max(0, m.dread - CAMPAIGN.restDreadRecovery - (c.keepsake === 'bones' ? 1 : 0));
+    // Days away from the Wound quiet the marrow: the one steady way back from chalk.
+    if (benched && m.quieting > 0) {
+      m.quieting = Math.max(0, m.quieting - CAMPAIGN.benchCalm);
+      (report.calmed ??= []).push({ name: m.name, quieting: m.quieting });
+      log(c, `${m.name} sat the fight out at the gate; the marrow quiets a little (Quieting ${m.quieting}).`);
+    }
   }
 
-  report.back = c.members.filter((m) => b.units.some((u) => u.memberId === m.id)).map((m) => ({ name: m.name, kind: m.kind, hp: m.hp, maxHp: m.maxHp, dread: m.dread }));
+  report.back = c.members.filter((m) => b.units.some((u) => u.memberId === m.id)).map((m) => ({ name: m.name, kind: m.kind, hp: m.hp, maxHp: m.maxHp, dread: m.dread, quieting: m.quieting }));
   c.phase = 'gate';
   refreshCandidates(c);
   advance(c);

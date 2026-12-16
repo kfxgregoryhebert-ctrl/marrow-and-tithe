@@ -1078,3 +1078,4 @@ body[data-screen='battle'] .panel { grid-row: 1; }
   .guide .fold { display: inline; }
   .guide.folded p { display: none; }
 }
+.q-note { color: #c9b3e8; }

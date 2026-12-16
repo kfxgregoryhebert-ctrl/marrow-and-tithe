@@ -56,6 +56,11 @@ export interface Unit {
   upgrades?: UpgradeId[];
   /** The beads' ward has been used up this battle. */
   wardUsed?: boolean;
+  /** The round enemies last added Quieting to this unit, and how much that round. */
+  /** A protected person who, struck down, is carried off hurt rather than killed. */
+  carriedOff?: boolean;
+  quietedRound?: number;
+  quietedBy?: number;
   /** Hushed by a Chalk-Binder: enemy phases left in which this enemy cannot move. */
   hushed?: number;
   kind: UnitKind;

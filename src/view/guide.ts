@@ -12,30 +12,32 @@ interface Step {
   until: GuideSignal;
 }
 
+// One idea a round: walking and reading strikes in round 1, turning a strike in round 2, Quieting and gold
+// abilities in round 3. Each step moves on when the player does it.
 const STEPS: Step[] = [
   {
     title: 'Move',
-    text: 'Your three debtors stand at the bottom of the board. Gold squares show where the selected one can walk: tap one. Each member has 2 actions a round: two moves, or a move and one ability.',
+    text: 'Gold squares show where the selected debtor can walk. Tap one. Each debtor has 2 actions a round: two moves, or a move and one ability.',
     until: 'move',
   },
   {
     title: 'Read the red lines',
-    text: 'Each red line is an enemy\'s next strike. It lands on the red tile at the start of the enemy turn, on whoever stands there. Coyle\'s tappers, the hooded men with buckets, cannot move: stand between them and danger, or deal with the attacker.',
-    until: 'move',
+    text: 'Each red line is an enemy\'s next blow. It lands on the red tile when you end your turn, on whoever stands there. The tappers can\'t move: step between them and a blow, or out of its way yourself. Then press End turn.',
+    until: 'endTurn',
   },
   {
-    title: 'Move their strikes',
-    text: 'A shoved or hooked enemy keeps its strike, but the strike moves with it: push it so the blow lands on empty ground, or on another enemy. Shove one into a pit and it dies. Each member may use one ability a round, plus a move. Pick Shove (Bone-Warden) or Hook (Tithe-Collector) in the panel, then a white square. Before it happens you see what it will do: point at the square, or on a phone tap it once, then tap again (or Do it) to commit.',
+    title: 'Turn a blow',
+    text: 'Shove (Bone-Warden) or Hook (Tithe-Collector) moves an enemy, and its blow moves with it: onto empty ground, onto another enemy, or into a pit with it. Pick one in the panel, then point at a white square to see what will happen.',
     until: 'ability',
   },
   {
     title: 'End the turn',
-    text: 'When everyone has acted, press End turn. Enemies strike, then move and show their next strikes. You can Undo any action before you end the turn.',
+    text: 'Undo takes back anything before you end the turn. When you\'re done, End turn: enemies strike, move, and show their next blows.',
     until: 'endTurn',
   },
   {
     title: 'Purple lines and gold abilities',
-    text: 'Purple lines add Quieting instead of damage. At 4 a member turns to chalk for good, so kill the Pilgrim Chanters early. Gold abilities are your strongest. They spend the battle\'s own Ichor (2 to start, +1 for each kill) and add Quieting. Burn Ichor makes any free ability stronger for 1. What you don\'t spend is bottled and brought home. Win the battle to finish the guide.',
+    text: 'Purple lines add Quieting instead of damage. Quieting stays after the battle, and at 4 a debtor turns to chalk: kill Chanters early. Gold abilities are your strongest; they spend the battle\'s Ichor (+1 for each kill) and add Quieting too. Win the battle to finish the guide.',
     until: 'endTurn',
   },
 ];
