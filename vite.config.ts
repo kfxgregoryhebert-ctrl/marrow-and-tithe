@@ -2,6 +2,10 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { readFileSync } from 'node:fs';
+
+// The version shown in the game is the desktop app's: one number, kept in src-tauri/tauri.conf.json.
+const VERSION: string = JSON.parse(readFileSync(new URL('./src-tauri/tauri.conf.json', import.meta.url), 'utf8')).version;
 
 // A single self-contained HTML file, so each build can be published and played from one link.
 // The build uses a smaller Phaser (src/phaserLite.cjs: no physics, tilemaps, particles or Phaser sound);
@@ -18,6 +22,7 @@ const phaserFlags: Plugin = {
 };
 
 export default defineConfig(({ command }) => ({
+  define: { __VERSION__: JSON.stringify(VERSION.replace(/\.0$/, '')) },
   plugins: command === 'build' ? [phaserFlags, viteSingleFile()] : [viteSingleFile()],
   resolve: command === 'build' ? { alias: [
           { find: /^phaser$/, replacement: fileURLToPath(new URL('./src/phaserLite.cjs', import.meta.url)) },

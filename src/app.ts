@@ -1,6 +1,6 @@
 // The app: one company (campaign) moving between Lantern Gate and battles.
 // Saves to the browser after every change so a reload picks up where you left off.
-import { promote, dismissReport, pickStarters, sign, choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, strikeFromLedger, recruit, skipOptional, takeContract, tonic, mapOf, chooseGate, currentSetup, type CampaignState } from './core/campaign';
+import { promote, dismissReport, pickStarters, sign, choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, strikeFromLedger, recruit, skipOptional, takeContract, tonic, mapOf, chooseGate, currentSetup, currentEvent, type CampaignState } from './core/campaign';
 import type { BattleState, SquadKind, UpgradeId } from './core/types';
 import { TRAITS, WOUNDS, type WoundId } from './core/traits';
 import type { Controller } from './view/controller';
@@ -12,7 +12,8 @@ import { fallenToCarry, hallEntry, unlocksFrom, type HallOutcome } from './core/
 import { loadHall, noteInHall } from './hallStore';
 import { hallPage } from './view/hall';
 import { slotsPage } from './view/slots';
-import { typeOutScene } from './view/typeout';
+import { forgetTold, typeOutScene } from './view/typeout';
+import { playSigning } from './view/signing';
 import { quitGame } from './desktop';
 import { allSlots, clearSlot, firstEmpty, lastSlot, readSlot, writeSlot } from './slots';
 import { Guide } from './view/guide';
@@ -182,6 +183,8 @@ export class App {
   }
 
   private slotsReplacing = false;
+  /** The signing scene is playing. */
+  private signing = false;
 
   /** The three slots, from the title: play one, clear one, or (all full) choose one to replace. */
   private showSlots(replacing: boolean, asking?: number) {
@@ -198,6 +201,7 @@ export class App {
 
   private startNew(slot = firstEmpty() ?? this.slot) {
     this.slot = slot;
+    forgetTold();
     this.campaign = this.freshCompany();
     sound.play('page');
     this.showGate();
@@ -265,7 +269,7 @@ export class App {
   private renderGatePage() {
     document.body.dataset.screen = 'gate';
     document.body.classList.remove('info-open');
-    $('where').textContent = 'Lantern Gate · build 0.9';
+    $('where').textContent = `Lantern Gate · build ${__VERSION__}`;
     $('status').innerHTML = gateStatus(this.campaign);
     const c = this.campaign;
     const brief = this.briefing !== null ? c.offers.find((o) => o.id === this.briefing) : undefined;
@@ -290,7 +294,7 @@ export class App {
     document.body.dataset.screen = 'battle';
     document.body.classList.remove('info-open');
     document.body.removeAttribute('data-fit');
-    $('where').textContent = `${this.battleName} · build 0.9`;
+    $('where').textContent = `${this.battleName} · build ${__VERSION__}`;
     this.ctl.names = Object.fromEntries(this.campaign.members.map((m) => [m.id, m.name]));
     this.ctl.about = Object.fromEntries(
       this.campaign.members.map((m) => [m.id, [`${TRAITS[m.trait].name}: ${TRAITS[m.trait].effect}`, ...m.wounds.map((w) => `${WOUNDS[w].name}: ${WOUNDS[w].effect}`)].join(' ')]),
@@ -504,7 +508,22 @@ export class App {
       if (strikeFromLedger(c, Number(d.strike))) this.gateNotice = `${name} is struck from the Ledger.`;
     }
     else if (d.treat) treatWound(c, Number(d.treat), d.wound as WoundId);
-    else if (d.choice !== undefined) choose(c, Number(d.choice));
+    else if (d.choice !== undefined) {
+      // Signing the Ledger is the moment the Tally is founded: it gets a scene of its own first.
+      if (currentEvent(c) === 'arrival') {
+        if (this.signing) return;
+        this.signing = true;
+        // The figure he writes first and scrapes out: a little under what he settles on.
+        const first = c.debt - 14 - (c.debt % 11);
+        void playSigning({ founder: c.founder ?? 'The founder', first, debt: c.debt }).then(() => {
+          this.signing = false;
+          choose(c, Number(d.choice));
+          this.showGate();
+        });
+        return;
+      }
+      choose(c, Number(d.choice));
+    }
     else if (d.gateChoice !== undefined) chooseGate(c, Number(d.gateChoice));
     else if (d.skip !== undefined) skipOptional(c);
     else if (d.road !== undefined) chooseRoad(c, Number(d.road));

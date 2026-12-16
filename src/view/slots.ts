@@ -2,7 +2,7 @@
 // full) choose which to give up for a new company.
 import type { SaveData } from '../app';
 import { ACT_1 } from '../core/act1';
-import { chapterOf, currentSetup } from '../core/campaign';
+import { chapterOf } from '../core/campaign';
 import { DIFFICULTIES } from '../core/opening';
 import { SQUAD } from '../core/data';
 import { spriteUrl } from './pixelArt';
@@ -24,7 +24,7 @@ function slotCard(n: number, data: SaveData | null, replacing: boolean, asking?:
   const squad = c.members.slice(0, 6).map((m) => `<img src="${spriteUrl(m.kind)}" alt="${esc(SQUAD[m.kind].name)}" title="${esc(m.name)}" width="32" height="32">`).join('');
   const ask = asking === n;
   return `<article class="slot ${done ? 'done' : ''}">
-    <header><h3>${currentSetup(c) === 'signing' || !c.founder ? 'A company not yet signed' : `${esc(c.founder)}'s Tally`}</h3><span class="chip">${esc(DIFFICULTIES[c.difficulty ?? 'hard'].name)}</span></header>
+    <header><h3>${c.founder ? `${esc(c.founder)}'s Tally` : 'The Tally'}</h3><span class="chip">${esc(DIFFICULTIES[c.difficulty ?? 'hard'].name)}</span></header>
     <p class="note">Slot ${n} · ${esc(status)} · day ${c.day} · ${c.members.length} in the company · ${c.debt} marks owed${data.savedAt ? ` · saved ${esc(when(data.savedAt))}` : ''}</p>
     <div class="slot-squad">${squad}</div>
     ${

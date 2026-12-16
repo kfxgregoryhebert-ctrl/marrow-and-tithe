@@ -145,6 +145,8 @@ export interface Gone {
 
 export interface LedgerEntry {
   day: number;
+  /** Which of the Tithe-house's bells had last rung when it was written (6 is morning, 22 the last before the vigil). Missing in older saves. */
+  bell?: number;
   text: string;
   /** A struck-through line: the dead and the taken. */
   struck?: boolean;
@@ -490,7 +492,20 @@ function checkUnlocks(c: CampaignState): void {
 }
 
 function log(c: CampaignState, text: string, struck = false) {
-  c.ledger.unshift({ day: c.day, text: named(c, text), struck });
+  const t = named(c, text);
+  c.ledger.unshift({ day: c.day, bell: bellFor(c.ledger[0], c.day, t), text: t, struck });
+}
+
+/**
+ * The bell a new Ledger line is written at: a new day starts in the morning (the 6th to 8th bell), and
+ * each line after moves the day on by up to two bells (most by none or one), never past the 22nd. Made up from the words
+ * themselves, not the company's seeded dice, so it changes nothing else.
+ */
+export function bellFor(last: LedgerEntry | undefined, day: number, text: string): number {
+  let h = day * 31;
+  for (let i = 0; i < text.length; i++) h = (h * 33 + text.charCodeAt(i)) >>> 0;
+  if (!last || last.day !== day || last.bell === undefined) return 6 + (h % 3);
+  return Math.min(22, last.bell + [0, 0, 1, 1, 2][h % 5]);
 }
 
 function addTrust(c: CampaignState, f: Faction, n: number) {

@@ -248,3 +248,81 @@ export function sceneGateHub(): Grid {
   motes(g, 50, 31, 20, 64);
   return g;
 }
+
+// ---- The signing (signing.ts) -------------------------------------------------
+
+/**
+ * The Ledger open on Penn's desk under an Ichor lamp, seen from above (200×112): two ruled pages, the
+ * left headed in the Church's print with a column of debtors' tally marks, the right blank for the new
+ * debt. signing.ts writes the words over it.
+ */
+export function sceneLedgerOpen(): Grid {
+  const g = new Grid(200, 112);
+  const r = rng(29);
+  // The desk: dark wood, grain running across.
+  for (let y = 0; y < 112; y++)
+    for (let x = 0; x < 200; x++) {
+      const grain = Math.sin(y * 0.9 + Math.sin(x * 0.05 + y * 0.3) * 2);
+      g.set(x, y, grain > 0.75 ? 'L' : grain > -0.2 ? 'l' : 'm', true);
+    }
+  // The lamp's light pooled on the desk, warmest at the top left.
+  glow(g, 24, 10, 60, ['z', 'Z']);
+  // The book's shadow, then its leather boards showing round the pages.
+  g.rect(21, 13, 163, 90, 'j', true);
+  g.rect(18, 10, 164, 90, 'x', true).rect(19, 11, 162, 88, 'r', true);
+  // The two pages, bowed toward the spine.
+  for (const [x0, x1] of [[24, 98], [102, 176]] as const)
+    for (let x = x0; x <= x1; x++) {
+      const toSpine = x0 === 24 ? (x - x0) / (x1 - x0) : 1 - (x - x0) / (x1 - x0);
+      const lift = Math.round(Math.sin(toSpine * Math.PI * 0.5) * 2);
+      for (let y = 14 - lift; y <= 95 + Math.round(lift / 2); y++) {
+        const shade = toSpine > 0.95 ? 'b' : (x + y) % 2 && toSpine > 0.88 ? 'b' : 'B';
+        g.set(x, y, shade, true);
+      }
+    }
+  // The spine's gutter.
+  g.rect(99, 12, 3, 85, 'd', true).line(100, 12, 100, 96, 's', true);
+  // Ruled lines on both pages.
+  for (let y = 26; y <= 90; y += 8) {
+    g.line(28, y, 95, y, 'c', true);
+    g.line(105, y, 172, y, 'c', true);
+  }
+  // Left page: the Church's printed head and a column of earlier debtors, each with its tally scratches.
+  for (let y = 33; y <= 89; y += 8) {
+    const len = 18 + Math.floor(r() * 22);
+    for (let x = 30; x < 30 + len; x++) if (r() < 0.7) g.set(x, y - 2, 'e', true);
+    const marks = 1 + Math.floor(r() * 5);
+    for (let m = 0; m < marks; m++) g.line(76 + m * 3, y - 4, 77 + m * 3, y - 1, 'E', true);
+    if (marks === 5) g.line(75, y - 2, 89, y - 3, 'E', true);
+  }
+  // Foxing: a few spots of age.
+  for (let i = 0; i < 26; i++) g.set(26 + Math.floor(r() * 148), 16 + Math.floor(r() * 78), 'c', true);
+  // The ink pot and the lamp's base, cut off at the edges.
+  g.ellipse(188, 92, 8, 6, 'k', true).ellipse(188, 91, 6, 4, 'n', true).ellipse(188, 90, 3, 2, 'o', true);
+  g.ellipse(8, 6, 10, 8, 'g', true).ellipse(8, 5, 7, 5, 'G', true).ellipse(7, 4, 3, 2, 'Y', true);
+  return g;
+}
+
+/** Penn's quill, nib at the bottom left (16×24). */
+export function quillSprite(): Grid {
+  const g = new Grid(16, 24);
+  g.line(1, 23, 14, 1, 'd', true);
+  for (let i = 0; i < 15; i++) {
+    const x = 5 + i * 0.62;
+    const y = 15 - i * 0.95;
+    g.line(x, y, x - 3 + i * 0.1, y - 2, i % 3 ? 'W' : 'B', true);
+    g.line(x + 1, y + 1, x + 4, y + 1 - i * 0.05, i % 2 ? 'B' : 'W', true);
+  }
+  g.line(1, 23, 3, 20, 'k', true).set(1, 23, 'o', true);
+  return g;
+}
+
+/** A thumb pressed in red wax (20×16). */
+export function thumbSprite(): Grid {
+  const g = new Grid(20, 16);
+  g.ellipse(10, 8, 9, 7, 'x', true).ellipse(10, 8, 8, 6, 'r', true);
+  // The whorl: rings, outside in.
+  for (let k = 3; k >= 0; k--) g.ellipse(10 - k * 0.2, 8, 1 + k * 1.8, 0.8 + k * 1.3, k % 2 ? 'R' : 'r', true);
+  g.set(10, 8, 'R', true).set(4, 5, 'W', true).set(5, 4, 'R', true);
+  return g;
+}

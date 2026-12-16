@@ -2,7 +2,7 @@
 // A low drone under everything, the Sleeper's slow heartbeat, and short effects for what happens.
 // Browsers only allow sound after the player's first click or tap, so nothing plays until then.
 
-export type Sfx = 'ui' | 'move' | 'hit' | 'strike' | 'death' | 'fall' | 'quiet' | 'spasm' | 'crack' | 'ichor' | 'heal' | 'spawn' | 'win' | 'lose' | 'page' | 'beat' | 'bone' | 'leech' | 'chain' | 'gun' | 'chalk' | 'lamp' | 'bell' | 'steal' | 'split' | 'tick';
+export type Sfx = 'ui' | 'move' | 'hit' | 'strike' | 'death' | 'fall' | 'quiet' | 'spasm' | 'crack' | 'ichor' | 'heal' | 'spawn' | 'win' | 'lose' | 'page' | 'beat' | 'bone' | 'leech' | 'chain' | 'gun' | 'chalk' | 'lamp' | 'bell' | 'steal' | 'split' | 'tick' | 'quill' | 'scrape' | 'seal';
 
 const SETTINGS_KEY = 'marrow-and-tithe/settings';
 
@@ -27,6 +27,8 @@ export interface Settings {
   keys?: Record<string, string>;
   /** 'reduce' calms the page's own motion; 'system' follows the device's setting. */
   motion?: 'system' | 'reduce';
+  /** How fast story pages write themselves out. */
+  textSpeed?: 'slow' | 'normal' | 'instant';
   /** How large the page's text and controls are drawn. */
   textSize?: 'normal' | 'large' | 'larger';
 }
@@ -470,6 +472,19 @@ class Audio {
         return this.tone('sine', 2200, 1800, 0.025, 0.03);
       case 'page':
         return this.hiss('bandpass', 2500, 1200, 0.18, 0.12);
+      case 'quill':
+        // A nib on rough paper: a quick dry scratch.
+        return this.hiss('bandpass', 4200 + Math.random() * 1800, 2600, 0.05 + Math.random() * 0.04, 0.05);
+      case 'scrape':
+        // A thumbnail scraping ink off the page.
+        this.hiss('highpass', 3000, 1800, 0.28, 0.07);
+        return this.hiss('bandpass', 900, 600, 0.3, 0.05, 0.03);
+      case 'seal':
+        // A thumb pressed into wax, then the bell across the yard.
+        this.tone('sine', 90, 45, 0.3, 0.5);
+        this.hiss('lowpass', 500, 120, 0.2, 0.25);
+        this.tone('sine', 220, 219, 1.8, 0.12, 0.35);
+        return this.tone('sine', 466, 463, 1.3, 0.05, 0.35);
       case 'move':
         return this.tone('sine', 140, 70, 0.09, 0.25);
       case 'hit':

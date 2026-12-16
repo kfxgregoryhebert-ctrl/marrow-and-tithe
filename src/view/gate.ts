@@ -511,8 +511,14 @@ function standing(c: CampaignState): string {
   </section>`;
 }
 
+/** 7 → "7th bell". */
+function bellWords(n: number): string {
+  const th = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
+  return `${n}${th} bell`;
+}
+
 function ledger(c: CampaignState, all = false): string {
-  const entry = (e: CampaignState['ledger'][number]) => `<li class="${e.struck ? 'struck' : ''}"><span>Day ${e.day}</span><span>${esc(e.text)}</span></li>`;
+  const entry = (e: CampaignState['ledger'][number]) => `<li class="${e.struck ? 'struck' : ''}"><span>Day ${e.day}${e.bell ? `<small>${bellWords(e.bell)}</small>` : ''}</span><span>${esc(e.text)}</span></li>`;
   const recent = c.ledger.slice(0, 6);
   const older = c.ledger.slice(6);
   return `<section class="ledger">

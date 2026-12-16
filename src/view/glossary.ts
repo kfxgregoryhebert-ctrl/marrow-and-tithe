@@ -76,7 +76,7 @@ export function gloss(text: string): string {
     }
     if (!best) break;
     seen.add(best.term.word);
-    out += esc(rest.slice(0, best.i)) + `<span class="term" tabindex="0" role="button" data-tip="${esc(best.term.meaning)}">${esc(rest.slice(best.i, best.i + best.len))}</span>`;
+    out += esc(rest.slice(0, best.i)) + `<span class="term" tabindex="0" role="button" aria-expanded="false" data-tip="${esc(best.term.meaning)}">${esc(rest.slice(best.i, best.i + best.len))}</span>`;
     rest = rest.slice(best.i + best.len);
   }
   return out + esc(rest);

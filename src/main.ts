@@ -5,6 +5,7 @@ import { bindGamepad } from './gamepad';
 import { actionFor, bindKey, resetKeys, type KeyAction } from './keys';
 import { bindGameFeel, showSplash } from './gameFeel';
 import { bindPause } from './view/pause';
+import { initTermTips } from './view/termTip';
 import { canFullscreen, hydrateFromDisk, isDesktop, isFullscreen, openSavesFolder, reportDeeds, savesPath, toggleFullscreen } from './desktop';
 import { deedsFrom } from './core/achievements';
 import { loadHall } from './hallStore';
@@ -41,6 +42,7 @@ new Phaser.Game({
 bindGamepad();
 bindGameFeel();
 bindPause(() => document.getElementById('menu-btn')!.click());
+initTermTips();
 
 // Hot-reload support for the published page: keep the company across reloads of the same build.
 type Hot = { snapshot?: (fn: () => unknown) => void; ready?: (fn: (d: unknown) => void) => void; data?: unknown };
@@ -419,6 +421,7 @@ let downloads: Downloads | null = null;
     if (d.set) {
       if (d.set === 'sound') st.sound = d.val === 'on';
       else if (d.set === 'speed') st.speed = d.val as typeof st.speed;
+      else if (d.set === 'textSpeed') st.textSpeed = d.val as typeof st.textSpeed;
       else if (d.set === 'textSize') st.textSize = d.val as typeof st.textSize;
       else if (d.set === 'motion') st.motion = d.val as typeof st.motion;
       else if (d.set === 'art') {

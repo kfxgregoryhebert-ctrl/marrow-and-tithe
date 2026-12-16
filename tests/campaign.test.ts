@@ -1267,3 +1267,20 @@ describe('unspent battle Ichor', () => {
     expect(c.ledger.some((l) => /bottled/.test(l.text))).toBe(true);
   });
 });
+
+describe('the Ledger keeps the time', () => {
+  it('a new day starts in the morning and the bells only move on', async () => {
+    const { bellFor } = await import('../src/core/campaign');
+    const first = bellFor(undefined, 1, 'The Tally is founded.');
+    expect(first).toBeGreaterThanOrEqual(6);
+    expect(first).toBeLessThanOrEqual(8);
+    let last = { day: 1, bell: first, text: '' };
+    for (let i = 0; i < 40; i++) {
+      const b = bellFor(last, 1, `line ${i}`);
+      expect(b).toBeGreaterThanOrEqual(last.bell);
+      expect(b).toBeLessThanOrEqual(22);
+      last = { day: 1, bell: b, text: '' };
+    }
+    expect(bellFor(last, 3, 'Back from the ledges.')).toBeLessThanOrEqual(8);
+  });
+});

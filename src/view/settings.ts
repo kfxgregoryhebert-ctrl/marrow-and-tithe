@@ -82,6 +82,7 @@ export function settingsHtml(v: SettingsView): string {
     <section>
       <h3>Comfort</h3>
       <div class="set-row"><span>Text size</span>${seg('textSize', s.textSize ?? 'normal', [['normal', 'Normal'], ['large', 'Large'], ['larger', 'Larger']])}</div>
+      <div class="set-row"><span>Story text</span>${seg('textSpeed', s.textSpeed ?? 'normal', [['slow', 'Slow'], ['normal', 'Normal'], ['instant', 'All at once']])}</div>
       <div class="set-row"><span>Motion</span>${seg('motion', s.motion ?? 'system', [['system', 'Follow this device'], ['reduce', 'Reduce']])}</div>
       <div class="set-row"><span>Fullscreen <kbd>F11</kbd></span>${
         v.canFullscreen
