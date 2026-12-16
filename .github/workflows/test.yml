@@ -1,0 +1,20 @@
+# Runs the rules tests and a full build on every push and pull request, so a broken rule or a stale
+# rules table (tests/rulesTables.test.ts) is caught before anything is published.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build

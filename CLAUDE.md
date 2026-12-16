@@ -36,6 +36,7 @@ When a rule changes, change `src/core/data.ts` (or the core logic), add or updat
 - `src/view/places.ts` paints each place's board tiles (floors, walls, pits) for the map's `theme` in `scenarios.ts`; `portraits.ts` and `icons.ts` paint the scene portraits and Lantern Gate icons.
 - `tests/` — Vitest tests for the rules.
 - `scripts/boards.ts` — renders every battle map's painted board (at the start and after some Spasms), and three boards from each set of pieces, to image files, for reviewing art changes: `npx vite-node scripts/boards.ts <out-dir>`.
+- `scripts/rulesTables.ts` — writes the Combat Rules Sheet's number tables from the code to `docs/rules-tables.md`; `tests/rulesTables.test.ts` fails when they drift. After changing a number: run it, then copy the changed tables into the sheet and log the change.
 - `scripts/bot.ts` — a greedy bot that plays every Act 1 battle and whole Act 1 runs across many seeds, for balance and to catch stalls: `npx vite-node scripts/bot.ts 200`.
 - `scripts/sweep.ts` — the bot plays many whole Act 1 runs and reports where companies were lost, how the Tithe was paid, which classes die and how, and any moment a battle couldn't be won on foot: `npx vite-node scripts/sweep.ts 150` (`BOT_DIFF=gentle|hard|cruel`, `BOT_FILL=squad`, `SWEEP_FROM=<seed>`).
 - `scripts/jobs.ts` — plays many of the side jobs posted at Lantern Gate (cull, seal, hold, salvage) with a fresh squad and compares wins, length, losses and pay, by kind and by board: `npx vite-node scripts/jobs.ts 150` (`JOBS_SETS=all` puts every job on a pieced board from any set).
@@ -47,7 +48,7 @@ When a rule changes, change `src/core/data.ts` (or the core logic), add or updat
 ## Commands
 
 - `npm install` once, then `npm run dev` to play locally.
-- `npm test` runs the rules tests. Run it before every commit.
+- `npm test` runs the rules tests. Run it before every commit. `.github/workflows/test.yml` runs the tests and the build on every push.
 - The version shown in the game is `src-tauri/tauri.conf.json`'s (vite.config.ts defines `__VERSION__`); bump it there and in `src-tauri/Cargo.toml` for a release.
 - `npm run build` type-checks and writes a single self-contained `dist/index.html`, which is what gets published as a playable link.
 - `npm run desktop` / `npm run desktop:build` run or package the desktop app (needs Rust; see README).
