@@ -857,6 +857,12 @@ export class BattleScene extends Phaser.Scene {
   /** Animation speed: 1 is normal; the header's Speed switch sets it lower. */
   speed = 1;
 
+  /** Play what's left of the current animations four times as fast (the player pressed Hurry). */
+  hurry(on: boolean): void {
+    this.tweens.timeScale = on ? 4 : 1;
+    this.time.timeScale = on ? 4 : 1;
+  }
+
   private tween(cfg: Phaser.Types.Tweens.TweenBuilderConfig): Promise<void> {
     const k = this.speed;
     return new Promise((resolve) =>

@@ -180,6 +180,13 @@ export class Controller {
   }
 
   /** Back out of aiming: first the tap's forecast, then the ability, back to Move. */
+  /** While the enemy turn (or any action) is playing out: hurry the rest of it along. */
+  hurry(): boolean {
+    if (!this.busy) return false;
+    this.scene.hurry(true);
+    return true;
+  }
+
   /** Back out of an aim or an ability. False when there was nothing to back out of. */
   cancel(): boolean {
     if (this.busy) return true;
@@ -197,9 +204,10 @@ export class Controller {
     if (p.x < 0 || p.y < 0 || p.x >= this.state.width || p.y >= this.state.height) return;
     const { tiles } = this.highlights();
     if (this.selected !== null && this.mode && tiles.some((t) => samePos(t, p))) {
-      // On a phone an ability takes two taps: the first shows what it will do, the second does it.
+      // On a phone a move or an ability takes two taps: the first shows what it will do, the second does it.
       // An ability that would turn its user to chalk always asks first, mouse or not.
-      if ((touch || this.chalksSelf(p)) && this.mode !== 'move' && !(this.armed && this.aim && samePos(this.aim, p))) {
+      // A move on a phone asks the same way, so a slip of the thumb doesn't spend an action.
+      if ((touch || this.chalksSelf(p)) && !(this.armed && this.aim && samePos(this.aim, p))) {
         this.aim = p;
         this.armed = true;
         this.changed();
@@ -293,6 +301,7 @@ export class Controller {
     // Tokens still show the state before these events; the scene animates them forward, then changed() syncs.
     this.scene.clearHighlights();
     await this.scene.play(events, this.state, paths);
+    this.scene.hurry(false);
     this.busy = false;
   }
 

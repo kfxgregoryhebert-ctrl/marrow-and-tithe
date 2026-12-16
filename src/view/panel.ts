@@ -44,7 +44,11 @@ export function bindPanel(ctl: Controller): void {
     if (b?.dataset.fore === 'go') void ctl.confirm();
     else if (b?.dataset.fore === 'cancel') ctl.cancel();
   });
-  $('end-turn').addEventListener('click', () => void ctl.endTurn());
+  $('end-turn').addEventListener('click', () => {
+    if (!ctl.hurry()) void ctl.endTurn();
+  });
+  // A tap on the board while the enemies move hurries them along too.
+  $('board').addEventListener('pointerdown', () => void ctl.hurry(), true);
   document.addEventListener('keydown', (e) => {
     if ((e.target as HTMLElement).closest?.('input, textarea')) return;
     if (document.body.dataset.screen !== 'battle') return;
@@ -58,7 +62,7 @@ export function bindPanel(ctl: Controller): void {
     const act = actionFor(k);
     if (act === 'endTurn' || k === ' ') {
       e.preventDefault();
-      void ctl.endTurn();
+      if (!ctl.hurry()) void ctl.endTurn();
     } else if (act === 'undo') ctl.undo();
     else if (act === 'burn') {
       const p = document.querySelector<HTMLButtonElement>('#acts [data-power]');
@@ -337,11 +341,25 @@ function render(ctl: Controller): void {
     // Keep the bar clear of the target: at the top of the board when aiming low, at the foot when aiming high.
     fore.classList.toggle('top', !!ctl.aim && ctl.aim.y >= s.height / 2);
     fore.innerHTML = `<span class="what"><b>${ABILITIES[ctl.mode].name}:</b> ${forecastText(ctl, f)}</span>` + (ctl.armed ? `<span class="fore-btns"><button class="btn" type="button" data-fore="cancel">Cancel</button>${ctl.chalksSelf() ? '<button class="btn danger" type="button" data-fore="go">Turn to chalk</button>' : '<button class="btn primary" type="button" data-fore="go">Do it</button>'}</span>` : '');
+  } else if (playing && ctl.armed && ctl.mode === 'move' && ctl.aim) {
+    fore.hidden = false;
+    fore.classList.toggle('top', ctl.aim.y >= s.height / 2);
+    const mover = unitById(s, ctl.selected!);
+    const aim = ctl.aim;
+    const cost = mover ? disengagers(s, mover).filter((e) => Math.abs(e.x - aim.x) + Math.abs(e.y - aim.y) > 1).length * RULES.disengageDamage : 0;
+    fore.innerHTML = `<span class="what"><b>Move:</b> walk here.${cost ? ` <span class="warn">Stepping away costs ${cost} HP.</span>` : ''} Tap the square again, or Do it.</span><span class="fore-btns"><button class="btn" type="button" data-fore="cancel">Cancel</button><button class="btn primary" type="button" data-fore="go">Do it</button></span>`;
   } else fore.hidden = true;
   $('zone-btn').classList.toggle('on', ctl.showZone);
 
   ($('undo') as HTMLButtonElement).disabled = !ctl.canUndo();
-  ($('end-turn') as HTMLButtonElement).disabled = !playing;
+  // On a phone the enemy card floats just above the squad tabs and buttons, whatever their height.
+  const panelEl = document.querySelector<HTMLElement>('#battle .panel');
+  if (panelEl) document.body.style.setProperty('--panel-h', `${panelEl.offsetHeight}px`);
+  // While the enemies take their turn, the button hurries them along instead.
+  const moving = ctl.busy && s.phase !== 'won' && s.phase !== 'lost';
+  ($('end-turn') as HTMLButtonElement).disabled = !playing && !moving;
+  $('end-turn').textContent = moving ? 'Hurry ⏩' : 'End turn';
+  $('end-turn').classList.toggle('hurry', moving);
   $('end-turn').classList.toggle('pulse', playing && ctl.ready().length === 0);
   $('log').innerHTML = ctl.log.map((l) => `<li>${esc(l)}</li>`).join('');
   // The keyboard's aim, read out when it moves.
