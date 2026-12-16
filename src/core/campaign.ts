@@ -455,6 +455,23 @@ function newMember(c: CampaignState, kind: SquadKind): Member {
   return { id: c.nextId++, name: `${first} ${pick(c, LAST)}`, kind, hp, maxHp: hp, dread: 0, quieting: trait === 'refinery' ? 1 : 0, relic: null, battles: 0, trait, wounds: [] };
 }
 
+/**
+ * The debtors waiting were named before the founder was: one who shares the founder's first name takes
+ * another (the first free one, not a roll, so nothing else in the company's seeded future changes).
+ */
+function renameAfterFounder(c: CampaignState) {
+  const mine = c.founder?.split(' ')[0];
+  if (!mine) return;
+  const everyone = [...c.members, ...(c.candidates ?? []), ...(c.starters ?? [])];
+  for (const m of everyone) {
+    const [first, ...rest] = m.name.split(' ');
+    if (first !== mine) continue;
+    const taken = new Set([mine, ...everyone.map((o) => o.name.split(' ')[0])]);
+    const free = FIRST.find((f) => !taken.has(f));
+    if (free) m.name = [free, ...rest].join(' ');
+  }
+}
+
 /** A member joins the company, carrying the oldest waiting relic if there is one. */
 function join(c: CampaignState, m: Member) {
   const relic = c.relics.shift();
@@ -586,6 +603,7 @@ export function currentSetup(c: CampaignState): SetupId | null {
 export function sign(c: CampaignState, name: string, difficulty: Difficulty): boolean {
   if (currentSetup(c) !== 'signing') return false;
   c.founder = cleanName(name) ?? c.founder ?? FOUNDER_NAMES[0];
+  renameAfterFounder(c);
   c.difficulty = difficulty;
   c.titheAmount = CAMPAIGN.firstTithe + TITHE_SHIFT[difficulty];
   log(c, `${c.founder} opens a fresh Ledger at Lantern Gate.`);

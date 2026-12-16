@@ -15,7 +15,7 @@ interface Step {
 const STEPS: Step[] = [
   {
     title: 'Move',
-    text: 'Your three debtors stand at the bottom of the board. Gold squares show where the selected one can walk: tap one. Each member has 2 actions a round, to move or to use an ability.',
+    text: 'Your three debtors stand at the bottom of the board. Gold squares show where the selected one can walk: tap one. Each member has 2 actions a round: two moves, or a move and one ability.',
     until: 'move',
   },
   {
@@ -47,6 +47,8 @@ export class Guide {
   active = false;
   /** A one-time tip on show in the guide's place, when the guide itself isn't running. */
   private shown: Tip | null = null;
+  /** On a phone the note over the board can be folded down to its title line. */
+  private folded = false;
 
   /** Show a one-time tip, unless the guide is running or the tip was seen before. */
   tip(t: Tip | null): void {
@@ -61,6 +63,10 @@ export class Guide {
       if (!b) return;
       if (b.dataset.guide === 'next') this.next();
       else if (b.dataset.guide === 'skip') this.finish();
+      else if (b.dataset.guide === 'fold') {
+        this.folded = !this.folded;
+        this.render();
+      }
       else if (b.dataset.guide === 'tip' && this.shown) {
         markTip(this.shown.id);
         this.shown = null;
@@ -101,9 +107,14 @@ export class Guide {
 
   private render(): void {
     const el = $('guide');
+    el.classList.toggle('folded', this.folded);
+    const fold = `<button class="link fold" type="button" data-guide="fold" aria-expanded="${!this.folded}">${this.folded ? 'Show' : 'Hide'}</button>`;
+    // On a phone it floats just under the header, over the top of the board.
+    const head = document.querySelector('.site-head')?.getBoundingClientRect();
+    if (head) document.body.style.setProperty('--board-top', `${Math.round(head.bottom)}px`);
     if (!this.active && this.shown) {
       el.hidden = false;
-      el.innerHTML = `<div class="guide-head"><b>${this.shown.title}</b><span><button class="link" type="button" data-guide="tip">Got it</button></span></div><p>${this.shown.text}</p>`;
+      el.innerHTML = `<div class="guide-head"><b>${this.shown.title}</b><span>${fold}<button class="link" type="button" data-guide="tip">Got it</button></span></div><p>${this.shown.text}</p>`;
       return;
     }
     if (!this.active) {
@@ -112,6 +123,6 @@ export class Guide {
     }
     const st = STEPS[this.step];
     el.hidden = false;
-    el.innerHTML = `<div class="guide-head"><b>${this.step + 1} of ${STEPS.length} · ${st.title}</b><span><button class="link" type="button" data-guide="next">${this.step === STEPS.length - 1 ? 'Done' : 'Next'}</button><button class="link" type="button" data-guide="skip">Skip the guide</button></span></div><p>${st.text}</p>`;
+    el.innerHTML = `<div class="guide-head"><b>${this.step + 1} of ${STEPS.length} · ${st.title}</b><span>${fold}<button class="link" type="button" data-guide="next">${this.step === STEPS.length - 1 ? 'Done' : 'Next'}</button><button class="link" type="button" data-guide="skip">Skip the guide</button></span></div><p>${st.text}</p>`;
   }
 }

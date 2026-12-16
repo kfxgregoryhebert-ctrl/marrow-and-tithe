@@ -139,7 +139,7 @@ export class App {
     document.body.removeAttribute('data-fit');
     this.slot = lastSlot();
     const saved = this.load();
-    renderTitle($('title'), saved?.campaign ?? null, loadHall().length, allSlots().filter((x) => x.data).length);
+    renderTitle($('title'), saved?.campaign ?? null, loadHall().filter((h) => h.outcome !== 'playing').length, allSlots().filter((x) => x.data).length);
     window.scrollTo({ top: 0 });
   }
 
@@ -233,7 +233,11 @@ export class App {
     if (before && before === this.lastPage) {
       window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
       if (anchor) this.restoreAnchor(anchor);
-    } else window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      // Again once the page has settled: a focus or a late layout change can otherwise leave it scrolled down.
+      requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
+    }
   }
 
   /**

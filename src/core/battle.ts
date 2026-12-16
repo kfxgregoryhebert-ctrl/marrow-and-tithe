@@ -497,7 +497,31 @@ export function strandedBoss(c: Ctx): void {
       const d = Math.abs(x - boss.x) + Math.abs(y - boss.y);
       if (d < bestD) (best = p), (bestD = d);
     }
-  if (!best) return;
+  if (!best) {
+    // Nowhere the squad can reach touches open ground near her: it's the squad that's walled in. Whoever
+    // has nowhere at all to step climbs out to the nearest open ground with room around it, then she's checked again.
+    let moved = false;
+    for (const u of squad) {
+      if (walkRegion(s, u).size > 1) continue;
+      let to: Pos | undefined;
+      let d0 = Infinity;
+      for (let y = 0; y < s.height; y++)
+        for (let x = 0; x < s.width; x++) {
+          const p = { x, y };
+          if (s.tiles[y][x] !== 'floor' || unitAt(s, p) || !neighbours(p).some((n) => s.tiles[n.y]?.[n.x] === 'floor' && !unitAt(s, n))) continue;
+          const d = Math.abs(x - u.x) + Math.abs(y - u.y);
+          if (d < d0) (to = p), (d0 = d);
+        }
+      if (!to) continue;
+      const from = { x: u.x, y: u.y };
+      u.x = to.x;
+      u.y = to.y;
+      c.events.push({ type: 'move', unit: u.id, from, to: { ...to }, forced: false, climbed: true });
+      moved = true;
+    }
+    if (moved) strandedBoss(c);
+    return;
+  }
   const from = { x: boss.x, y: boss.y };
   boss.x = best.x;
   boss.y = best.y;

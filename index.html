@@ -23,7 +23,6 @@
       <section id="title" class="title" hidden></section>
       <section id="gate" class="gate" hidden></section>
       <div class="game" id="battle">
-        <div id="guide" class="guide" hidden></div>
         <div class="board-area"><div class="boardwrap">
           <div id="board" tabindex="0" role="application" aria-roledescription="battle board" aria-label="Battle board" aria-describedby="board-keys"></div>
           <p id="board-keys" class="sr-only">Arrow keys aim at a tile and read out what is there. Enter acts on it. Tab picks the next member; A, S, D and F choose Move or an ability. T shows every tile an enemy could strike. E ends the turn, Z undoes.</p>
@@ -34,6 +33,7 @@
         </div></div>
         <div class="sheet-back" id="sheet-back"></div>
         <aside class="panel">
+          <div id="guide" class="guide" hidden role="note" aria-live="polite"></div>
           <div class="sheet-head"><b>Details</b><button class="btn small" type="button" id="info-close">Close</button></div>
           <div class="tabs" id="tabs" role="group" aria-label="Your squad"></div>
           <div class="card" id="card"></div>
@@ -45,7 +45,7 @@
             <button class="btn" id="undo" type="button">Undo</button>
             <button class="btn primary" id="end-turn" type="button">End turn</button>
           </div>
-          <ol class="log" id="log" aria-label="Battle log"></ol>
+          <ol class="log" id="log" aria-label="Battle log" tabindex="0"></ol>
           <div id="foe"></div>
         </aside>
       </div>

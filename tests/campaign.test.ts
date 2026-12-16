@@ -1284,3 +1284,14 @@ describe('the Ledger keeps the time', () => {
     expect(bellFor(last, 3, 'Back from the ledges.')).toBeLessThanOrEqual(8);
   });
 });
+
+describe('the founder\'s name', () => {
+  it('no debtor waiting shares the founder\'s first name', async () => {
+    const { newCampaign, sign } = await import('../src/core/campaign');
+    const c = newCampaign(11);
+    const first = (c.starters ?? [])[0].name.split(' ')[0];
+    sign(c, `${first} Holt`, 'hard');
+    const all = [...c.members, ...(c.candidates ?? []), ...(c.starters ?? [])];
+    expect(all.some((m) => m.name.split(' ')[0] === first)).toBe(false);
+  });
+});

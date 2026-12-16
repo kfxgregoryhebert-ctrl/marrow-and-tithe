@@ -163,6 +163,8 @@ export class Controller {
   setMode(mode: Mode) {
     if (this.busy) return;
     this.mode = mode;
+    // Back to walking: nothing is being burnt.
+    if (mode === 'move' || mode === null) this.power = false;
     this.disarm();
     this.changed();
   }
@@ -214,6 +216,14 @@ export class Controller {
       if (!unitAt(this.state, p)) return;
     }
     const u = unitAt(this.state, p);
+    // A click on empty ground the ability can't reach puts the ability away, and the Burn with it, so
+    // nothing burns by surprise later.
+    if (!u && this.mode && this.mode !== 'move') {
+      this.mode = 'move';
+      this.power = false;
+      this.changed();
+      return;
+    }
     // Tapping anything but an enemy or a protected person puts away what was being read about.
     if (u?.side !== 'enemy' && u?.side !== 'neutral' && this.inspected !== null) {
       this.inspected = null;
@@ -287,7 +297,18 @@ export class Controller {
   }
 
   private record(events: GameEvent[]) {
+    // Several reinforcements marked at once are one line, not the same line again and again.
+    const marked = events.filter((e) => e.type === 'spawnMarked').length;
+    let markedSaid = false;
     for (const e of events) {
+      if (e.type === 'spawnMarked') {
+        if (markedSaid) continue;
+        markedSaid = true;
+        if (marked > 1) {
+          this.addLog(`${marked} reinforcements are coming: something claws at the flesh under each dashed circle. Stand on one to block it (you take 1).`);
+          continue;
+        }
+      }
       const line = describe(e, this.state, this.names);
       if (line) this.addLog(line);
     }

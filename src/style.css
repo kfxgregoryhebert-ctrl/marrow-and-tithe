@@ -164,7 +164,7 @@ body[data-screen='gate'] #title, body[data-screen='battle'] #title { display: no
 .title-about { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px 28px; color: var(--muted); font-size: 15px; }
 .title-about p { margin: 0; }
 .title-about b { color: var(--ink); }
-.guide { grid-column: 1 / -1; background: #241a12; border: 1px solid var(--ichor); border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px; }
+.guide { background: #241a12; border: 1px solid var(--ichor); border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px; }
 .guide[hidden] { display: none; }
 .guide-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; align-items: baseline; }
 .guide-head b { color: var(--ichor); }
@@ -523,7 +523,6 @@ body[data-screen='battle'] .wrap > .site-head h1 { font-size: 30px; }
 body[data-screen='battle'] .wrap > .site-head .sub { margin-top: 2px; }
 body[data-screen='battle'] #help { display: none; }
 body[data-screen='battle'] .game { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto minmax(0, 1fr); align-items: stretch; gap: 8px 16px; }
-body[data-screen='battle'] .guide { grid-column: 1 / -1; }
 .board-area { container-type: size; min-width: 0; min-height: 0; display: grid; place-items: center; }
 body[data-screen='battle'] .boardwrap { width: min(100cqw, calc(100cqh * var(--bw, 1) / var(--bh, 1))); max-width: none; aspect-ratio: var(--bw, 1) / var(--bh, 1); }
 body[data-screen='battle'] .panel { min-height: 0; overflow-y: auto; align-content: start; overscroll-behavior: contain; }
@@ -569,7 +568,6 @@ body.help-open { overflow: hidden; }
 }
 .sheet-back { display: none; }
 .sheet-head b { font-size: 15px; color: var(--ichor); }
-body[data-screen='battle'] .guide { grid-row: 1; }
 body[data-screen='battle'] .board-area { grid-row: 2; grid-column: 1; }
 body[data-screen='battle'] .panel { grid-row: 2; grid-column: 2; }
 @media (max-width: 820px) {
@@ -1066,3 +1064,17 @@ body.reduce-motion .wrap.screen-in { animation: none; }
 .signing.done .sg-caption { opacity: 1; transform: none; }
 .sg-skip { position: absolute; right: 20px; bottom: 16px; margin: 0; font-size: 13px; color: var(--muted); opacity: 0.7; }
 .signing.done .sg-skip { opacity: 0; }
+
+/* The guide and battle tips sit in the side panel, so the board never moves under the pointer. On a
+   phone they float over the top of the board instead, and fold down to one line. */
+body[data-screen='battle'] .game { grid-template-rows: minmax(0, 1fr); }
+body[data-screen='battle'] .board-area { grid-row: 1; }
+body[data-screen='battle'] .panel { grid-row: 1; }
+.guide .fold { display: none; }
+@media (max-width: 820px) {
+  body[data-screen='battle'] .game { grid-template-rows: minmax(0, 1fr) auto; }
+  body[data-screen='battle'] .panel { grid-row: 2; }
+  body[data-screen='battle'] .panel > .guide { position: fixed; z-index: 21; left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); top: calc(var(--board-top, 64px) + 4px); max-height: 42dvh; overflow-y: auto; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65); background: rgba(36, 26, 18, 0.97); }
+  .guide .fold { display: inline; }
+  .guide.folded p { display: none; }
+}
