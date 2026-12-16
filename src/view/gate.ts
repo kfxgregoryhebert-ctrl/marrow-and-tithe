@@ -457,6 +457,7 @@ function mainSection(c: CampaignState): { title: string; body: string } {
   const st = currentStep(c);
   if (c.titheDue) return { title: 'The collector', body: titheCard(c) };
   if (st?.kind === 'event') return { title: 'At the gate', body: eventCard(c) };
+  if (c.offers[0]?.retake) return { title: 'The fight still waiting', body: `<p class="lead">The Tally was beaten here and limped home. The contract still stands, and the road goes nowhere else until it's done.</p>${c.offers.map((o) => contractCard(c, o)).join('')}` };
   if (st?.kind === 'branch') return { title: BRANCHES[st.id].title, body: branchSection(c) };
   if (st?.kind === 'optional') return { title: 'Work posted at the gate', body: optionalSection(c) };
   return { title: 'The next contract', body: c.offers.map((o) => contractCard(c, o)).join('') };

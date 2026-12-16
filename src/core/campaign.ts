@@ -35,6 +35,8 @@ export const CAMPAIGN = {
   /** Optional contracts cost time: this many marks of interest accrue while the company works. */
   optionalInterest: 15,
   restHealFraction: 0.5,
+  /** What the Church charges for a contract the Tally failed and limped home from (Gentle and Hard). */
+  failedContract: 20,
   /** A member who sits a battle out at the gate rests this much Quieting off. The only steady way back from chalk. */
   benchCalm: 1,
   /** A Watchman founder knows where a company can sleep: rest heals this much instead. */
@@ -126,6 +128,8 @@ export interface Contract {
   neutrals?: Protected[];
   /** Set for story battles; optional contracts have none. */
   story?: StoryId;
+  /** A lost battle offered again: its road (if any) was taken already. */
+  retake?: boolean;
   /** What an optional job asks, for the briefing (story battles keep theirs in the script). */
   goal?: string;
   /** Which of the enemies (by index) are elites, and their extra. */
@@ -165,6 +169,9 @@ export interface Report {
   wounded: { name: string; wound: string; effect: string }[];
   /** The squad that came back, after the rest. */
   back: { name: string; kind: SquadKind; hp: number; maxHp: number; dread: number; quieting?: number }[];
+  /** Lost, and limped home: what it cost. Gentle may also fight it again from the start. */
+  limped?: { debt: number; giver: Faction };
+  canRetry?: boolean;
   /** Who rested Quieting off at the gate while the others fought. */
   calmed?: { name: string; quieting: number }[];
   /** Protected people lost. */
@@ -224,6 +231,10 @@ export interface CampaignState {
   ledger: LedgerEntry[];
   /** The last battle's after-action report, until the player has read it. */
   report?: Report | null;
+  /** Chapters in which the Tally has already limped home from a lost battle (Hard allows one each). */
+  failedChapters?: number[];
+  /** Gentle: the company as it was before the current battle, so a lost one can be fought again. */
+  before?: string;
   /** The debt after each thing that moved it. */
   debtHistory?: DebtPoint[];
   /** Every battle fought, in order, for the map of the Limb. Missing in saves from before it was kept. */
@@ -1266,6 +1277,11 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
 export function takeContract(c: CampaignState, contractId: number): { scenario: Scenario; options: BattleOptions; seed: number } | null {
   const contract = c.offers.find((o) => o.id === contractId);
   if (!contract || !canTakeContract(c)) return null;
+  // On Gentle a lost battle can be fought again from the start: keep the company as it was.
+  if (c.difficulty === 'gentle') {
+    const { before: _b, report: _r, ...rest } = c;
+    c.before = JSON.stringify({ ...rest, retryOf: contractId });
+  } else delete c.before;
   if (contract.road) takeRoad(c, contract.road.branch, contract.road.index);
   c.active = contract;
   c.phase = 'battle';
@@ -1301,6 +1317,7 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
     report.ichor.after = c.ichor;
     report.debt.after = c.debt;
     c.report = report;
+    if (!report.canRetry) delete c.before;
   };
 
   for (const u of b.units) {
@@ -1334,8 +1351,39 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
   }
 
   c.active = null;
+  // Only Cruel ends the run at the first lost battle. On Gentle and Hard the company limps home, if
+  // anyone is left: the dead stay dead, the failed contract costs debt and the giver's trust, and the
+  // same battle waits to be fought again.
+  const chapter = chapterOf(c).index;
+  const secondThisChapter = c.difficulty === 'hard' && (c.failedChapters ?? []).includes(chapter);
+  if (b.phase === 'lost' && c.members.length && c.difficulty !== 'cruel' && !secondThisChapter) {
+    (c.failedChapters ??= []).push(chapter);
+    c.debt += CAMPAIGN.failedContract;
+    addTrust(c, contract.giver, -1);
+    report.limped = { debt: CAMPAIGN.failedContract, giver: contract.giver };
+    report.canRetry = !!c.before;
+    report.debt.extra = CAMPAIGN.failedContract;
+    noteDebt(c, `${contract.title} (failed)`);
+    log(c, `The Tally limps home from ${contract.title.toLowerCase()}, beaten. The ${FACTION_NAMES[contract.giver]} charge ${CAMPAIGN.failedContract} marks for the failed contract.`, true);
+    for (const m of c.members) {
+      const benched = !b.units.some((u) => u.memberId === m.id);
+      m.hp = benched ? m.maxHp : Math.max(1, Math.min(m.maxHp, m.hp + Math.ceil(m.maxHp * CAMPAIGN.restHealFraction)));
+      m.dread = benched ? 0 : Math.max(0, m.dread - CAMPAIGN.restDreadRecovery);
+    }
+    report.back = c.members.filter((m) => b.units.some((u) => u.memberId === m.id)).map((m) => ({ name: m.name, kind: m.kind, hp: m.hp, maxHp: m.maxHp, dread: m.dread, quieting: m.quieting }));
+    c.phase = 'gate';
+    // The same fight waits: a story battle (its road already taken) is offered again; side work is posted afresh.
+    const st = currentStep(c);
+    if (contract.story && (st?.kind === 'story' || st?.kind === 'branch')) c.offers = [{ ...storyContract(c, contract.story), retake: true }];
+    else enterStep(c);
+    refreshCandidates(c);
+    checkStranded(c);
+    finish();
+    return;
+  }
   if (b.phase === 'lost' || !c.members.length) {
     c.phase = 'over';
+    if (secondThisChapter) log(c, 'A second failed contract in as many weeks: the Church tears up the Tally\'s paper.', true);
     log(c, 'The Tally is gone. The debt passes to the next of kin.', true);
     log(c, 'Ness, the founder\'s daughter, is entered into Church service, as the contract allowed.', true);
     finish();
@@ -1412,6 +1460,20 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
   checkStranded(c);
   rollGateEvent(c);
   finish();
+}
+
+/**
+ * Gentle: fight a lost battle again from its start. The company goes back to how it was before the
+ * battle (the fallen with it); returns the contract to take again, or null if there's nothing to go back to.
+ */
+export function retryBattle(c: CampaignState): number | null {
+  if (!c.before) return null;
+  const snap = JSON.parse(c.before) as CampaignState & { retryOf: number };
+  for (const k of Object.keys(c)) delete (c as unknown as Record<string, unknown>)[k];
+  const { retryOf, ...rest } = snap;
+  Object.assign(c, rest);
+  log(c, 'The Tally goes back out to try it again.');
+  return retryOf;
 }
 
 // ---- Gate events -------------------------------------------------------------

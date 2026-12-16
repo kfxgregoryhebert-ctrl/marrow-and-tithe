@@ -3,7 +3,7 @@
 import { ACT_1, BRANCHES, EVENTS, STORY, type Step } from '../core/act1';
 import { RANKS, rankOf } from '../core/growth';
 import { promotionPicker, rankMark } from './ranks';
-import { waitingPromotion, mapOf, CAMPAIGN, battleIchor, debtPaid, jobRate, battleInterest, canTakeContract, chapterOf, currentStep, fielded, storyDef, tithe, type CampaignState, type Contract } from '../core/campaign';
+import { FACTION_NAMES, waitingPromotion, mapOf, CAMPAIGN, battleIchor, debtPaid, jobRate, battleInterest, canTakeContract, chapterOf, currentStep, fielded, storyDef, tithe, type CampaignState, type Contract } from '../core/campaign';
 import { ELITE_HP, ELITES, ENEMIES, RULES, SQUAD } from '../core/data';
 import type { EnemyKind } from '../core/types';
 import { spriteUrl } from './pixelArt';
@@ -222,7 +222,10 @@ export function renderReport(el: HTMLElement, c: CampaignState): void {
       <p class="result ${r.won ? 'won' : 'lost'}">${r.won ? `Won in ${r.rounds} round${r.rounds === 1 ? '' : 's'}.` : 'Lost.'} ${r.line ? esc(r.line) : r.fallen.length ? `${r.fallen.length === 1 ? 'One' : r.fallen.length} of the Tally did not come back.` : r.won ? 'Everyone came back.' : ''}</p>`;
   const promo = c.members.some((m) => r.promoted?.some((x) => x.id === m.id) && promotionPicker(m));
   const tabs = r.won ? ['Squad', promo ? 'Promotion ●' : 'Pay & debt', 'Ledger', 'The road'] : ['Squad', 'Ledger', 'The road'];
-  const foot = `<p class="next-line">${esc(nextLine(c))}</p><button class="btn primary big" type="button" data-onward>${c.phase === 'over' ? 'Read the end' : c.phase === 'complete' ? 'Continue' : 'Back to Lantern Gate'}</button>`;
+  const limp = r.limped
+    ? `<p class="limped"><b>Beaten, not finished.</b> The ${esc(FACTION_NAMES[r.limped.giver])} charge ${r.limped.debt} marks for the failed contract, and trust the Tally a little less. ${r.fallen.length ? 'The fallen stay fallen. ' : ''}The same fight waits at the gate.${r.canRetry ? ' On Gentle you can also fight it again from the start, as if it never happened.' : c.difficulty === 'hard' ? ' <b>Lose another battle in this chapter and the Church ends the Tally.</b>' : ''}</p>`
+    : '';
+  const foot = `${limp || `<p class="next-line">${esc(nextLine(c))}</p>`}<span class="foot-btns">${r.canRetry ? '<button class="btn big" type="button" data-retry>Fight it again</button>' : ''}<button class="btn primary big" type="button" data-onward>${c.phase === 'over' ? 'Read the end' : c.phase === 'complete' ? 'Continue' : r.limped ? 'Limp home to Lantern Gate' : 'Back to Lantern Gate'}</button></span>`;
   el.innerHTML = fitScreen(`report ${r.won ? (promo ? 'promoting' : '') : 'lost'}`, head, tabs, panes, foot);
 }
 

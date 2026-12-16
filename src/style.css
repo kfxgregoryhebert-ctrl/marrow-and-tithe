@@ -1079,3 +1079,6 @@ body[data-screen='battle'] .panel { grid-row: 1; }
   .guide.folded p { display: none; }
 }
 .q-note { color: #c9b3e8; }
+.limped { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--muted); max-width: 62ch; }
+.limped b { color: var(--ink); }
+.foot-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }

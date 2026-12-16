@@ -1345,3 +1345,56 @@ describe('the first contract is a lesson', () => {
     expect(c.ledger.some((l) => l.text.includes('carried off the ledges'))).toBe(true);
   });
 });
+
+describe('a lost battle', () => {
+  const lose = (b: BattleState) => {
+    const sq = b.units.filter((u) => u.side === 'squad');
+    sq[0].dead = true;
+    sq[0].deathCause = 'slain';
+    b.phase = 'lost';
+    return b;
+  };
+  it('on Hard the company limps home: the dead stay dead, debt and trust are charged, the same fight waits', async () => {
+    const { retryBattle } = await import('../src/core/campaign');
+    const c = fresh(31);
+    advanceTo(c, 'story', 'ledges');
+    const members = c.members.length;
+    const debt = c.debt;
+    const b = startBattle(c);
+    finishBattle(c, lose(b));
+    expect(c.phase).toBe('gate');
+    expect(c.members.length).toBe(members - 1);
+    expect(c.debt).toBe(debt + CAMPAIGN.failedContract);
+    expect(c.report!.limped).toBeTruthy();
+    expect(c.report!.canRetry).toBe(false);
+    expect(retryBattle(c)).toBeNull();
+    expect(c.offers[0].story).toBe('ledges');
+    expect(c.offers[0].retake).toBe(true);
+    expect(currentStep(c)).toEqual({ kind: 'story', id: 'ledges' });
+    // A second loss in the same chapter ends it.
+    finishBattle(c, lose(startBattle(c)));
+    expect(c.phase).toBe('over');
+  });
+  it('on Gentle it can be fought again from the start, as if it never happened', async () => {
+    const { retryBattle } = await import('../src/core/campaign');
+    const c = newCampaign(32);
+    sign(c, 'Una Voss', 'gentle');
+    advanceTo(c, 'story', 'ledges');
+    const names = c.members.map((m) => m.name);
+    const debt = c.debt;
+    finishBattle(c, lose(startBattle(c)));
+    expect(c.report!.canRetry).toBe(true);
+    const id = retryBattle(c);
+    expect(id).not.toBeNull();
+    expect(c.members.map((m) => m.name)).toEqual(names);
+    expect(c.debt).toBe(debt);
+    expect(c.offers.some((o) => o.id === id)).toBe(true);
+  });
+  it('on Cruel one lost battle ends the Tally', () => {
+    const c = newCampaign(33);
+    sign(c, 'Una Voss', 'cruel');
+    advanceTo(c, 'story', 'ledges');
+    finishBattle(c, lose(startBattle(c)));
+    expect(c.phase).toBe('over');
+  });
+});

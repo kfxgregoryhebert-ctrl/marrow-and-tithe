@@ -1,6 +1,6 @@
 // The app: one company (campaign) moving between Lantern Gate and battles.
 // Saves to the browser after every change so a reload picks up where you left off.
-import { promote, dismissReport, pickStarters, sign, choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, strikeFromLedger, recruit, skipOptional, takeContract, tonic, mapOf, chooseGate, currentSetup, currentEvent, type CampaignState } from './core/campaign';
+import { promote, dismissReport, pickStarters, sign, choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, strikeFromLedger, recruit, skipOptional, takeContract, tonic, mapOf, chooseGate, currentSetup, currentEvent, retryBattle, type CampaignState } from './core/campaign';
 import type { BattleState, SquadKind, UpgradeId } from './core/types';
 import { TRAITS, WOUNDS, type WoundId } from './core/traits';
 import type { Controller } from './view/controller';
@@ -483,6 +483,16 @@ export class App {
     if (d.onward !== undefined) {
       dismissReport(c);
       this.showGate();
+      return;
+    }
+    if (d.retry !== undefined) {
+      // Gentle: back to before the battle, and straight into it again.
+      const id = retryBattle(c);
+      const offer = id !== null ? c.offers.find((o) => o.id === id) : undefined;
+      const battle = offer ? takeContract(c, offer.id) : null;
+      if (!battle || !offer) return this.showGate();
+      this.battleName = `${offer.title} · ${battle.scenario.name}`;
+      this.showBattle({ scenario: battle.scenario, seed: battle.seed, options: battle.options });
       return;
     }
     if (d.brief) {
