@@ -396,7 +396,7 @@ function scenePage(c: CampaignState): string {
   const foot = `<div class="choices">${ev.choices.map((x, i) => (x.when && !x.when(c.flags) ? '' : `<button class="btn choice ${ev.choices.length === 1 ? 'primary' : ''}" type="button" data-choice="${i}"><span>${esc(x.label)}</span>${choiceNote(x.effect, x.note)}</button>`)).join('')}</div>`;
   if (inOpening(c))
     return fitScreen('scene-fit opening', openingHead(c, id === 'origin' ? null : ev.title), ['The choice', 'The Ledger so far'], [
-      { tab: 0, area: 'main', cls: 'event', html: body.replace(eventHeading(id, ev.title), id === 'origin' ? eventHeading(id, ev.title) : '') + foot },
+      { tab: 0, area: 'main', cls: 'event', html: body.replace(eventHeading(id, ev.title), id === 'origin' ? eventHeading(id, ev.title) : '') + foot + (ev.choices.length > 1 ? '<p class="choose-any"><button class="link" type="button" data-choose-any>Not sure? Choose for me</button></p>' : '') },
       { tab: 1, area: 'side', cls: 'so-far', html: ledgerSoFar(c) },
     ], '');
   return fitScreen('scene-fit', head, [], [{ tab: 0, area: 'auto', cls: 'event', html: body }], foot);

@@ -80,5 +80,10 @@ export async function toggleFullscreen(): Promise<boolean> {
   return !!document.fullscreenElement;
 }
 
+/** The desktop window at a set size (it leaves fullscreen). */
+export async function setWindowSize(width: number, height: number): Promise<void> {
+  await tauri?.core.invoke('set_window_size', { width, height }).catch(() => {});
+}
+
 /** Whether filling the screen is possible here. */
 export const canFullscreen = (): boolean => !!tauri || !!document.fullscreenEnabled;

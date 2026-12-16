@@ -65,3 +65,16 @@ Two Bone-Wardens carried a company through Act 1 untroubled, and Ichor went almo
 - [x] **The Ledger keeps the time:** each line has the bell it was written at (6th to 8th bell in the morning, moving on through the day; `bellFor`).
 - [x] **Defined words** stand out (gold, dotted underline) and open a note beside the word on a click, not at the foot of the window (`view/termTip.ts`).
 - [x] **The title fills the window,** the way in down the left; "How it plays" and "This build" moved to How to play.
+
+## 10. From the independent review (agreed 2026-12-16)
+
+An outside Claude session reviewed build 0.11 from every angle ("Marrow & Tithe: independent review", a Claude Doc).
+
+- [x] **Bugs and layout jumps:** battle tips and the guide sit in the side panel (a foldable note on a phone), so the board never moves mid-turn; Burn disarms with its ability; one log line for several reinforcements; a walled-in squad member climbs out (the Mother was unreachable on Gentle); the last-blow line; founder's name kept out of the debtor pool; the Hall counts ended companies; the guide's step 1; the battle log reachable by keyboard; new gate pages open at the top.
+- [x] **Quieting can come down:** sitting a battle out rests 1 off; enemies add at most 1 a member a round and hound the nearly-chalked less; the briefing and report show it.
+- [x] **The first contract is a lesson** on Gentle and Hard: fewer and later enemies, tappers clear of the Pilgrims, Tam carried off hurt instead of killed; the guide teaches one idea a round.
+- [x] **A lost battle needn't end the run:** Gentle can fight it again; Hard limps home (once a chapter); Cruel unchanged.
+- [x] **Phone battles:** abilities on two rows, moves confirm like abilities, the enemy card clear of the tabs; Hurry plays the enemy turn four times as fast.
+- [x] **The Rules Sheet** is brought up to date; its tables come from `scripts/rulesTables.ts` and a test catches drift; GitHub runs the tests on every push.
+- [x] **Steam basics:** window sizes (1280×800, 1600×900, 1920×1080) in Settings on the desktop; Credits (title screen and How to play) and THIRD_PARTY_NOTICES.md shipped with the desktop game; "Choose for me" on the opening's choices.
+- [ ] Only the project lead can: a few recorded playtests with new players (log them in the Rules Sheet), the Steam App ID and Steamworks setup, signed installers, and a full Rust-crate licence list (`cargo about`) before a store release.

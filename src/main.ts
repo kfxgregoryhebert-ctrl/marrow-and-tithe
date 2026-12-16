@@ -6,7 +6,7 @@ import { actionFor, bindKey, resetKeys, type KeyAction } from './keys';
 import { bindGameFeel, showSplash } from './gameFeel';
 import { bindPause } from './view/pause';
 import { initTermTips } from './view/termTip';
-import { canFullscreen, hydrateFromDisk, isDesktop, isFullscreen, openSavesFolder, reportDeeds, savesPath, toggleFullscreen } from './desktop';
+import { canFullscreen, hydrateFromDisk, isDesktop, isFullscreen, openSavesFolder, reportDeeds, savesPath, setWindowSize, toggleFullscreen } from './desktop';
 import { deedsFrom } from './core/achievements';
 import { loadHall } from './hallStore';
 import { App } from './app';
@@ -435,6 +435,12 @@ let downloads: Downloads | null = null;
     }
     if (d.setFullscreen !== undefined) {
       fullNow = await toggleFullscreen();
+      return render();
+    }
+    if (d.setWindow) {
+      const [w, h] = d.setWindow.split('x').map(Number);
+      await setWindowSize(w, h);
+      fullNow = false;
       return render();
     }
     if (d.setSavesFolder !== undefined) return openSavesFolder();

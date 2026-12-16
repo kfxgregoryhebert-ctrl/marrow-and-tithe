@@ -168,6 +168,10 @@ export class App {
       this.startNew(Number(d.slotReplace));
     }
     else if (d.help !== undefined) document.getElementById('help-btn')?.click();
+    else if (d.credits !== undefined) {
+      document.getElementById('help-btn')?.click();
+      requestAnimationFrame(() => document.getElementById('credits')?.scrollIntoView({ block: 'start' }));
+    }
     else if (d.hall !== undefined) {
       document.body.classList.add('hall-open');
       $('title').innerHTML = hallPage(loadHall());
@@ -483,6 +487,12 @@ export class App {
     if (d.onward !== undefined) {
       dismissReport(c);
       this.showGate();
+      return;
+    }
+    if (d.chooseAny !== undefined) {
+      // The opening's "Choose for me": any one of the choices on offer.
+      const open = [...$('gate').querySelectorAll<HTMLButtonElement>('[data-choice]:not([disabled])')];
+      open[Math.floor(Math.random() * open.length)]?.click();
       return;
     }
     if (d.retry !== undefined) {

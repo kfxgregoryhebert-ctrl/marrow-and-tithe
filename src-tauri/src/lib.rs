@@ -81,6 +81,16 @@ fn toggle_fullscreen(window: tauri::WebviewWindow) -> Result<bool, String> {
     Ok(on)
 }
 
+/// A window of a chosen size (logical pixels), out of fullscreen and centred on its screen.
+#[tauri::command]
+fn set_window_size(window: tauri::WebviewWindow, width: f64, height: f64) -> Result<(), String> {
+    window.set_fullscreen(false).map_err(|e| e.to_string())?;
+    window.unmaximize().map_err(|e| e.to_string())?;
+    window.set_size(tauri::LogicalSize::new(width, height)).map_err(|e| e.to_string())?;
+    window.center().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[tauri::command]
 fn is_fullscreen(window: tauri::WebviewWindow) -> bool {
     window.is_fullscreen().unwrap_or(false)
@@ -152,7 +162,7 @@ pub fn run() {
     #[cfg(feature = "steam")]
     let builder = builder.manage(steam::start());
     builder
-        .invoke_handler(tauri::generate_handler![load_all, save_key, remove_key, saves_path, open_saves_folder, toggle_fullscreen, is_fullscreen, quit, unlock_achievement])
+        .invoke_handler(tauri::generate_handler![load_all, save_key, remove_key, saves_path, open_saves_folder, toggle_fullscreen, set_window_size, is_fullscreen, quit, unlock_achievement])
         .run(tauri::generate_context!())
         .expect("error while running Marrow & Tithe");
 }

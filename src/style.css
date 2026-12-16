@@ -1083,3 +1083,5 @@ body[data-screen='battle'] .panel { grid-row: 1; }
 .limped b { color: var(--ink); }
 .foot-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 #end-turn.hurry { background: #3a2a1a; color: var(--ink); border-color: var(--ichor); }
+.title-build .link { color: inherit; font: inherit; text-decoration: underline; padding: 0; }
+.choose-any { margin: 10px 0 0; font-size: 14px; color: var(--muted); }

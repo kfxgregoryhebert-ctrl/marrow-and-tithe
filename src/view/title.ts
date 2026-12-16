@@ -34,5 +34,5 @@ export function renderTitle(el: HTMLElement, saved: CampaignState | null, hallCo
       <button class="btn" type="button" data-open-settings>Settings</button>
       ${isDesktop ? '<button class="btn" type="button" data-quit>Quit</button>' : ''}
     </div>
-    <p class="title-build">Build ${__VERSION__}</p>`;
+    <p class="title-build">Build ${__VERSION__} · <button class="link" type="button" data-credits>Credits</button></p>`;
 }

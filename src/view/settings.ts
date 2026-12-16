@@ -5,6 +5,9 @@ import { KEY_ACTIONS, keyFor, keyLabel, type KeyAction } from '../keys';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** Window sizes offered on the desktop (logical pixels); the Steam Deck's screen is the first. */
+export const WINDOW_SIZES: [number, number][] = [[1280, 800], [1600, 900], [1920, 1080]];
+
 export interface SettingsView {
   settings: Settings;
   /** The browser allows this page to go fullscreen. */
@@ -89,6 +92,7 @@ export function settingsHtml(v: SettingsView): string {
           ? `<button class="btn small" type="button" data-set-fullscreen>${v.isFullscreen ? 'Leave fullscreen' : 'Go fullscreen'}</button>`
           : '<span class="set-help">Not offered here. In a browser tab, F11 (or Ctrl+Cmd+F on a Mac) works.</span>'
       }</div>
+      ${v.savesFolder ? `<div class="set-row"><span>Window size</span><div class="set-seg">${WINDOW_SIZES.map(([w, h]) => `<button type="button" data-set-window="${w}x${h}">${w}×${h}</button>`).join('')}</div></div>` : ''}
     </section>
     <section>
       <h3>Your company</h3>
