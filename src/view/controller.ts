@@ -180,6 +180,9 @@ export class Controller {
   }
 
   /** Back out of aiming: first the tap's forecast, then the ability, back to Move. */
+  /** Called once a batch of events has played out on the board (the company's own lines listen). */
+  onPlayed?: (events: GameEvent[]) => void;
+
   /** A line from outside the rules (speech on the board) into the battle log. */
   note(line: string): void {
     this.addLog(line);
@@ -309,6 +312,7 @@ export class Controller {
     await this.scene.play(events, this.state, paths);
     this.scene.hurry(false);
     this.busy = false;
+    this.onPlayed?.(events);
   }
 
   private record(events: GameEvent[]) {

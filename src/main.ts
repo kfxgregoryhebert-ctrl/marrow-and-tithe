@@ -422,6 +422,7 @@ let downloads: Downloads | null = null;
       if (d.set === 'sound') st.sound = d.val === 'on';
       else if (d.set === 'speed') st.speed = d.val as typeof st.speed;
       else if (d.set === 'textSpeed') st.textSpeed = d.val as typeof st.textSpeed;
+      else if (d.set === 'chatter') st.chatter = d.val as typeof st.chatter;
       else if (d.set === 'textSize') st.textSize = d.val as typeof st.textSize;
       else if (d.set === 'motion') st.motion = d.val as typeof st.motion;
       else if (d.set === 'art') {

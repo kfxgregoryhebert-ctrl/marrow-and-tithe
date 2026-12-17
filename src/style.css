@@ -1172,3 +1172,4 @@ body.reduce-motion .hub-scene .visitor { animation: none; }
 .visit-card b { display: block; font: 600 18px/1.2 'Grenze Gotisch', Georgia, serif; color: var(--ink); margin-bottom: 3px; }
 .visit-card p { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--muted); }
 @media (max-width: 600px) { .visit-card { grid-template-columns: auto minmax(0, 1fr); } .visit-card .btn { grid-column: 1 / -1; } }
+.house-talk { margin: -4px 0 14px; font-style: italic; color: var(--muted); max-width: 70ch; }

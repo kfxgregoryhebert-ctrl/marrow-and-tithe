@@ -233,6 +233,8 @@ export interface CampaignState {
   ledger: LedgerEntry[];
   /** The last battle's after-action report, until the player has read it. */
   report?: Report | null;
+  /** How the last battle went, for the talk around the Tally's house that day. */
+  lastFight?: { won: boolean; fallen: string[]; day: number };
   /** The last chapter whose card the player has seen (1-based). */
   chapterSeen?: number;
   /** Chapters in which the Tally has already limped home from a lost battle (Hard allows one each). */
@@ -1321,6 +1323,7 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
     report.ichor.after = c.ichor;
     report.debt.after = c.debt;
     c.report = report;
+    c.lastFight = { won: report.won, fallen: report.fallen.map((f) => f.name), day: c.day };
     if (!report.canRetry) delete c.before;
   };
 

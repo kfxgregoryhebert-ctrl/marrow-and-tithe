@@ -10,6 +10,7 @@ import { debtCard, debtChart, fitScreen } from './screens';
 import { gloss, glossPage } from './glossary';
 import { gateTip, type Tip } from './tips';
 import { ACT_1, STORY_MEMBERS, type ChoiceEffect } from '../core/act1';
+import { HOUSE_TALK } from '../core/barks';
 import { BACKGROUNDS, DIFFICULTIES, KEEPSAKES, NAME_MAX, type Difficulty } from '../core/opening';
 import { limbMap } from './limbMap';
 import { BASE_CLASSES, ENEMIES, RULES, SQUAD } from '../core/data';
@@ -634,7 +635,7 @@ export function renderGate(el: HTMLElement, c: CampaignState, notice = '', visit
     const tip = gateTip(c);
     const rooms: Record<HubRoom, string> = {
       board: `<div class="gate-cols"><section class="now"><h2>${esc(main.title)}</h2><div class="offers">${main.body}</div></section><div class="side">${workingToward(c)}</div></div>`,
-      house: `<section class="company-wrap"><h2>The company <span class="note">tap a name for more</span></h2>${founderLine(c)}${squadBar(c, notice)}<div class="company">${c.members.map((m) => memberCard(c, m, squad.has(m.id))).join('')}${open ? recruitCard(c, open) : ''}</div></section>
+      house: `<section class="company-wrap"><h2>The company <span class="note">tap a name for more</span></h2>${houseTalk(c)}${founderLine(c)}${squadBar(c, notice)}<div class="company">${c.members.map((m) => memberCard(c, m, squad.has(m.id))).join('')}${open ? recruitCard(c, open) : ''}</div></section>
         <section class="abandon">
           <button class="btn small" type="button" data-abandon>Abandon this company</button>
           <div class="confirm" hidden>
@@ -684,6 +685,18 @@ export function setRoom(r: string, chosen = false): void {
   if (!HUB_SPOTS.some((s) => s.id === r)) return;
   room = r as HubRoom;
   roomChosen = chosen;
+}
+
+/** The day the Tally comes back from a battle, a line about the house: who is missing, who sleeps. */
+function houseTalk(c: CampaignState): string {
+  const f = c.lastFight;
+  if (!f || f.day !== c.day || !c.members.length) return '';
+  const lines = f.fallen.length ? HOUSE_TALK.fallen : f.won ? HOUSE_TALK.won : HOUSE_TALK.lost;
+  // Picked by the day, so it stays the same line however often the page is drawn.
+  const k = c.day * 7 + c.members.length;
+  const me = c.members[k % c.members.length].name.split(' ')[0];
+  const fallen = f.fallen[0]?.split(' ')[0] ?? '';
+  return `<p class="house-talk">${esc(lines[k % lines.length].replace(/\{me\}/g, me).replace(/\{fallen\}/g, fallen))}</p>`;
 }
 
 /** A first-time tip, as a short note at the top of the place it's about. */

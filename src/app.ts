@@ -10,6 +10,7 @@ import { ACT_1, CHAPTERS, STORY, type StoryId } from './core/act1';
 import { playChapterCard } from './view/chapterCard';
 import { playLedgerPage } from './view/ledgerPage';
 import { hush, playBeats, type SpeechCtx } from './view/speech';
+import { chatterAfter, chatterBegin, chatterWon } from './view/chatter';
 
 /** The opening ends with the Ledger signed (the arrival); chapter cards start after it. */
 const ARRIVAL_STEP = ACT_1.findIndex((st) => st.kind === 'event' && st.id === 'arrival');
@@ -358,6 +359,9 @@ export class App {
       this.campaign.members.map((m) => [m.id, [`${TRAITS[m.trait].name}: ${TRAITS[m.trait].effect}`, ...m.wounds.map((w) => `${WOUNDS[w].name}: ${WOUNDS[w].effect}`)].join(' ')]),
     );
     hush();
+    chatterBegin();
+    const traits = Object.fromEntries(this.campaign.members.map((m) => [m.id, m.trait]));
+    this.ctl.onPlayed = (events) => chatterAfter(events, this.speechCtx(), traits);
     this.ctl.start(params);
     // Each place has its music; the Chalk Mother's shrine has hers.
     sound.setScore(this.ctl.state.theme ?? 'flesh');
@@ -413,6 +417,7 @@ export class App {
     sound.play(ending.won ? 'win' : 'lose');
     const k = this.board?.speed() ?? 1;
     const closing = storyId ? STORY[storyId].closing?.(this.campaign.flags, ending.won) : undefined;
+    if (!closing?.length && ending.won) chatterWon(this.speechCtx(), Object.fromEntries(this.campaign.members.map((m) => [m.id, m.trait])));
     void (closing?.length ? playBeats(this.speechCtx(), closing) : Promise.resolve()).then(() => this.aftermath(ending, k));
   }
 

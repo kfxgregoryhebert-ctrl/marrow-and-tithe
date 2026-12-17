@@ -29,6 +29,8 @@ export interface Settings {
   motion?: 'system' | 'reduce';
   /** How fast story pages write themselves out. */
   textSpeed?: 'slow' | 'normal' | 'instant';
+  /** How often the company speaks up in battle. */
+  chatter?: 'on' | 'less' | 'off';
   /** How large the page's text and controls are drawn. */
   textSize?: 'normal' | 'large' | 'larger';
 }

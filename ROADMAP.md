@@ -89,6 +89,10 @@ Stage 1, the joins:
 - [x] **The story before the accounts:** back at the gate, the scenes that follow a battle come first; then Penn writes the battle into the Ledger with his quill (`view/ledgerPage.ts`), and the full accounts are a click away.
 - [x] **Tam carried off hurt** keeps his arm in a sling in the scenes that follow (`tamHurt`).
 
-Stage 2, the voices (next): speech on the battle board (openers and closers for story battles, the company's own lines), people waiting on the gate picture instead of pages pushed in, a small scene-script format and scenes for the four big story battles.
+Stage 2, the voices:
+- [x] **Speech on the battle board** (`view/speech.ts`): bubbles over whoever speaks, kept in the log; a click moves on, Esc skips.
+- [x] **Openers and closers for all 12 story battles**, written as `Beat`s in `act1.ts`, following earlier choices; the big ones carry their own board effects (the shrine going pale for the Chalk Mother, the Limb heaving at the Spasm).
+- [x] **People wait at the gate** (`GATE_VISITS`): Ness, Tam, Brannoc, Odile's people, Penn stand on the gate's picture; going to them opens their scene.
+- [x] **The company's own lines** (`core/barks.ts`, `view/chatter.ts`): at most one at a time, by trait and class; Settings has Company chatter (on, less, off); the house talks about the last fight that day.
 
 Stage 3, the look: a drawn scene for every story event, a gate that changes with the story, Ness's chalk wall in the Tally's house, one melody for the Tally and Ness carried through.

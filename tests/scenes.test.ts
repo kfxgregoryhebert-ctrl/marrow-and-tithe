@@ -19,3 +19,15 @@ describe('the story battles\' scenes on the board', () => {
     });
   }
 });
+
+describe('the company\'s own lines', () => {
+  it('every moment has lines for anyone, and lines only use {me} and {fallen}', async () => {
+    const { BARKS, HOUSE_TALK } = await import('../src/core/barks');
+    for (const [when, set] of Object.entries(BARKS)) {
+      expect(set.any.length, when).toBeGreaterThan(0);
+      for (const line of [...set.any, ...Object.values(set.kind ?? {}).flat(), ...Object.values(set.trait ?? {}).flat()])
+        expect(line.replace(/\{(me|fallen)\}/g, ''), line).not.toMatch(/[{}]/);
+    }
+    for (const line of Object.values(HOUSE_TALK).flat()) expect(line.replace(/\{(me|fallen)\}/g, '')).not.toMatch(/[{}]/);
+  });
+});
