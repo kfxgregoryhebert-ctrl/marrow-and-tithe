@@ -420,6 +420,10 @@ export class App {
     }
     if (s.phase === 'won' && this.campaign.active?.story === 'ledges' && this.guide.active) this.guide.finish();
     this.guide.stop();
+    // Where the battle was fought, for the march home. A battle carried on from a save (the game closed
+    // mid-fight and opened again) has no march out behind it, so it is worked out here from the contract.
+    const fought = this.campaign.active;
+    if (!this.battlePlace && fought) this.battlePlace = { place: placeOfMap(fought.mapId), story: fought.story };
     finishBattle(this.campaign, s);
     if (this.campaign.report) this.campaign.report.line = ending.line;
     this.save();
