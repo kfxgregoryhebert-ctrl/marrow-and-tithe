@@ -145,6 +145,8 @@ export class App {
     document.body.dataset.screen = 'title';
     document.body.classList.remove('hall-open');
     sound.setScore('gate');
+    // Back at the title, the Tally's song (once sound is on: the first visit is silent until a click).
+    sound.theme('whole', 1.2);
     document.body.removeAttribute('data-fit');
     this.slot = lastSlot();
     const saved = this.load();
@@ -267,6 +269,12 @@ export class App {
     const y = window.scrollY;
     this.renderGatePage();
     this.lastPage = this.pageKey();
+    // Ness at the window, and the end of the act, have the Tally's song.
+    if (before !== this.lastPage) {
+      const ev = currentEvent(c);
+      if (ev === 'foundling') sound.theme('opening', 0.8);
+      else if (ev === 'actEnd') sound.theme('whole', 1);
+    }
     if (before && before === this.lastPage) {
       window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
       if (anchor) this.restoreAnchor(anchor);
@@ -416,6 +424,8 @@ export class App {
     if (this.campaign.report) this.campaign.report.line = ending.line;
     this.save();
     sound.play(ending.won ? 'win' : 'lose');
+    // Then the Tally's song: its first phrase resolved for a win, slow and unfinished for a loss.
+    sound.theme(ending.won ? 'won' : 'lost', 1.4);
     const k = this.board?.speed() ?? 1;
     const closing = storyId ? STORY[storyId].closing?.(this.campaign.flags, ending.won) : undefined;
     if (!closing?.length && ending.won) chatterWon(this.speechCtx(), Object.fromEntries(this.campaign.members.map((m) => [m.id, m.trait])));

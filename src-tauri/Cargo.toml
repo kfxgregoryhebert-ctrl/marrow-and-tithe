@@ -1,6 +1,6 @@
 [package]
 name = "marrow-and-tithe"
-version = "0.15.0"
+version = "0.16.0"
 description = "Marrow & Tithe: a grim turn-based grid RPG"
 edition = "2021"
 

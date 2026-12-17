@@ -31,6 +31,8 @@ export function playChapterCard(ch: Chapter): Promise<void> {
     <p class="sg-skip">Click or press any key</p>`;
   document.body.append(root);
   sound.play('chapter');
+  // The Tally's song, its first phrase, after the bell.
+  sound.theme('opening', 1.6);
   let leave: (() => void) | null = null;
   const onPress = (e: Event) => {
     if (e instanceof KeyboardEvent && ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;

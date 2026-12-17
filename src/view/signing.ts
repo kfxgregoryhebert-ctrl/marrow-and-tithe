@@ -161,11 +161,13 @@ export function playSigning(w: SigningWords): Promise<void> {
     q('.sg-thumb').classList.add('on');
     quill.classList.remove('on');
     root.classList.add('done');
+    // The Tally's song, whole, the first time it is heard in the game.
+    sound.theme('whole', 0.3);
     // Held a moment, or until the next press.
     hurry = false;
     await new Promise<void>((res) => {
       leave = res;
-      setTimeout(res, document.body.classList.contains('reduce-motion') ? 1600 : 2200);
+      setTimeout(res, document.body.classList.contains('reduce-motion') ? 1600 : 3200);
     });
     window.removeEventListener('pointerdown', onPress, true);
     window.removeEventListener('keydown', onPress, true);

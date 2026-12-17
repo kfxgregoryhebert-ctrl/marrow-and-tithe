@@ -401,6 +401,63 @@ class Audio {
     }
   }
 
+  // ---- The Tally's song ----------------------------------------------------------------------------
+  //
+  // One melody for the Tally and Ness: a lullaby the founder's mother sang, played on something like a
+  // music box. It comes back at the moments that belong to the company (the title, the Ledger signed,
+  // each chapter, a battle won or lost, Ness at the window, the end of the act), always the same tune,
+  // dressed for the moment. The place's score ducks under it and comes back.
+
+  private themeUntil = 0;
+
+  /**
+   * Play the song. 'whole' all of it; 'opening' its first phrase; 'won' the first phrase, resolved up;
+   * 'lost' the first phrase, slower and an octave down, left unfinished.
+   */
+  theme(how: 'whole' | 'opening' | 'won' | 'lost', delay = 0): void {
+    if (!this.ctx || !this.enabled) return;
+    const c = this.ctx;
+    const t0 = c.currentTime + delay + 0.05;
+    if (t0 < this.themeUntil) return;
+    // D minor, from the D above middle C: [semitones, beats].
+    const first: [number, number][] = [[7, 1], [5, 1], [3, 1], [2, 0.5], [3, 0.5], [0, 2]];
+    const second: [number, number][] = [[3, 1], [5, 1], [7, 1], [10, 0.5], [8, 0.5], [7, 1], [5, 1], [0, 3]];
+    const notes = how === 'whole' ? [...first, ...second] : how === 'won' ? [...first.slice(0, 5), [7, 3] as [number, number]] : how === 'lost' ? first.slice(0, 5) : first;
+    const beat = how === 'lost' ? 0.62 : 0.46;
+    const root = how === 'lost' ? 146.83 : 293.66;
+    let t = t0;
+    for (const [st, b] of notes) {
+      this.musicBox(t, root * 2 ** (st / 12), Math.max(1.2, b * beat * 2.2));
+      t += b * beat;
+    }
+    // A low fifth under the last note, so the phrase lands.
+    if (how !== 'lost') this.musicBox(t - notes[notes.length - 1][1] * beat, root / 2 * 2 ** (notes[notes.length - 1][0] / 12), 3, 0.5);
+    this.themeUntil = t;
+    // The place's score steps back while it plays.
+    const out = this.scoreNodes?.out;
+    if (out) {
+      out.gain.setTargetAtTime(0.35, t0 - 0.05, 0.3);
+      out.gain.setTargetAtTime(1, t + 0.5, 1.2);
+    }
+  }
+
+  /** One music-box note: a bright pluck with a quieter bell partial, fading long. */
+  private musicBox(t: number, f: number, decay: number, level = 1): void {
+    const c = this.ctx!;
+    for (const [mult, lv] of [[1, 0.09], [3, 0.018], [5.4, 0.006]] as const) {
+      const o = c.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f * mult, t);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(lv * level, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + decay / mult ** 0.5);
+      o.connect(g).connect(this.music);
+      o.start(t);
+      o.stop(t + decay + 0.05);
+    }
+  }
+
   /** The Sleeper's heartbeat, in beats per minute. It slows as the story goes on. */
   heartbeat(bpm: number): void {
     if (this.beatTimer !== null) window.clearInterval(this.beatTimer);

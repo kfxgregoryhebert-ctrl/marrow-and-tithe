@@ -102,6 +102,11 @@ Stage 2, the voices:
 - [x] **Every member looks their own:** cloth, skin and leather drawn from a few ramps by name (`lookOf` in `view/pixelArt.ts`), the same on every page and on the board.
 - [x] **Ten mother's trades,** five offered to each company (`offer:` flags, drawn in `newCampaign`), each remembered by someone later in Act 1.
 
-## 13. The look (stage 3 of section 11, next)
+- [x] **Hard as hard as before** the new traits: later story battles bring an elite on Hard; the Lapsed Pilgrim, Coward and Sleep-talker trimmed (bot: 74% of Hard runs finish Act 1, as before).
 
-- [ ] A drawn scene for every story event, a gate that changes with the story, Ness's chalk wall in the Tally's house, one melody for the Tally and Ness carried through.
+## 13. The look (stage 3 of section 11)
+
+- [x] **A picture for every story scene** (`SCENES` in `view/pixelScenes.ts`: the opening, every Act 1 event, the Tithe) and for every gate event between contracts (`GATE_SCENES`); a test checks none is missing.
+- [x] **The gate changes with the story** (`GateLook`): a lamp on the Tally's house for each member, Vell's banner once the Lanterns have been, chalk in the streets in the Chalk Mother's chapter, the bell and the collector's cart at the Tithe, a black cloth if someone was given in blood, the road glowing red at the end.
+- [x] **Ness's wall** in the Tally's house (after the foundling house): everyone she has drawn in chalk, the founder first, the dead crossed out (`chalkWall` in `view/gate.ts`).
+- [x] **The Tally's song** (`sound.theme` in `audio.ts`): one lullaby, heard whole at the signing, the title and the end of the act; its first phrase on chapter cards and with Ness; resolved for a won battle, slow and unfinished for a lost one. The place's music steps back while it plays.

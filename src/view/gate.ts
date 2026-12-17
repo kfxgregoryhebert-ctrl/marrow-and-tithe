@@ -4,7 +4,7 @@ import { cantStrike, mapOf, gateChoiceOpen, gateWords, strikeTerms, type Leaving
 import { TRAITS, WOUNDS, takenAsTithe } from '../core/traits';
 import { Grid, gridUrl, spriteUrl } from './pixelArt';
 import { ICONS } from './icons';
-import { SCENES, sceneGateHub } from './pixelScenes';
+import { GATE_SCENES, SCENES, chalkDrawing, gateLookKey, sceneGateHub, type GateLook } from './pixelScenes';
 import { EVENT_PORTRAIT, PORTRAITS, PORTRAIT_NAMES } from './portraits';
 import { debtCard, debtChart, fitScreen } from './screens';
 import { gloss, glossPage } from './glossary';
@@ -250,7 +250,7 @@ function tithePage(c: CampaignState): string {
       </button>`;
     })
     .join('');
-  const body = `<img class="scene" src="${gridUrl('scene-arrival', SCENES.arrival)}" alt="" width="448" height="224">
+  const body = `<img class="scene" src="${gridUrl('scene-tithe', SCENES.tithe)}" alt="" width="448" height="224">
     ${eventHeading('arrival', TITHE_SCENE.title)}
     ${TITHE_SCENE.text(amount, !!c.titheDoubled).map((p) => `<p>${gloss(p)}</p>`).join('')}
     <div class="tithe-ways">
@@ -419,6 +419,17 @@ function gateNote(c: CampaignState, e: GateEffect, open: boolean): string {
   return bits.length ? `<small>${esc(bits.join(' · '))}</small>` : '';
 }
 
+/** What the gate's picture shows of the company's story so far. */
+function gateLook(c: CampaignState): GateLook {
+  return {
+    chapter: chapterOf(c).index,
+    lamps: c.members.length,
+    lanterns: !!(c.flags.lanternsFirst || c.flags.roadRace || c.flags.brannocJoined),
+    titheDue: c.titheDue,
+    blood: !!c.flags.paidInBlood,
+  };
+}
+
 /** Something happening at the gate between contracts: a page to itself, one choice. */
 function gateEventPage(c: CampaignState): string {
   const g = c.gateEvent!;
@@ -428,7 +439,8 @@ function gateEventPage(c: CampaignState): string {
   const heading = who
     ? `<div class="who-row scene-who"><img class="portrait face" src="${spriteUrl(who.kind, who.name)}" alt="" width="64" height="64"><div><h3>${esc(ev.title)}</h3><p class="note">${esc(who.name)}, ${esc(SQUAD[who.kind].name)}</p></div></div>`
     : `<h3>${esc(ev.title)}</h3>`;
-  const body = `${heading}${ev.text.map((p) => `<p>${gloss(gateWords(c, p))}</p>`).join('')}`;
+  const art = GATE_SCENES[g.id];
+  const body = `${art ? `<img class="scene" src="${gridUrl(`gate-${g.id}`, art)}" alt="" width="448" height="224">` : ''}${heading}${ev.text.map((p) => `<p>${gloss(gateWords(c, p))}</p>`).join('')}`;
   const foot = `<div class="choices">${ev.choices
     .map((ch, i) => {
       if (ch.when && !ch.when({ flags: c.flags, ichor: c.ichor, debt: c.debt, background: c.background, members: c.members })) return '';
@@ -635,7 +647,7 @@ export function renderGate(el: HTMLElement, c: CampaignState, notice = '', visit
     const tip = gateTip(c);
     const rooms: Record<HubRoom, string> = {
       board: `<div class="gate-cols"><section class="now"><h2>${esc(main.title)}</h2><div class="offers">${main.body}</div></section><div class="side">${workingToward(c)}</div></div>`,
-      house: `<section class="company-wrap"><h2>The company <span class="note">tap a name for more</span></h2>${houseTalk(c)}${founderLine(c)}${squadBar(c, notice)}<div class="company">${c.members.map((m) => memberCard(c, m, squad.has(m.id))).join('')}${open ? recruitCard(c, open) : ''}</div></section>
+      house: `<section class="company-wrap"><h2>The company <span class="note">tap a name for more</span></h2>${houseTalk(c)}${chalkWall(c)}${founderLine(c)}${squadBar(c, notice)}<div class="company">${c.members.map((m) => memberCard(c, m, squad.has(m.id))).join('')}${open ? recruitCard(c, open) : ''}</div></section>
         <section class="abandon">
           <button class="btn small" type="button" data-abandon>Abandon this company</button>
           <div class="confirm" hidden>
@@ -652,7 +664,7 @@ export function renderGate(el: HTMLElement, c: CampaignState, notice = '', visit
     ${banner(c)}
     <div class="hub" data-room="${r}">
       <nav class="hub-scene" aria-label="Lantern Gate">
-        <img src="${gridUrl('gate-hub', sceneGateHub)}" alt="">
+        <img src="${(() => { const look = gateLook(c); return gridUrl(gateLookKey(look), () => sceneGateHub(look)); })()}" alt="">
         ${HUB_SPOTS.map((s) => {
           // A tip waiting in another place shows on that place's button, not as a banner over everything.
           const note = tip && (tip.room ?? 'board') === s.id && s.id !== r ? { text: tip.title, urgent: true } : spotNote(c, s.id);
@@ -685,6 +697,26 @@ export function setRoom(r: string, chosen = false): void {
   if (!HUB_SPOTS.some((s) => s.id === r)) return;
   room = r as HubRoom;
   roomChosen = chosen;
+}
+
+/**
+ * Ness's wall: Agnes says Ness draws the whole Tally in chalk on the foundling-house wall. Once you know,
+ * the house shows it: the founder first, then everyone who has signed, the dead struck through. Each
+ * drawing tilts its own way, the same every time.
+ */
+function chalkWall(c: CampaignState): string {
+  if (!c.flags.metAgnes) return '';
+  const hash = (t: string) => [...t].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const fig = (name: string, kind: string | null, gone: boolean) => {
+    const h = hash(name);
+    return `<figure class="chalk-fig${gone ? ' gone' : ''}" style="--tilt:${((h % 9) - 4) * 1.2}deg">
+      <img src="${gridUrl(`chalk-${kind ?? 'founder'}-${h % 5}`, () => chalkDrawing(kind, h % 5))}" alt="" width="48" height="48">
+      <figcaption>${esc(name.split(' ')[0])}</figcaption></figure>`;
+  };
+  // The dead and the given are crossed out; someone struck from the Ledger is simply not drawn again.
+  const gone = (c.gone ?? []).filter((g) => !/struck from the Ledger/.test(g.how));
+  const figs = [fig(c.founder ?? 'Mother', null, false), ...c.members.map((m) => fig(m.name, m.kind, false)), ...gone.map((g) => fig(g.name, g.kind, true))];
+  return `<section class="chalk-wall" aria-label="Ness's drawings of the Tally"><h3>Ness's wall <span class="note">the foundling house, in chalk. ${gone.length ? 'She crosses them out herself.' : 'She counts you every time you come back.'}</span></h3><div class="chalk-figs">${figs.join('')}</div></section>`;
 }
 
 /** The day the Tally comes back from a battle, a line about the house: who is missing, who sleeps. */

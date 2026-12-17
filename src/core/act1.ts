@@ -63,7 +63,7 @@ export const CHAPTERS: Record<string, { scene: string; line: (f: Flags) => strin
   'The first contract': { scene: 'arrival', line: () => 'The Tally has a name, a debt in the Ledger, and a contract on the notice board. Ness is at the foundling-house window.' },
   'Two roads': { scene: 'skim', line: (f) => (f.tamJoined ? 'The Church and the Barons both want the Tally now, and one of the Baron\'s own walks in its ranks. Every road taken is one not taken.' : 'The Church and the Barons both want the Tally now. Every road taken is one not taken.') },
   'The Chalk Mother': { scene: 'motherFate', line: () => 'Chalk is coming up through the tapping lines, and every tapper on the Limb knows whose singing it is.' },
-  'The Tithe': { scene: 'arrival', line: () => 'The Tithe-house bell rings for the reckoning. Brother Penn has the Ledger open at the Tally\'s page.' },
+  'The Tithe': { scene: 'tithe', line: () => 'The Tithe-house bell rings for the reckoning. Brother Penn has the Ledger open at the Tally\'s page.' },
   'The way down': { scene: 'actEnd', line: () => 'The Sleeper is stirring. Whatever the Tally owes, it will owe it somewhere deeper.' },
 };
 
