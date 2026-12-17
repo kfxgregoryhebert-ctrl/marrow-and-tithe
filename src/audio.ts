@@ -2,7 +2,7 @@
 // A low drone under everything, the Sleeper's slow heartbeat, and short effects for what happens.
 // Browsers only allow sound after the player's first click or tap, so nothing plays until then.
 
-export type Sfx = 'ui' | 'move' | 'hit' | 'strike' | 'death' | 'fall' | 'quiet' | 'spasm' | 'crack' | 'ichor' | 'heal' | 'spawn' | 'win' | 'lose' | 'page' | 'beat' | 'bone' | 'leech' | 'chain' | 'gun' | 'chalk' | 'lamp' | 'bell' | 'steal' | 'split' | 'tick' | 'quill' | 'scrape' | 'seal';
+export type Sfx = 'ui' | 'move' | 'hit' | 'strike' | 'death' | 'fall' | 'quiet' | 'spasm' | 'crack' | 'ichor' | 'heal' | 'spawn' | 'win' | 'lose' | 'page' | 'beat' | 'bone' | 'leech' | 'chain' | 'gun' | 'chalk' | 'lamp' | 'bell' | 'steal' | 'split' | 'tick' | 'quill' | 'scrape' | 'seal' | 'march' | 'chapter';
 
 const SETTINGS_KEY = 'marrow-and-tithe/settings';
 
@@ -479,6 +479,16 @@ class Audio {
         // A thumbnail scraping ink off the page.
         this.hiss('highpass', 3000, 1800, 0.28, 0.07);
         return this.hiss('bandpass', 900, 600, 0.3, 0.05, 0.03);
+      case 'march':
+        // A footfall on flesh: soft and low.
+        this.tone('sine', 80 + Math.random() * 12, 50, 0.16, 0.14);
+        return this.hiss('lowpass', 380, 120, 0.09, 0.06);
+      case 'chapter':
+        // The Tithe-house bell, far off, twice.
+        this.tone('sine', 196, 195, 2.6, 0.13);
+        this.tone('sine', 392, 390, 1.8, 0.05);
+        this.tone('sine', 196, 195, 2.6, 0.1, 1.1);
+        return this.tone('sine', 294, 293, 2, 0.04, 1.1);
       case 'seal':
         // A thumb pressed into wax, then the bell across the yard.
         this.tone('sine', 90, 45, 0.3, 0.5);

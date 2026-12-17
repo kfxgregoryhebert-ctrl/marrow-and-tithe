@@ -56,6 +56,18 @@ export const ACT_1: Step[] = [
 ];
 
 /**
+ * Each chapter opens on a card over the whole window (view/chapterCard.ts): which drawn scene sits
+ * behind it and a line on where the Tally stands. Keyed by the chapter's title in ACT_1.
+ */
+export const CHAPTERS: Record<string, { scene: string; line: (f: Flags) => string }> = {
+  'The first contract': { scene: 'arrival', line: () => 'The Tally has a name, a debt in the Ledger, and a contract on the notice board. Ness is at the foundling-house window.' },
+  'Two roads': { scene: 'skim', line: (f) => (f.tamJoined ? 'The Church and the Barons both want the Tally now, and one of the Baron\'s own walks in its ranks. Every road taken is one not taken.' : 'The Church and the Barons both want the Tally now. Every road taken is one not taken.') },
+  'The Chalk Mother': { scene: 'motherFate', line: () => 'Chalk is coming up through the tapping lines, and every tapper on the Limb knows whose singing it is.' },
+  'The Tithe': { scene: 'arrival', line: () => 'The Tithe-house bell rings for the reckoning. Brother Penn has the Ledger open at the Tally\'s page.' },
+  'The way down': { scene: 'actEnd', line: () => 'The Sleeper is stirring. Whatever the Tally owes, it will owe it somewhere deeper.' },
+};
+
+/**
  * Classes beyond the first three join through the story. After every story choice, each class not yet
  * open is checked: when its condition holds, one of them waits at the gate to be signed, and the Ledger says why.
  */
@@ -111,8 +123,10 @@ export interface Protected {
   name: string;
   /** Flag set if they are lost. */
   flag?: string;
-  /** Struck down, they are carried off hurt rather than killed: this Ledger line, and no flag. */
+  /** Struck down, they are carried off hurt rather than killed: this Ledger line, and no `flag`. */
   hurt?: string;
+  /** Set when they are carried off hurt. */
+  hurtFlag?: string;
   /** The Ledger line if they are lost. */
   lost?: string;
   /** Losing them costs no pay (the Quieted are no one's contract). */
@@ -155,6 +169,10 @@ export interface StoryBattle {
    * takes `title` and adds `line` to what happened in the fight.
    */
   finale?: { held: string; title: string; line: string };
+  /** The march out, shown over the map of the Limb as the company walks there: one or two sentences. */
+  march?: string;
+  /** The march home after a win, if this battle has its own words for it. */
+  home?: (f: Flags) => string | undefined;
   par?: number;
   parBonus?: number;
 }
@@ -164,6 +182,8 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'The first contract',
     giver: 'church',
     mapId: 'tapping-ledges',
+    march: 'Down from Lantern Gate onto Coyle\'s ledges, the first time the Tally walks out as a company. You can hear the singing a mile off.',
+    home: (f) => (f.tamHurt ? 'Back up to the gate. Tam Coyle rides on a tapper\'s cart with his arm strapped to his chest and won\'t stop apologising.' : undefined),
     intro: 'Pilgrims have taken Baron Coyle\'s tapping ledges and are singing the tappers Quiet. The Church wants them gone before the next harvest.',
     goal: 'Kill every enemy. Keep Coyle\'s two tappers alive: each one lost costs 1 Ichor of the pay. Your squad can walk past them, or trade places with one standing beside you.',
     // The first battle is a lesson, the same on Gentle and Hard (tune() leaves it alone; Cruel still adds):
@@ -171,7 +191,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     enemies: ['husk', 'husk', 'husk', 'chanter', 'penitent'],
     neutrals: [
       { kind: 'tapper', x: 1, y: 4, name: 'Old Abner', lost: 'Old Abner died on the ledges. The Church docks the pay.' },
-      { kind: 'tapper', x: 6, y: 4, name: 'Tam Coyle, the Baron\'s nephew', flag: 'tamDied', lost: 'Tam Coyle, the Baron\'s nephew, died on the ledges. The Church docks the pay.', hurt: 'Tam Coyle, the Baron\'s nephew, was carried off the ledges with his arm broken. The Church docks the pay.' },
+      { kind: 'tapper', x: 6, y: 4, name: 'Tam Coyle, the Baron\'s nephew', flag: 'tamDied', lost: 'Tam Coyle, the Baron\'s nephew, died on the ledges. The Church docks the pay.', hurt: 'Tam Coyle, the Baron\'s nephew, was carried off the ledges with his arm broken. The Church docks the pay.', hurtFlag: 'tamHurt' },
     ],
     spawnRounds: [3, 4],
     spawnKinds: ['husk'],
@@ -182,6 +202,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'The race for Rib Hollow',
     giver: 'church',
     mapId: 'rib-hollow',
+    march: 'East along the rim road to Rib Hollow. Somewhere on the other track, Vell\'s Lanterns are marching for the same purse.',
     intro: 'Vell\'s Lanterns hold the same contract: whoever clears the Pilgrims out of Rib Hollow first is paid in full. Ser Odile Vell wishes you luck, and means it.',
     goal: 'Kill every enemy. Win within 6 rounds to beat the Lanterns for +1 Ichor.',
     enemies: ['husk', 'husk', 'husk', 'chanter', 'chanter', 'spitter', 'penitent'],
@@ -196,6 +217,8 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'Coyle\'s holdfast',
     giver: 'barons',
     mapId: 'coyles-holdfast',
+    march: 'North across the rim to Coyle\'s holdfast, running the last mile. The singing comes over the wall before you see it.',
+    home: () => 'Back across the rim. Behind you, Coyle stands in his gateway with Wren asleep against his shoulder, and watches you all the way to the bend.',
     intro: 'Pilgrims came over the wall of Baron Coyle\'s holdfast in the night, singing. They are not after his barrels. They are after his daughter Wren, who is already halfway to the Quiet, and whom they mean to carry the rest of the way.',
     goal: 'Kill every enemy. Keep Wren and the two servants alive. If Wren falls, the Pilgrims carry her off.',
     enemies: ['husk', 'husk', 'hound', 'spitter', 'chanter', 'penitent'],
@@ -213,6 +236,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'The Lantern road',
     giver: 'church',
     mapId: 'lantern-road',
+    march: 'South onto the Lantern road with Brannoc walking at the back, where he can see who follows.',
     intro: 'Two days out from the gate, pikes in Lantern coats step out of the scrub and block the road. "We\'re here for Reede," their sergeant calls. "Nobody else needs to bleed for him."',
     goal: 'Kill every enemy. Hirelings fight for pay, not for Odile: once five of them fall, the rest run.',
     enemies: ['hireling', 'hireling', 'hireling', 'hireling', 'hireling', 'hireling', 'pikeman'],
@@ -225,6 +249,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'The fouled line',
     giver: 'church',
     mapId: 'tapping-lines',
+    march: 'Down the Wound to the tapping lines. The valves have stopped hissing. Somebody is still holding every one of them.',
     intro: 'Chalk is coming up through Coyle\'s tapping lines. Tappers are going Quiet at their posts with their hands still on the valves. The Church wants the lines shut before the chalk reaches the gate.',
     goal: 'Shut all three valves: move a squad member onto each gold wheel. If an enemy stands on one, shove or hook it off. Chanters raise Quieting across the field while you work.',
     enemies: ['chanter', 'chanter', 'ringer', 'husk', 'husk', 'penitent', 'penitent'],
@@ -244,6 +269,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'Down the tapping lines',
     giver: 'barons',
     mapId: 'tapping-lines-lower',
+    march: 'Down past the last scaffold Coyle\'s men will climb, with two of his tappers leading and not talking.',
     intro: 'Coyle\'s men know the tapping lines like their own veins. Two of them lead the Tally down toward the shrine, and the Pilgrims are waiting on the lower terraces.',
     goal: 'Kill every enemy. Keep Coyle\'s two guides alive: each one lost costs 1 Ichor of the pay.',
     enemies: ['husk', 'husk', 'scab', 'chanter', 'spitter', 'penitent'],
@@ -260,6 +286,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'The joint assault',
     giver: 'church',
     mapId: 'pilgrim-shrine',
+    march: 'To the shrine, the Lanterns half a mile to your right the whole way, their lamps bobbing through the scrub.',
     intro: 'Ser Odile\'s Lanterns take the west flank of the shrine, the Tally the east. You can hear them fighting through the rock. It is easier than it should be, and Odile will be paid half of it.',
     goal: 'Kill every enemy on the east flank. The Lanterns hold the rest. Half pay.',
     enemies: ['husk', 'husk', 'spitter', 'chanter', 'chanter', 'penitent'],
@@ -272,6 +299,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'The deep path',
     giver: 'pilgrims',
     mapId: 'quieted-gallery',
+    march: 'Into the deep path under the shrine, where the light gives out and the walls are faces.',
     intro: 'The deep path runs through a gallery where the Pilgrims bring their Quieted to stand. Dozens of them, chalk-white, faces lifted. They say the Quieted are still aware. Pilgrims guard the far side.',
     goal: 'Bring the whole squad to the far edge (the gold row). The Quieted block your way like walls. Breaking one costs the Pilgrims\' trust.',
     enemies: ['husk', 'husk', 'hound', 'spitter', 'hound', 'chanter', 'penitent'],
@@ -285,6 +313,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'The Chalk Mother',
     giver: 'church',
     mapId: 'pilgrim-shrine',
+    march: 'To the Pilgrim shrine, the last climb. Every tapper you pass on the lines has stopped working to watch you go by.',
     intro: 'The Pilgrims\' leader in the Wound is spreading the Quieting through the tapping lines. The Church wants her stopped. She is waiting at her altar, and she is not afraid.',
     goal: 'Bring down the Chalk Mother. Her followers scatter when she falls.',
     enemies: ['chalkMother', 'chanter', 'chanter', 'penitent', 'husk', 'husk'],
@@ -297,6 +326,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'Wren\'s flight',
     giver: 'barons',
     mapId: 'limb-road',
+    march: 'Down the Limb road with the handcart, Wren under a tarpaulin and Coyle\'s barrels clinking at every rut.',
     intro: 'Coyle loads Wren into a handcart with the last of his barrels and puts the handles in your hands. "Get her off the Limb. There\'s a physician in the Gut who doesn\'t work for the Church." The Tithe-house guards are already on the road.',
     goal: 'Get Wren\'s cart to the far edge: it rolls 2 tiles east each enemy turn if the way is clear. If the cart is lost, survive 6 rounds instead.',
     enemies: ['churchPike', 'churchPike', 'churchPike', 'churchPike', 'inquisitor', 'inquisitor'],
@@ -310,6 +340,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'The seizure',
     giver: 'church',
     mapId: 'coyles-holdfast',
+    march: 'Back to Coyle\'s holdfast with the inquisitor\'s writ. The smoke is already rising from the cellar doors.',
     intro: 'The inquisitor has a writ for every barrel in Coyle\'s cellar. Coyle\'s pikemen have torches, and they would rather burn the Ichor than hand it over. Coyle is not with them. He is upstairs, with Wren.',
     goal: 'Kill every enemy. Coyle\'s men will try to burn the barrels: each one lost costs 1 Ichor of the pay.',
     enemies: ['pikeman', 'pikeman', 'pikeman', 'pikeman', 'knife'],
@@ -334,6 +365,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
             intro: 'The Sleeper convulses as it has not in forty years. The Limb is splitting open, Coyle\'s men are fleeing through you, and the only way out is down. Ser Odile\'s hirelings already hold the high shelf, and in the chaos no one is asking who is on whose side.',
             enemies: ['pikeman', 'knife', 'husk', 'scab', 'inquisitor', 'penitent', 'hireling', 'hireling'],
           },
+    march: 'Down to the split as the Limb heaves. The ground is moving under the road and the road is moving with it.',
     intro: 'The Sleeper convulses as it has not in forty years. The Limb is splitting open, Coyle\'s men are fleeing through you, and the only way out is down.',
     goal: 'Survive 6 rounds. The ground gives way every 2 rounds.',
     finale: {
@@ -458,15 +490,19 @@ export const EVENTS: Record<EventId, StoryEvent> = {
       'Ness is at the foundling-house window when the Tally comes back from the ledges, counting you. She counts twice.',
       'The woman beside her has the clerk\'s face, older and thinner. Agnes Penn, taken in blood payment eleven years ago. She keeps the foundlings fed and their hair cut, and tells them nothing about the Wound. "She draws you," Agnes says. "All of you, on the wall, in chalk."',
       f.tamDied ? 'Ness asks about the young tapper who didn\'t come back from the ledges. You tell her his name.' : '',
+      f.tamHurt ? 'Ness asks about the young tapper they carried past the window with his arm strapped up. You tell her he\'ll mend. She draws him with the arm in a sling anyway.' : '',
     ].filter(Boolean),
     choices: [{ label: 'Go back to work', effect: { flag: 'metAgnes', ledger: 'Ness is well at the foundling house. Agnes Penn, the clerk\'s sister, keeps her.' } }],
   },
   tamAsk: {
     title: 'The Baron\'s nephew',
     text: (f) => [
-      'Tam Coyle finds you at the gate with his tapping hook over his shoulder and his uncle\'s mark still on his coat. He might be nineteen.',
+      f.tamHurt
+        ? 'Tam Coyle finds you at the gate with his right arm strapped across his chest, his tapping hook over the other shoulder and his uncle\'s mark still on his coat. He might be nineteen.'
+        : 'Tam Coyle finds you at the gate with his tapping hook over his shoulder and his uncle\'s mark still on his coat. He might be nineteen.',
       ...(f.originTapper ? ['"I knew your mother," he says. "She showed me where the veins run, when I was small enough to fit the scaffolds."'] : []),
       '"I\'ve bled the ledges since I was nine. I know where the veins run, and I can close a cut as well as any leech." He looks back up toward the Limb. "I\'d rather owe the Church than owe my uncle one more year."',
+      ...(f.tamHurt ? ['"The arm will knit," he says, before you can look at it. "A leech works with one hand as well as two. You saw what you\'d have lost on the ledges without someone to pull folk out."'] : []),
     ],
     choices: [
       { label: 'Sign Tam on', effect: { join: 'tam', flag: 'tamJoined', ledger: 'Tam Coyle, the Baron\'s nephew, signs the Ledger as a Leechwright.' } },

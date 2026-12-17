@@ -1341,6 +1341,7 @@ describe('the first contract is a lesson', () => {
     expect(tam.deathCause).toBe('taken');
     finishBattle(c, win(b));
     expect(c.flags.tamDied).toBeFalsy();
+    expect(c.flags.tamHurt).toBe(true);
     expect(c.report!.pay.docked).toBeGreaterThan(0);
     expect(c.ledger.some((l) => l.text.includes('carried off the ledges'))).toBe(true);
   });

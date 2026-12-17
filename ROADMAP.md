@@ -78,3 +78,17 @@ An outside Claude session reviewed build 0.11 from every angle ("Marrow & Tithe:
 - [x] **The Rules Sheet** is brought up to date; its tables come from `scripts/rulesTables.ts` and a test catches drift; GitHub runs the tests on every push.
 - [x] **Steam basics:** window sizes (1280×800, 1600×900, 1920×1080) in Settings on the desktop; Credits (title screen and How to play) and THIRD_PARTY_NOTICES.md shipped with the desktop game; "Choose for me" on the opening's choices.
 - [ ] Only the project lead can: a few recorded playtests with new players (log them in the Rules Sheet), the Steam App ID and Steamworks setup, signed installers, and a full Rust-crate licence list (`cargo about`) before a store release.
+
+## 11. Making Act 1 feel like one journey (agreed 2026-12-16)
+
+The play-through felt like separate screens. Three stages, each a playable build.
+
+Stage 1, the joins:
+- [x] **The march.** "Begin the battle" walks the Tally's banner over the map of the Limb from Lantern Gate to the place, the days ticking on, with a line for each story battle; after the battle it walks home with how it went (`view/march.ts`; `march` and `home` in `STORY`).
+- [x] **Chapter cards** for the act's five chapters, over a drawn scene with the Tithe-house bell (`view/chapterCard.ts`, `CHAPTERS`).
+- [x] **The story before the accounts:** back at the gate, the scenes that follow a battle come first; then Penn writes the battle into the Ledger with his quill (`view/ledgerPage.ts`), and the full accounts are a click away.
+- [x] **Tam carried off hurt** keeps his arm in a sling in the scenes that follow (`tamHurt`).
+
+Stage 2, the voices (next): speech on the battle board (openers and closers for story battles, the company's own lines), people waiting on the gate picture instead of pages pushed in, a small scene-script format and scenes for the four big story battles.
+
+Stage 3, the look: a drawn scene for every story event, a gate that changes with the story, Ness's chalk wall in the Tally's house, one melody for the Tally and Ness carried through.

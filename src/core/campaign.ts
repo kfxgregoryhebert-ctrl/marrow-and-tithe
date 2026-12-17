@@ -184,6 +184,8 @@ export interface Report {
   lines: string[];
   /** The one line about this fight from the end of the battle, repeated at the top of the report. */
   line?: string;
+  /** Penn has written this report into the Ledger on screen (the page plays once). */
+  penned?: boolean;
   /** Members who reached a new rank, and have an upgrade to pick. */
   promoted?: { id: number; name: string; rank: string }[];
 }
@@ -231,6 +233,8 @@ export interface CampaignState {
   ledger: LedgerEntry[];
   /** The last battle's after-action report, until the player has read it. */
   report?: Report | null;
+  /** The last chapter whose card the player has seen (1-based). */
+  chapterSeen?: number;
   /** Chapters in which the Tally has already limped home from a lost battle (Hard allows one each). */
   failedChapters?: number[];
   /** Gentle: the company as it was before the current battle, so a lost one can be fought again. */
@@ -1404,7 +1408,12 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
     }
     report.lost.push(n.name);
     // Carried off hurt, not killed: the pay is docked, but the story goes on with them.
-    if (n.hurt && protectedUnits[i].deathCause === 'taken') return void log(c, n.hurt, true);
+    if (n.hurt && protectedUnits[i].deathCause === 'taken') {
+      // A contract saved by an older build may lack the flag: the story's own list has it.
+      const hurtFlag = n.hurtFlag ?? (contract.story ? STORY[contract.story].neutrals?.[i]?.hurtFlag : undefined);
+      if (hurtFlag) c.flags[hurtFlag] = true;
+      return void log(c, n.hurt, true);
+    }
     if (n.flag && !c.flags[n.flag]) for (const [f, v] of Object.entries(n.trust ?? {})) addTrust(c, f as Faction, v);
     if (n.flag) c.flags[n.flag] = true;
     log(c, n.lost ?? `${n.name} died. The pay is docked.`, true);

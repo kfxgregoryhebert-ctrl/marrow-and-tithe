@@ -1,12 +1,19 @@
 // The app: one company (campaign) moving between Lantern Gate and battles.
 // Saves to the browser after every change so a reload picks up where you left off.
-import { promote, dismissReport, pickStarters, sign, choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, strikeFromLedger, recruit, skipOptional, takeContract, tonic, mapOf, chooseGate, currentSetup, currentEvent, retryBattle, type CampaignState } from './core/campaign';
+import { promote, dismissReport, pickStarters, sign, choose, chooseRoad, fillSquad, toggleSquad, treatWound, deferTithe, finishBattle, newCampaign, payTitheBlood, payTitheIchor, strikeFromLedger, recruit, skipOptional, takeContract, tonic, mapOf, chooseGate, currentSetup, currentEvent, retryBattle, chapterOf, type CampaignState } from './core/campaign';
 import type { BattleState, SquadKind, UpgradeId } from './core/types';
 import { TRAITS, WOUNDS, type WoundId } from './core/traits';
 import type { Controller } from './view/controller';
 import { currentRoom, gateStatus, mapThumb, renderGate, setRoom } from './view/gate';
 import { renderBriefing, renderReport } from './view/screens';
-import { STORY } from './core/act1';
+import { ACT_1, CHAPTERS, STORY, type StoryId } from './core/act1';
+import { playChapterCard } from './view/chapterCard';
+import { playLedgerPage } from './view/ledgerPage';
+
+/** The opening ends with the Ledger signed (the arrival); chapter cards start after it. */
+const ARRIVAL_STEP = ACT_1.findIndex((st) => st.kind === 'event' && st.id === 'arrival');
+import { PLACES, placeOfMap, trailOf, type PlaceId } from './core/atlas';
+import { playMarch } from './view/march';
 import { renderTitle } from './view/title';
 import { fallenToCarry, hallEntry, unlocksFrom, type HallOutcome } from './core/hall';
 import { loadHall, noteInHall } from './hallStore';
@@ -187,6 +194,14 @@ export class App {
   }
 
   private slotsReplacing = false;
+  /** Where the battle under way is (from the march out), for the march home. */
+  private battlePlace: { place: PlaceId; story?: StoryId } | null = null;
+  /** Penn's Ledger page is showing. */
+  private penning = false;
+  /** A chapter card is showing. */
+  private carding = false;
+  /** A march over the map is playing. */
+  private marching = false;
   /** The signing scene is playing. */
   private signing = false;
 
@@ -227,6 +242,20 @@ export class App {
    * briefing), it opens at the top.
    */
   private showGate(clicked?: HTMLElement) {
+    // A new chapter opens on its card first (not in the opening, and not over a report still to read).
+    const c = this.campaign;
+    const ch = chapterOf(c);
+    if (c.phase === 'gate' && !c.report && c.step > ARRIVAL_STEP && ch.index > (c.chapterSeen ?? 0) && !this.carding) {
+      c.chapterSeen = ch.index;
+      this.carding = true;
+      this.save();
+      const words = CHAPTERS[ch.title];
+      void playChapterCard({ act: 'Act 1, The Debt', index: ch.index, total: ch.total, title: ch.title, line: words?.line(c.flags) ?? '', scene: words?.scene ?? 'arrival' }).then(() => {
+        this.carding = false;
+        this.showGate();
+      });
+      return;
+    }
     sound.setScore('gate');
     sound.setTension(0);
     const before = this.lastPage;
@@ -282,8 +311,26 @@ export class App {
     const c = this.campaign;
     const brief = this.briefing !== null ? c.offers.find((o) => o.id === this.briefing) : undefined;
     if (!brief) this.briefing = null;
-    if (c.report) renderReport($('gate'), c);
-    else if (brief) renderBriefing($('gate'), c, brief, mapThumb(mapOf(brief), brief));
+    // After a battle the story at the gate comes first; then Penn writes the accounts into the Ledger.
+    const storyFirst = !!c.report && c.phase === 'gate' && !!currentEvent(c);
+    if (c.report && !storyFirst) {
+      renderReport($('gate'), c);
+      const r = c.report;
+      if (!r.penned && !this.penning) {
+        r.penned = true;
+        this.penning = true;
+        void playLedgerPage(c, r).then((pick) => {
+          this.penning = false;
+          if (pick === 'gate' && c.report === r) {
+            dismissReport(c);
+            this.showGate();
+          }
+        });
+      }
+    } else if (storyFirst) {
+      renderGate($('gate'), c, this.gateNotice);
+      typeOutScene($('gate'));
+    } else if (brief) renderBriefing($('gate'), c, brief, mapThumb(mapOf(brief), brief));
     else {
       renderGate($('gate'), c, this.gateNotice);
       typeOutScene($('gate'));
@@ -349,11 +396,45 @@ export class App {
     });
   }
 
-  /** From the aftermath's last button: on to the report. */
+  /** From the aftermath's last button: the march home, then the gate (its story first, then the report). */
   returnFromBattle() {
-    if (this.campaign.phase === 'battle') return;
-    $('end').hidden = true;
-    this.showGate();
+    const c = this.campaign;
+    if (c.phase === 'battle' || this.marching) return;
+    const r = c.report;
+    const last = this.battlePlace;
+    this.battlePlace = null;
+    if (!r || c.phase === 'over' || c.phase === 'complete' || !last || last.place === 'gate') {
+      $('end').hidden = true;
+      this.showGate();
+      return;
+    }
+    const names = (list: string[]) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0]);
+    const fallen = r.fallen.map((f) => f.name.split(' ')[0]);
+    const own = last.story && r.won ? STORY[last.story].home?.(c.flags) : undefined;
+    const line =
+      own ??
+      (!r.won
+        ? `The Tally limps back up the Wound, beaten.${fallen.length ? ` ${names(fallen)} stayed behind for good.` : ''}`
+        : fallen.length
+          ? `Back up the Wound to Lantern Gate. ${names(fallen)} did not come back.`
+          : r.lost.length
+            ? `Back up the Wound to Lantern Gate, all of the Tally, and fewer of the people you were paid to keep.`
+            : 'Back up the Wound to Lantern Gate. Everyone came back.');
+    this.marching = true;
+    void playMarch({
+      from: last.place,
+      to: 'gate',
+      behind: trailOf(c).map((t) => t.place),
+      dayFrom: c.day - 1,
+      dayTo: c.day,
+      heading: 'Home to Lantern Gate',
+      line,
+    }).then(() => {
+      this.marching = false;
+      $('end').hidden = true;
+      this.showGate();
+    });
+    // The board stays under the march until it has covered the window.
   }
 
   private onGateClick(e: Event) {
@@ -501,6 +582,7 @@ export class App {
       const offer = id !== null ? c.offers.find((o) => o.id === id) : undefined;
       const battle = offer ? takeContract(c, offer.id) : null;
       if (!battle || !offer) return this.showGate();
+      this.battlePlace = { place: placeOfMap(offer.mapId), story: offer.story };
       this.battleName = `${offer.title} · ${battle.scenario.name}`;
       this.showBattle({ scenario: battle.scenario, seed: battle.seed, options: battle.options });
       return;
@@ -516,12 +598,31 @@ export class App {
       return;
     }
     if (d.contract) {
+      if (this.marching) return;
       this.briefing = null;
       const offer = c.offers.find((o) => o.id === Number(d.contract));
+      const behind = trailOf(c).map((t) => t.place);
+      const day = c.day;
       const battle = takeContract(c, Number(d.contract));
       if (!battle || !offer) return;
       this.battleName = `${offer.title} · ${battle.scenario.name}`;
-      this.showBattle({ scenario: battle.scenario, seed: battle.seed, options: battle.options });
+      // The company walks there over the map of the Limb, then the board opens as that place.
+      const to = placeOfMap(offer.mapId);
+      this.battlePlace = { place: to, story: offer.story };
+      this.marching = true;
+      this.save();
+      void playMarch({
+        from: 'gate',
+        to,
+        behind,
+        dayFrom: day,
+        dayTo: day + 1,
+        heading: `To ${PLACES[to].name.replace(/^The /, 'the ')}`,
+        line: (offer.story && STORY[offer.story].march) || `Out of Lantern Gate on ${offer.giver === 'church' ? 'the Church\'s' : offer.giver === 'barons' ? 'the Barons\'' : 'hired'} work: ${offer.title.toLowerCase()}. ${PLACES[to].blurb}`,
+      }).then(() => {
+        this.marching = false;
+        this.showBattle({ scenario: battle.scenario, seed: battle.seed, options: battle.options });
+      });
       return;
     }
     if (d.tonic) tonic(c, Number(d.tonic));
