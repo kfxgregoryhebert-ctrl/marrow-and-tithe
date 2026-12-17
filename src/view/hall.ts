@@ -12,7 +12,7 @@ const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 function entryCard(e: HallEntry): string {
   const lost = e.lost.length
     ? `<ul class="hall-lost">${e.lost
-        .map((g) => `<li><img src="${spriteUrl(g.kind)}" alt="" width="32" height="32"><span><b>${esc(g.name)}</b><small>${esc(SQUAD[g.kind].name)}${g.rank ? `, ${esc(RANKS[g.rank].name)}` : ''} · ${esc(g.how)}, day ${g.day}</small></span></li>`)
+        .map((g) => `<li><img src="${spriteUrl(g.kind, g.name)}" alt="" width="32" height="32"><span><b>${esc(g.name)}</b><small>${esc(SQUAD[g.kind].name)}${g.rank ? `, ${esc(RANKS[g.rank].name)}` : ''} · ${esc(g.how)}, day ${g.day}</small></span></li>`)
         .join('')}</ul>`
     : '<p class="note">It lost no one.</p>';
   const left = e.company.length ? `<p class="hall-left"><b>${e.outcome === 'playing' ? 'Under the Ledger now' : e.outcome === 'complete' ? 'Came through' : 'Left standing'}:</b> ${e.company.map((m) => esc(m.name)).join(', ')}.</p>` : '';

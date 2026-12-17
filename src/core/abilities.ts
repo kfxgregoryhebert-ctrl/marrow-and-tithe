@@ -2,6 +2,7 @@
 import { DIRS, dist, inBounds, living, neighbours, samePos, tileAt, unitAt, unitById } from './board';
 import { RULES } from './data';
 import { addQuieting, damage, drag, heal, isHeavy, push, type Ctx } from './effects';
+import { PILGRIM_KINDS } from './traits';
 import type { AbilityId, BattleState, Pos, Unit, UpgradeId } from './types';
 
 /** Whether this unit's member has picked an upgrade. */
@@ -12,9 +13,11 @@ function hit(c: Ctx, u: Unit, p: Pos, base: number, ichor = false): void {
   const target = unitAt(c.s, p);
   if (!target) return;
   const m = u.mods ?? {};
-  let n = base + (u.quieting >= RULES.quietingBonusAt ? RULES.quietingDamageBonus : 0) + (m.damage ?? 0);
+  let n = base + (u.quieting >= RULES.quietingBonusAt - (m.quietEarly ?? 0) ? RULES.quietingDamageBonus : 0) + (m.damage ?? 0);
   if (ichor) n += m.ichorDamage ?? 0;
   if (target.kind === 'inquisitor') n += m.vsInquisitor ?? 0;
+  if ((PILGRIM_KINDS as readonly string[]).includes(target.kind)) n += m.vsPilgrim ?? 0;
+  if (u.grieving) n += 1;
   damage(c, target, Math.max(0, n));
 }
 

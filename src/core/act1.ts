@@ -214,7 +214,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
     opening: (f) => [
       { who: { enemy: 'chanter' }, say: 'Hush now, tapper. Put down the hook. The Sleeper is so tired, and so are you.' },
       { who: { neutral: 0 }, say: 'They\'re singing us under! I can\'t feel my hands!' },
-      { who: { neutral: 1 }, say: f.originTapper ? 'You\'re her child, aren\'t you? From the ledges? Then you know: get between us and them!' : 'Church sent you? Then earn it. Get between us and them!' },
+      { who: { neutral: 1 }, say: f.originTapper ? 'You\'re her child, aren\'t you? From the ledges? Then you know: get between us and them!' : f.originMidwife ? 'You\'re the midwife\'s child! She brought my two into the world. Get between us and them!' : 'Church sent you? Then earn it. Get between us and them!' },
       { who: { squad: true }, say: 'First contract, {founder}. Let\'s not make it our last.' },
     ],
     closing: (f, won) =>
@@ -420,7 +420,7 @@ export const STORY: Record<StoryId, StoryBattle> = {
       { sfx: 'quiet' },
       { tint: 'chalk', ms: 1600 },
       { shake: 500 },
-      { who: { enemy: 'chalkMother' }, say: f.originPilgrim ? '{founder}. She mended our robes, your mother. She sang with us, at the end. Did no one tell you?' : '{founder}. Your mother\'s child. I can hear her in you, under all that debt.' },
+      { who: { enemy: 'chalkMother' }, say: f.originPilgrim ? '{founder}. She mended our robes, your mother. She sang with us, at the end. Did no one tell you?' : f.originChoir ? '{founder}. Your mother stood beside me in the choir. She walked out in the middle of a hymn. We kept her place. We kept yours.' : '{founder}. Your mother\'s child. I can hear her in you, under all that debt.' },
       { who: { squad: true }, say: 'Don\'t listen to her. That\'s how she does it.' },
       { who: { enemy: 'chalkMother' }, say: 'Put down the Ledger, little debtor. Nothing you owe is real. Come and rest.' },
       { tint: 'clear', ms: 1400 },
@@ -568,8 +568,15 @@ export interface StoryEvent {
   /** What the player has seen so far that bears on this choice, set out as a list under the text. */
   clues?: (flags: Record<string, boolean>, v: EventVars) => string[];
   /** `note` is a consequence the player can count on that the game can't work out from the effect. */
-  choices: { label: string; effect: ChoiceEffect; when?: (f: Flags) => boolean; note?: string }[];
+  choices: { label: string; effect: ChoiceEffect; when?: (f: Flags) => boolean; note?: string; shown?: (f: Flags) => boolean }[];
 }
+
+/**
+ * The mother's trades: ten, of which five are offered to each company (drawn in newCampaign). `shown`
+ * hides the rest on the page; the rules still accept any of them. A company begun before there were
+ * ten has no offer flags and sees them all.
+ */
+const offered = (flag: string) => (f: Flags) => !!f[`offer:${flag}`] || !Object.keys(f).some((k) => k.startsWith('offer:'));
 
 export const EVENTS: Record<EventId, StoryEvent> = {
   origin: {
@@ -579,11 +586,17 @@ export const EVENTS: Record<EventId, StoryEvent> = {
       'The clerks at the Tithe-house will want to know what she did with her life. It decides what they say she owed, and who on the Limb still remembers her name.',
     ],
     choices: [
-      { label: 'She tapped the ledges for Baron Coyle', effect: { origin: { debt: 220, trueDebt: 30 }, trust: { barons: 1 }, flag: 'originTapper', ledger: 'The founder\'s mother tapped Coyle\'s ledges for thirty years. The Barons remember her.' } },
-      { label: 'She worked the Church\'s refinery', effect: { origin: { debt: 300, trueDebt: 40 }, ichor: 1, flag: 'originRefinery', ledger: 'The founder\'s mother worked the refinery until her hands went white. She left a little Ichor put by.' } },
-      { label: 'She kept the Tithe-house lamps', effect: { origin: { debt: 380, trueDebt: 50 }, trust: { church: 1 }, flag: 'originServant', ledger: 'The founder\'s mother kept the Tithe-house lamps. The Church remembers her, and lent her more than she could ever pay.' } },
-      { label: 'She mended robes for the Pilgrims', effect: { origin: { debt: 260, trueDebt: 30 }, trust: { pilgrims: 1 }, flag: 'originPilgrim', ledger: 'The founder\'s mother mended Pilgrim robes, and never took the chalk herself. The Pilgrims remember her kindly.' } },
-      { label: 'She ran untithed Ichor past the gate', note: 'An inquisitor joins your first battle', effect: { origin: { debt: 340, trueDebt: 40 }, ichor: 2, trust: { church: -1 }, shadow: 1, flag: 'originSmuggler', ledger: 'The founder\'s mother ran untithed Ichor past Lantern Gate for twenty years. The Church never proved it. It has not forgotten either.' } },
+      { shown: offered('originTapper'), label: 'She tapped the ledges for Baron Coyle', effect: { origin: { debt: 220, trueDebt: 30 }, trust: { barons: 1 }, flag: 'originTapper', ledger: 'The founder\'s mother tapped Coyle\'s ledges for thirty years. The Barons remember her.' } },
+      { shown: offered('originRefinery'), label: 'She worked the Church\'s refinery', effect: { origin: { debt: 300, trueDebt: 40 }, ichor: 1, flag: 'originRefinery', ledger: 'The founder\'s mother worked the refinery until her hands went white. She left a little Ichor put by.' } },
+      { shown: offered('originServant'), label: 'She kept the Tithe-house lamps', effect: { origin: { debt: 380, trueDebt: 50 }, trust: { church: 1 }, flag: 'originServant', ledger: 'The founder\'s mother kept the Tithe-house lamps. The Church remembers her, and lent her more than she could ever pay.' } },
+      { shown: offered('originPilgrim'), label: 'She mended robes for the Pilgrims', effect: { origin: { debt: 260, trueDebt: 30 }, trust: { pilgrims: 1 }, flag: 'originPilgrim', ledger: 'The founder\'s mother mended Pilgrim robes, and never took the chalk herself. The Pilgrims remember her kindly.' } },
+      { shown: offered('originSmuggler'), label: 'She ran untithed Ichor past the gate', note: 'An inquisitor joins your first battle', effect: { origin: { debt: 340, trueDebt: 40 }, ichor: 2, trust: { church: -1 }, shadow: 1, flag: 'originSmuggler', ledger: 'The founder\'s mother ran untithed Ichor past Lantern Gate for twenty years. The Church never proved it. It has not forgotten either.' } },
+      // Added in build 0.15 (not yet in the World Bible).
+      { shown: offered('originMidwife'), label: 'She was the Rib Quarter\'s midwife', effect: { origin: { debt: 240, trueDebt: 20 }, trust: { gutter: 1 }, flag: 'originMidwife', ledger: 'The founder\'s mother brought half the Rib Quarter into the world. The Gutter Folk remember her.' } },
+      { shown: offered('originHoist'), label: 'She cooked for Coyle\'s hoist crews', effect: { origin: { debt: 320, trueDebt: 40 }, trust: { barons: 1, gutter: 1 }, flag: 'originHoist', ledger: 'The founder\'s mother fed Coyle\'s hoist crews for twenty years and never once ran short. Barons and Gutter both remember her.' } },
+      { shown: offered('originOssuary'), label: 'She washed the dead in the Church\'s ossuary', note: 'Keepsakes of the dead give 1 more max HP', effect: { origin: { debt: 300, trueDebt: 40 }, trust: { church: 1 }, flag: 'originOssuary', ledger: 'The founder\'s mother washed the Church\'s dead in the ossuary, and taught her child what the dead leave behind.' } },
+      { shown: offered('originChoir'), label: 'She sang in the Chalk choir, and walked back out', effect: { origin: { debt: 280, trueDebt: 30 }, trust: { pilgrims: 2, church: -1 }, flag: 'originChoir', ledger: 'The founder\'s mother sang in the Chalk Mother\'s choir for a year, then walked out in the middle of a hymn. The Pilgrims kept her place. The Church kept her name.' } },
+      { shown: offered('originBought'), label: 'She was given as Tithe as a girl, and bought back', effect: { origin: { debt: 420, trueDebt: 60 }, ichor: 2, trust: { church: -1 }, flag: 'originBought', ledger: 'The founder\'s mother was given to the Church as Tithe at eight and bought back at twelve, with a loan she spent her life repaying. She put 2 Ichor by against the day they came for Ness.' } },
     ],
   },
   background: {
@@ -627,6 +640,8 @@ export const EVENTS: Record<EventId, StoryEvent> = {
     text: (f) => [
       'Ness is at the foundling-house window when the Tally comes back from the ledges, counting you. She counts twice.',
       'The woman beside her has the clerk\'s face, older and thinner. Agnes Penn, taken in blood payment eleven years ago. She keeps the foundlings fed and their hair cut, and tells them nothing about the Wound. "She draws you," Agnes says. "All of you, on the wall, in chalk."',
+      f.originMidwife ? '"Your mother brought half these children into the world," Agnes says. "Some of them she brought back here, after. She never stopped visiting."' : '',
+      f.originBought ? '"Your mother lived in this house once," Agnes says. "Bought out of it, at twelve. Nobody is bought out any more. I looked."' : '',
       f.tamDied ? 'Ness asks about the young tapper who didn\'t come back from the ledges. You tell her his name.' : '',
       f.tamHurt ? 'Ness asks about the young tapper they carried past the window with his arm strapped up. You tell her he\'ll mend. She draws him with the arm in a sling anyway.' : '',
     ].filter(Boolean),
@@ -639,6 +654,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
         ? 'Tam Coyle finds you at the gate with his right arm strapped across his chest, his tapping hook over the other shoulder and his uncle\'s mark still on his coat. He might be nineteen.'
         : 'Tam Coyle finds you at the gate with his tapping hook over his shoulder and his uncle\'s mark still on his coat. He might be nineteen.',
       ...(f.originTapper ? ['"I knew your mother," he says. "She showed me where the veins run, when I was small enough to fit the scaffolds."'] : []),
+      ...(f.originHoist ? ['"Your mother fed us on the hoist," he says. "Thick soup, and she\'d rap your knuckles for taking two. My uncle cried at her burying. Don\'t tell him I said."'] : []),
       '"I\'ve bled the ledges since I was nine. I know where the veins run, and I can close a cut as well as any leech." He looks back up toward the Limb. "I\'d rather owe the Church than owe my uncle one more year."',
       ...(f.tamHurt ? ['"The arm will knit," he says, before you can look at it. "A leech works with one hand as well as two. You saw what you\'d have lost on the ledges without someone to pull folk out."'] : []),
     ],
@@ -652,6 +668,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
     text: (f) => [
       'A big man in a Lantern coat, the lamp badge cut off it, is waiting at the gate when you come back. Brannoc Reede, he says. Late of Vell\'s Lanterns.',
       f.roadRace ? 'You saw him at Rib Hollow on Odile\'s flank. He fought well, and he stopped to close a dead Pilgrim\'s eyes.' : 'You have heard the name. Odile Vell\'s best pike, they said at the gate, and the only one who argues with her.',
+      f.originOssuary ? 'He stands with his hands folded low, the way your mother folded the hands of the dead in the ossuary.' : '',
       '"Odile sent us to clear a Quieting ward. Folk half gone to chalk, still breathing. I wouldn\'t do it. So she sold my paper back to the Church." He holds out his hands, palms up. "I can hold a line. I come cheap. And they\'ll be coming for me."',
     ],
     choices: [
@@ -666,6 +683,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
         ? 'In the holdfast cellar, behind casks that are not wine, you saw them: barrels of Ichor with no Church seal. Untithed, hidden, worth a fortune. Coyle saw you see them. When the Pilgrims are gone he comes to find you with a purse in his hand.'
         : 'Behind the tapping ledges you find barrels of Ichor with no Church seal: untithed, hidden, worth a fortune. Baron Harrow Coyle finds you finding them.',
       ...(f.originSmuggler ? ['You know these barrels. Your mother ran ones like them past the gate, under sacking, in the Church\'s own carts.'] : []),
+      ...(f.originHoist ? ['"Your mother fed my crews for twenty years," Coyle says, before anything else. "I can feed her child."'] : []),
       'He offers you a share to keep quiet. When you press him, he says it is not for him. His daughter Wren is Quieting, and the Church\'s physicians want Ichor for every month they hold it back.',
       f.roadHoldfast
         ? f.wrenTaken
@@ -749,7 +767,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
     text: (f, v) => [
       'With the Tithe settled, the Ledger shows the interest has already eaten more than the Tally has earned. No company could pay this. You go to Penn after dark.',
       `His own copy is in a locked drawer. On the night your mother died, the debt was ${v.trueDebt} marks. Every line after that is in his hand.`,
-      ...(f.originServant ? ['"Your mother lit this lamp every night for nineteen years," he says, before anything else. "I liked her."'] : f.originRefinery ? ['"Your mother\'s hands were white to the wrist when she came to sign for the last loan," he says. "I gave it to her anyway. I gave everyone everything."'] : []),
+      ...(f.originServant ? ['"Your mother lit this lamp every night for nineteen years," he says, before anything else. "I liked her."'] : f.originRefinery ? ['"Your mother\'s hands were white to the wrist when she came to sign for the last loan," he says. "I gave it to her anyway. I gave everyone everything."'] : f.originOssuary ? ['"Your mother washed my brother when they brought him up out of the Wound," he says, before anything else. "She closed his eyes before I could get there. I never thanked her."'] : f.originBought ? ['"Your mother\'s buy-back is in the old books," he says, before anything else. "Forty marks, the year I came to the gate. The last one ever written. I wrote it."'] : []),
       '"Agnes has three years left," he says. "Every company I bind to a debt it can\'t pay takes a month off her service. Yours is the twentieth. I\'m sorry about your girl. I am."',
       'He tells you one more thing, because he owes you that much. A company that answers to no one can hold a Free Company charter, and the Church cannot call in a chartered company\'s people. Not its members. Not their children. With a charter, Ness walks out of the foundling house.',
       'A charter needs three seals. The first is the true paper: proof of what your mother really owed. It is in your hand.',
@@ -765,6 +783,7 @@ export const EVENTS: Record<EventId, StoryEvent> = {
     text: (f) => [
       'She is on her knees at the altar, chalk creeping up her throat, smiling at you. "You hear it too," she says. "The heart is slowing. We are only going ahead of everyone."',
       ...(f.originPilgrim ? ['She looks at your sleeve, where your mother\'s stitching still holds. "She mended my robe once," she says. "She would not take the chalk. I never held it against her."'] : []),
+      ...(f.originChoir ? ['She hums a few notes. You know them: your mother sang them over the washing, and never said where she had learned them.'] : []),
       f.roadJoint ? 'The Church paid for her death. Ser Odile\'s people are still fighting on the west flank. No one is watching.' : 'The Church paid for her death. No one is watching.',
     ],
     choices: [
@@ -955,7 +974,7 @@ export const TITHE_SCENE = {
   deferNote: (next: number, battles: number): string =>
     `The next Tithe is doubled, to ${next}. An inquisitor follows the Tally into the next ${battles} battles. The Church will remember. Only once.`,
   blood: 'Pay in blood',
-  bloodNote: 'The one you give goes into Church service and is not seen again. The Church will not take the Faithless.',
+  bloodNote: 'The one you give goes into Church service and is not seen again. The Church will not take the Faithless, or a Grave-robber.',
   confirm: (name: string): string => `Give ${name} to the Church? Penn writes the name in the book. This can't be undone.`,
   orphan: (names: string): string => `${names} will watch them go.`,
 };

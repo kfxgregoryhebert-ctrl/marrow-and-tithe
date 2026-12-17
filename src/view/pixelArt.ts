@@ -700,15 +700,61 @@ export function pitTile(): Grid {
   return g;
 }
 
-/** Turn a grid into rows of hex colours ('' for clear), for whatever draws it. */
-export function toColors(g: Grid): string[] {
-  return g.px.map((c) => (c ? PALETTE[c] : ''));
+/** Turn a grid into rows of hex colours ('' for clear), for whatever draws it; `swap` recolours some keys. */
+export function toColors(g: Grid, swap?: Record<string, string>): string[] {
+  return g.px.map((c) => (c ? swap?.[c] ?? PALETTE[c] : ''));
+}
+
+// ---- A member's own look ---------------------------------------------------------------------------
+// Two Bone-Wardens shouldn't be twins. Each member's cloth, skin and leather are drawn from a few
+// ramps, chosen from their name, so the same member looks the same on every page and on the board.
+// Index 0 of each list is the palette's own colours.
+
+/** Cloth (the palette's rust R, r, x). */
+const CLOTH: ([string, string, string] | null)[] = [
+  null,
+  ['#5a6a7a', '#3e4a58', '#232a33'], // ash blue
+  ['#5e6b3a', '#414a26', '#252a15'], // moss
+  ['#9a7a3a', '#6b5326', '#3d2e14'], // ochre
+  ['#6e3a5a', '#4c263e', '#2b1523'], // plum
+  ['#857563', '#5f5446', '#352e26'], // undyed
+];
+/** Skin (S, s, t). */
+const SKIN: ([string, string, string] | null)[] = [
+  null,
+  ['#dcb79a', '#a8826a', '#6e5040'],
+  ['#a0714f', '#704c35', '#47301f'],
+  ['#6e4a33', '#4c3222', '#2e1e14'],
+];
+/** Leather (L, l, m). */
+const LEATHER: ([string, string, string] | null)[] = [null, ['#3a3230', '#26201e', '#151110'], ['#8a6a48', '#5e4630', '#3a2a1c']];
+
+/** A member's look, as one number, from their name: the same name always gives the same look. */
+export function lookOf(name: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619);
+  h >>>= 0;
+  return (h % CLOTH.length) + CLOTH.length * ((Math.floor(h / 7) % SKIN.length) + SKIN.length * (Math.floor(h / 101) % LEATHER.length));
+}
+
+/** The colours a look changes, for toColors. */
+export function lookSwap(look: number): Record<string, string> | undefined {
+  const cloth = CLOTH[look % CLOTH.length];
+  const skin = SKIN[Math.floor(look / CLOTH.length) % SKIN.length];
+  const leather = LEATHER[Math.floor(look / (CLOTH.length * SKIN.length)) % LEATHER.length];
+  if (!cloth && !skin && !leather) return undefined;
+  const out: Record<string, string> = {};
+  const put = (keys: string, ramp: [string, string, string] | null) => ramp && [...keys].forEach((k, i) => (out[k] = ramp[i]));
+  put('Rrx', cloth);
+  put('Sst', skin);
+  put('Llm', leather);
+  return out;
 }
 
 const urlCache = new Map<string, string>();
 
 /** Any grid as an image URL, for the page around the board. Browser only; cached by key. */
-export function gridUrl(key: string, make: () => Grid): string {
+export function gridUrl(key: string, make: () => Grid, swap?: Record<string, string>): string {
   const cached = urlCache.get(key);
   if (cached) return cached;
   if (typeof document === 'undefined') return '';
@@ -718,7 +764,7 @@ export function gridUrl(key: string, make: () => Grid): string {
   canvas.height = g.h;
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
-  toColors(g).forEach((c, i) => {
+  toColors(g, swap).forEach((c, i) => {
     if (!c) return;
     ctx.fillStyle = c;
     ctx.fillRect(i % g.w, Math.floor(i / g.w), 1, 1);
@@ -728,10 +774,12 @@ export function gridUrl(key: string, make: () => Grid): string {
   return url;
 }
 
-/** A unit's sprite as an image URL (member cards). */
-export function spriteUrl(kind: string): string {
+/** A unit's sprite as an image URL (member cards); with a member's name, in that member's own look. */
+export function spriteUrl(kind: string, name?: string): string {
   const make = UNIT_SPRITES[kind];
-  return make ? gridUrl(`unit-${kind}`, make) : '';
+  if (!make) return '';
+  const look = name ? lookOf(name) : 0;
+  return look ? gridUrl(`unit-${kind}-v${look}`, make, lookSwap(look)) : gridUrl(`unit-${kind}`, make);
 }
 
 /**

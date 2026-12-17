@@ -63,7 +63,9 @@ export function describe(e: GameEvent, s: BattleState, names: Record<number, str
     case 'snuffed':
       return 'The Flare puts out a dashed circle: nothing claws up there.';
     case 'warded':
-      return `${name(e.unit)}'s Pilgrim beads take the Quieting instead.`;
+      return `The Quieting slides off ${name(e.unit)}.`;
+    case 'grief':
+      return `${name(e.unit)} has buried too many to stop now: +1 damage for the rest of the battle.`;
     case 'tolled':
       return e.pushed.length
         ? `${name(e.by)}'s bell tolls: ${e.pushed.map(name).join(', ')} ${e.pushed.length > 1 ? 'are' : 'is'} driven back a step.`

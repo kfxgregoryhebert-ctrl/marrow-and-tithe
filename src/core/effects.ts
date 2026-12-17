@@ -143,7 +143,13 @@ export function kill(c: Ctx, u: Unit, cause: DeathCause): void {
     }
   }
   if (u.side === 'squad') {
-    for (const a of living(c.s, 'squad')) if (!a.mods?.fearless) addDread(a, RULES.dreadOnAllyLost);
+    for (const a of living(c.s, 'squad')) {
+      if (a.mods?.grief) {
+        if (!a.grieving) c.events.push({ type: 'grief', unit: a.id });
+        a.grieving = true;
+      }
+      if (!a.mods?.fearless) addDread(a, RULES.dreadOnAllyLost + (a.mods?.grief ? 1 : 0));
+    }
   } else if (u.side === 'neutral') {
     for (const a of living(c.s, 'squad')) if (!a.mods?.fearless) addDread(a, RULES.dreadOnProtectedLost);
   } else {

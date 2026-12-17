@@ -14,8 +14,10 @@ import {
   tonicCost,
   treatWound,
   type CampaignState, chooseGate, promote, promotionChoices } from '../src/core/campaign';
-import { ENEMIES, RULES } from '../src/core/data';
-import type { BattleState, UnitMods } from '../src/core/types';
+import { ENEMIES, RULES, SQUAD } from '../src/core/data';
+import { kill } from '../src/core/effects';
+import { TRAITS, mergeMods } from '../src/core/traits';
+import type { BattleState, GameEvent, UnitMods } from '../src/core/types';
 
 /** A new company past the signing (suggested name, Hard), standing at its mother's trade, as before the opening existed. */
 function fresh(seed: number): CampaignState {
@@ -45,6 +47,7 @@ function duel(row: string, kind: 'warden' | 'tithe' | 'leech', mods: UnitMods): 
     if (ch === 'U') sc.squad.push({ kind, x, y: 0 });
     if (ch === 'I') sc.enemies.push({ kind: 'inquisitor', x, y: 0 });
     if (ch === 'H') sc.enemies.push({ kind: 'husk', x, y: 0 });
+    if (ch === 'P') sc.enemies.push({ kind: 'penitent', x, y: 0 });
   });
   const hp = kind === 'warden' ? 12 : kind === 'tithe' ? 10 : 9;
   const { state } = createBattle(sc, 1, { members: [{ memberId: 1, kind, hp, maxHp: hp, dread: 0, quieting: 0, mods }] });
@@ -103,6 +106,71 @@ describe('trait and wound modifiers in battle', () => {
     expect(moveTargets(far, unit(far).id)).toContainEqual({ x: 4, y: 0 });
     const lame = duel('U.......', 'warden', { move: -1 });
     expect(moveTargets(lame, unit(lame).id)).not.toContainEqual({ x: 3, y: 0 });
+  });
+
+  it('a Lapsed Pilgrim with the beads shrugs off two Quietings, not one', () => {
+    const s = duel('UH......', 'warden', mergeMods(TRAITS.lapsed.mods, { quietWard: 1 }));
+    const u = unit(s);
+    const e = enemy(s);
+    const chant = () => {
+      s.strikes = [{ by: e.id, from: { x: e.x, y: e.y }, target: { x: u.x, y: u.y }, damage: 0, quieting: 1 }];
+      return endTurn(s);
+    };
+    chant();
+    chant();
+    expect(u.quieting).toBe(0);
+    chant();
+    expect(u.quieting).toBe(1);
+  });
+
+  it('a Zealot hits Pilgrims harder, and takes Dread when the squad burns Ichor', () => {
+    const s = duel('UP......', 'warden', TRAITS.zealot.mods!);
+    performAbility(s, unit(s).id, 'strike', { x: 1, y: 0 });
+    expect(enemy(s).hp).toBe(ENEMIES.penitent.hp - 3);
+    const t = duel('U...H...', 'tithe', TRAITS.zealot.mods!);
+    t.ichor = 3;
+    performAbility(t, unit(t).id, 'toll', { x: 4, y: 0 });
+    expect(unit(t).dread).toBe(1);
+  });
+
+  it('a Sleep-talker gets Quieting\'s extra damage at Quieting 1', () => {
+    const s = duel('UI......', 'warden', TRAITS.sleeper.mods!);
+    unit(s).quieting = 1;
+    performAbility(s, unit(s).id, 'strike', { x: 1, y: 0 });
+    expect(enemy(s).hp).toBe(ENEMIES.inquisitor.hp - 3);
+    const plain = duel('UI......', 'warden', {});
+    unit(plain).quieting = 1;
+    performAbility(plain, unit(plain).id, 'strike', { x: 1, y: 0 });
+    expect(enemy(plain).hp).toBe(ENEMIES.inquisitor.hp - 2);
+  });
+
+  it('a Coward runs 2 tiles further once below half HP', () => {
+    const s = duel('U.......', 'warden', TRAITS.coward.mods!);
+    expect(moveTargets(s, unit(s).id)).not.toContainEqual({ x: 4, y: 0 });
+    unit(s).hp = 5;
+    expect(moveTargets(s, unit(s).id)).toContainEqual({ x: 5, y: 0 });
+  });
+
+  it('a Mourner hits 1 harder for the rest of the battle once a friend falls, and takes it harder', () => {
+    const sc: Scenario = { name: 't', map: ['........', '........', '........'], squad: [{ kind: 'warden', x: 0, y: 0 }, { kind: 'warden', x: 0, y: 2 }], enemies: [{ kind: 'inquisitor', x: 6, y: 2 }], spawnRounds: [] };
+    const { state: s } = createBattle(sc, 1, {
+      members: [
+        { memberId: 1, kind: 'warden', hp: 12, maxHp: 12, dread: 0, quieting: 0, mods: TRAITS.mourner.mods },
+        { memberId: 2, kind: 'warden', hp: 12, maxHp: 12, dread: 0, quieting: 0, mods: {} },
+      ],
+    });
+    const [mourner, friend] = s.units.filter((u) => u.side === 'squad');
+    const e = enemy(s);
+    Object.assign(mourner, { x: 0, y: 0 });
+    Object.assign(e, { x: 1, y: 0 });
+    s.strikes = [];
+    const events: GameEvent[] = [];
+    kill({ s, events, power: false }, friend, 'slain');
+    expect(mourner.dread).toBe(RULES.dreadOnAllyLost + 1);
+    expect(mourner.grieving).toBe(true);
+    expect(events.some((ev) => ev.type === 'grief')).toBe(true);
+    performAbility(s, mourner.id, 'strike', { x: 1, y: 0 });
+    expect(e.hp).toBe(ENEMIES.inquisitor.hp - 3);
   });
 });
 
@@ -168,10 +236,11 @@ describe('traits and wounds in the company', () => {
     for (const u of b.units.filter((x) => x.side === 'squad')) expect([1, 3]).toContain(u.ap);
   });
 
-  it('a Refinery Hand signs on at Quieting 1, and nobody else does', () => {
+  it('a Refinery Hand and a Lapsed Pilgrim sign on at Quieting 1, and nobody else does', () => {
     const everyone = Array.from({ length: 30 }, (_, i) => fresh(i + 1)).flatMap((c) => [...c.members, ...c.candidates]);
     expect(everyone.some((m) => m.trait === 'refinery')).toBe(true);
-    for (const m of everyone) expect(m.quieting).toBe(m.trait === 'refinery' ? 1 : 0);
+    expect(everyone.some((m) => m.trait === 'lapsed')).toBe(true);
+    for (const m of everyone) expect(m.quieting).toBe(m.trait === 'refinery' || m.trait === 'lapsed' ? 1 : 0);
   });
 
   it('the Church will not take the Faithless as Tithe; a Tithe Orphan takes it hard', () => {
@@ -211,6 +280,54 @@ describe('traits and wounds in the company', () => {
       const firsts = [...c.members, ...c.candidates].map((m) => m.name.split(' ')[0]);
       expect(new Set(firsts).size).toBe(firsts.length);
     }
+  });
+
+  it('an Old Soldier signs on with 2 more max HP', () => {
+    const everyone = Array.from({ length: 40 }, (_, i) => fresh(i + 1)).flatMap((c) => [...c.members, ...c.candidates]);
+    expect(everyone.some((m) => m.trait === 'veteran')).toBe(true);
+    for (const m of everyone) expect(m.maxHp).toBe(SQUAD[m.kind].hp + (m.trait === 'veteran' ? 2 : 0));
+  });
+
+  it('a Coward starts each battle with +1 Dread, which does not stick', () => {
+    const c = atLedges('coward');
+    const b = battleOf(c);
+    expect(b.units.filter((u) => u.side === 'squad').every((u) => u.dread === 1)).toBe(true);
+    finishBattle(c, win(b));
+    expect(c.members.every((m) => m.dread === 0)).toBe(true);
+  });
+
+  it('a Gambler back from a battle wins or loses 1 Ichor for the company', () => {
+    const c = atLedges();
+    for (const m of c.members) m.trait = 'faithless';
+    c.members[0].trait = 'gambler';
+    const b = battleOf(c);
+    c.ichor = 5;
+    finishBattle(c, win(b));
+    const dice = c.report!.dice!;
+    expect(dice).toHaveLength(1);
+    expect([-1, 1]).toContain(dice[0].ichor);
+    expect(c.ichor).toBe(5 + c.report!.pay.total + dice[0].ichor);
+  });
+
+  it('a Grave-robber makes salvage pay 2 more, and the Church will not take them as Tithe', () => {
+    const c = atLedges();
+    for (const m of c.members) m.trait = 'faithless';
+    c.members[0].trait = 'graverobber';
+    const b = battleOf(c);
+    c.active!.objective = { type: 'salvage', tiles: [{ x: 0, y: 0 }] };
+    b.salvaged = [{ x: 0, y: 0 }];
+    finishBattle(c, win(b));
+    expect(c.report!.pay.bonus).toBeGreaterThanOrEqual(CAMPAIGN.graverobberSalvage);
+    c.titheDue = true;
+    expect(payTitheBlood(c, c.members[0].id)).toBe(false);
+  });
+
+  it('a Sleep-talker starts each battle with +1 Dread, which does not stick', () => {
+    const c = atLedges('sleeper');
+    const b = battleOf(c);
+    expect(b.units.filter((u) => u.side === 'squad').every((u) => u.dread === 1)).toBe(true);
+    finishBattle(c, win(b));
+    expect(c.members.every((m) => m.dread === 0)).toBe(true);
   });
 
   it('recruiting signs the chosen candidate', () => {

@@ -203,12 +203,15 @@ export function statusCard(ctl: Controller, id: number): string {
     const name = u.memberId !== undefined && ctl.names[u.memberId] ? ctl.names[u.memberId] : def.name;
     head = `<b>${esc(name)}</b><span class="note">${u.upgrades?.length ? `${RANKS[u.upgrades.length].name} ` : ''}${def.name} · ${u.ap} action${u.ap === 1 ? '' : 's'} left</span>`;
     lines.push(hp);
-    lines.push(row('Quieting', u.quieting, RULES.maxQuieting, 'q', u.quieting >= RULES.maxQuieting - 1 ? 'one more Ichor: chalk' : u.quieting >= RULES.quietingBonusAt ? '+1 Ichor damage' : `${u.quieting}/${RULES.maxQuieting}`));
+    lines.push(row('Quieting', u.quieting, RULES.maxQuieting, 'q', u.quieting >= RULES.maxQuieting - 1 ? 'one more Ichor: chalk' : u.quieting >= RULES.quietingBonusAt - (u.mods?.quietEarly ?? 0) ? '+1 damage' : `${u.quieting}/${RULES.maxQuieting}`));
     lines.push(row('Dread', u.dread, RULES.maxDread, u.dread >= RULES.shakenAt ? 'd shaken' : 'd', u.dread >= RULES.shakenAt ? 'shaken' : `shaken at ${RULES.shakenAt}`));
     const extra: string[] = [];
     if (u.memberId !== undefined && ctl.about[u.memberId]) extra.push(esc(ctl.about[u.memberId]));
     for (const k of u.upgrades ?? []) extra.push(`<b>${UPGRADES[k].name}:</b> ${UPGRADES[k].effect}`);
-    if (u.mods?.quietWard && !u.wardUsed) extra.push('<b>Mother\'s beads:</b> the first enemy Quieting this battle is turned aside.');
+    const wards = (u.mods?.quietWard ?? 0) - (u.wardsUsed ?? (u.wardUsed ? 1 : 0));
+    if (wards > 0) extra.push(`<b>Warded:</b> the next ${wards > 1 ? `${wards} Quietings an enemy gives` : 'Quieting an enemy gives'} this battle slide${wards > 1 ? '' : 's'} off.`);
+    if (u.grieving) extra.push('<b>Grieving:</b> +1 damage for the rest of this battle.');
+    if (u.mods?.fleeMove && u.hp * 2 < u.maxHp) extra.push(`<b>Running scared:</b> moves ${u.mods.fleeMove} tiles further while below half HP.`);
     const aimed = s.strikes.filter((st) => [st.target, ...(st.area ?? [])].some((p) => p.x === u.x && p.y === u.y));
     if (aimed.length) extra.push(`<span class="warn">Under attack: ${aimed.map((st) => (st.damage ? `${st.damage} damage` : `+${st.quieting} Quieting`)).join(' and ')} next enemy turn unless moved or stopped.</span>`);
     lines.push(...extra.map((x) => `<p>${x}</p>`));

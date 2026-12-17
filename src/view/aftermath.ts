@@ -99,7 +99,7 @@ function rollCall(r: Report, end: Ending): string {
         hurt ? `<span class="rflag bad">Injured: ${esc(hurt.wound)}</span>` : '',
         up ? `<span class="rflag up">Now ${esc(up.rank)}: choose an upgrade at the gate</span>` : '',
       ].join('');
-      return `<li><img src="${spriteUrl(m.kind)}" alt="" width="44" height="44"><span class="who">
+      return `<li><img src="${spriteUrl(m.kind, m.name)}" alt="" width="44" height="44"><span class="who">
         <span class="top"><b>${esc(m.name)}</b><span class="note">${st.kills ? `${st.kills} kill${st.kills === 1 ? '' : 's'}` : ''}</span></span>
         <span class="hp"><i style="width:${pct}%"></i></span>
         <span class="stats"><span>${hp}/${max} HP</span><span title="Quieting">Quieting ${pips(st.quieting, RULES.maxQuieting, 'quiet')}</span><span title="Dread">Dread ${pips(st.dread, RULES.maxDread, 'dread')}</span></span>
@@ -108,7 +108,7 @@ function rollCall(r: Report, end: Ending): string {
     }),
     ...r.fallen.map((m) => {
       const k = end.stats?.[m.name]?.kills ?? 0;
-      return `<li class="fallen"><img src="${spriteUrl(m.kind)}" alt="" width="44" height="44"><span class="who"><b>${esc(m.name)}</b><span class="note">${esc(m.how)}${k ? ` · ${k} kill${k === 1 ? '' : 's'}` : ''}</span></span></li>`;
+      return `<li class="fallen"><img src="${spriteUrl(m.kind, m.name)}" alt="" width="44" height="44"><span class="who"><b>${esc(m.name)}</b><span class="note">${esc(m.how)}${k ? ` · ${k} kill${k === 1 ? '' : 's'}` : ''}</span></span></li>`;
     }),
   ];
   return rows.map((h, i) => h.replace('<li', `<li style="--i:${i}"`)).join('');

@@ -15,6 +15,7 @@ export function pennLines(r: Report): { text: string; red?: boolean; struck?: bo
   const out: { text: string; red?: boolean; struck?: boolean }[] = [];
   out.push({ text: r.won ? `Done, in ${r.rounds} rounds.` : r.limped ? 'Failed. Limped home.' : 'Lost.', red: !r.won });
   if (r.pay.total || r.pay.docked) out.push({ text: `Paid ${r.pay.total} Ichor${r.pay.docked ? `, ${r.pay.docked} docked` : ''}.` });
+  for (const d of r.dice ?? []) if (d.ichor) out.push({ text: `${d.name.split(' ')[0]}'s dice, ${d.ichor > 0 ? '+' : '−'}${Math.abs(d.ichor)}.`, red: d.ichor < 0 });
   out.push({ text: `Owed ${r.debt.after} marks${r.debt.after < r.debt.before ? `, down from ${r.debt.before}` : r.debt.after > r.debt.before ? `, up from ${r.debt.before}` : ''}.` });
   for (const f of r.fallen) out.push({ text: f.name, red: true, struck: true });
   for (const n of r.lost) out.push({ text: n.split(',')[0], struck: true });

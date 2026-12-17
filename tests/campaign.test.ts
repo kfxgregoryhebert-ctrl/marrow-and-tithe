@@ -161,6 +161,35 @@ describe('a new company', () => {
     expect(currentEvent(c)).toBe('origin');
     expect(takeContract(ready(c), 1)).toBeNull();
   });
+  it('is offered five of the mother\'s ten trades, a different five for different companies', () => {
+    const seen = new Set<string>();
+    const sets = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const c = fresh(seed);
+      const shown = EVENTS.origin.choices.filter((ch) => !ch.shown || ch.shown(c.flags));
+      expect(shown).toHaveLength(CAMPAIGN.tradesOffered);
+      shown.forEach((ch) => seen.add(ch.label));
+      sets.add(shown.map((ch) => ch.label).join('|'));
+      // The same company is always offered the same five.
+      expect(EVENTS.origin.choices.filter((ch) => !ch.shown || ch.shown(fresh(seed).flags)).map((ch) => ch.label)).toEqual(shown.map((ch) => ch.label));
+    }
+    expect(EVENTS.origin.choices).toHaveLength(10);
+    expect(seen.size).toBe(10);
+    expect(sets.size).toBeGreaterThan(10);
+  });
+
+  it('a company begun before there were ten trades sees them all', () => {
+    const c = fresh(3);
+    for (const k of Object.keys(c.flags)) if (k.startsWith('offer:')) delete c.flags[k];
+    expect(EVENTS.origin.choices.every((ch) => !ch.shown || ch.shown(c.flags))).toBe(true);
+  });
+
+  it('a mother who washed the dead makes keepsakes of the dead worth 1 more max HP', () => {
+    const c = fresh(3);
+    const before = relicHp(c);
+    c.flags.originOssuary = true;
+    expect(relicHp(c)).toBe(before + 1);
+  });
 });
 
 describe('the Act 1 script', () => {

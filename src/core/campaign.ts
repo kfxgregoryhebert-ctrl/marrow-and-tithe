@@ -6,7 +6,7 @@ import type { BattleOptions, Scenario } from './battle';
 import { BASE_CLASSES, RULES, SQUAD } from './data';
 import { MAPS, type BattleMap } from './scenarios';
 import { PIECE_SETS, buildLayout, setsOpen } from './pieces';
-import { TRAITS, WOUNDS, mergeMods, type TraitId, type WoundId } from './traits';
+import { TRAITS, WOUNDS, mergeMods, takenAsTithe, type TraitId, type WoundId } from './traits';
 import type { BattleState, Elite, EnemyKind, Objective, Pos, SquadKind, UpgradeId } from './types';
 import { CLASS_UPGRADES, RANKS, RANK_HP, UPGRADES, pendingRank, rankOf, rankReached } from './growth';
 import { placeOfMap, trailOf, type TrailStop } from './atlas';
@@ -44,6 +44,10 @@ export const CAMPAIGN = {
   /** A Tithe-runner founder knows which figures the collector rounds: the Tithe is this much less. */
   runnerTitheOff: 2,
   restDreadRecovery: 1,
+  /** Extra Ichor a salvage job pays for each Grave-robber who comes back from it. */
+  graverobberSalvage: 2,
+  /** How many of the mother's trades each new company is offered. */
+  tradesOffered: 5,
   tonicCost: 1,
   recruitCost: 2,
   relicHp: 2,
@@ -176,6 +180,8 @@ export interface Report {
   calmed?: { name: string; quieting: number }[];
   /** Protected people lost. */
   lost: string[];
+  /** Gamblers back from the fight, and what their dice did to the Ichor stock. */
+  dice?: { name: string; ichor: number }[];
   /** `bottled`: battle Ichor left unspent and brought home (counted in `total`). */
   pay: { base: number; bonus: number; docked: number; total: number; bottled?: number };
   debt: { before: number; paid: number; interest: number; extra: number; after: number };
@@ -288,7 +294,7 @@ function named(c: CampaignState, text: string): string {
 
 export const treatCost = (c: CampaignState): number => (c.background === 'bonesetter' ? 2 : CAMPAIGN.treatCost);
 export const recruitCost = (c: CampaignState): number => (c.background === 'deserter' ? 1 : CAMPAIGN.recruitCost);
-export const relicHp = (c: CampaignState): number => (c.background === 'gravedigger' ? 3 : CAMPAIGN.relicHp);
+export const relicHp = (c: CampaignState): number => (c.background === 'gravedigger' ? 3 : CAMPAIGN.relicHp) + (c.flags.originOssuary ? 1 : 0);
 export const debtPaid = (c: CampaignState): number => (c.keepsake === 'book' ? 12 : CAMPAIGN.debtPaidPerContract);
 /** Interest per battle, as a fraction: the clerk's 2 in the hundred or the usual 3, halved again if Penn rewrote the paper. */
 export const jobRate = (c: CampaignState): number => (c.background === 'clerk' ? 0.02 : CAMPAIGN.battleInterest) * (c.flags.pennRewrote ? 0.5 : 1);
@@ -451,7 +457,7 @@ export function recapLines(c: CampaignState): string[] {
   const f = c.flags;
   const pick = (...pairs: [boolean | undefined, string][]) => pairs.find(([ok]) => ok)?.[1] ?? '';
   return [
-    `${f.originTapper ? 'The founder, a ledge-tapper\'s child,' : f.originServant ? 'The founder, child of a Tithe-house servant,' : f.originPilgrim ? 'The founder, child of a Pilgrims\' seamstress,' : f.originSmuggler ? 'The founder, a smuggler\'s child,' : 'The founder, child of a refinery hand,'} signed the family debt over to the Tally. Ness was held at Lantern Gate as surety.`,
+    `${f.originTapper ? 'The founder, a ledge-tapper\'s child,' : f.originServant ? 'The founder, child of a Tithe-house servant,' : f.originPilgrim ? 'The founder, child of a Pilgrims\' seamstress,' : f.originSmuggler ? 'The founder, a smuggler\'s child,' : f.originMidwife ? 'The founder, the midwife\'s child,' : f.originHoist ? 'The founder, child of the hoist crews\' cook,' : f.originOssuary ? 'The founder, child of the ossuary\'s washer of the dead,' : f.originChoir ? 'The founder, child of a woman who walked out of the Chalk choir,' : f.originBought ? 'The founder, child of a Tithe bought back,' : 'The founder, child of a refinery hand,'} signed the family debt over to the Tally. Ness was held at Lantern Gate as surety.`,
     pick([f.tamDied, 'Tam Coyle died on the ledges in the first contract.'], [f.accusedTam, 'Tam Coyle joined the Tally, and was wrongly accused of the leak.'], [f.tamStruck, 'Tam Coyle joined the Tally, and was struck from its Ledger.'], [f.tamJoined, 'Tam Coyle joined the Tally.'], [f.tamSentHome, 'Tam Coyle was sent home to his uncle.']),
     pick([f.roadRace, 'The Tally raced Vell\'s Lanterns to Rib Hollow.'], [f.wrenTaken, 'The Tally defended Coyle\'s holdfast, and the Pilgrims carried Wren off.'], [f.roadHoldfast, 'The Tally defended Coyle\'s holdfast and kept Wren safe.']),
     pick([f.reportedCoyle, 'Coyle\'s untithed barrels were reported to the Church.'], [f.tookBribe, 'The Tally took Coyle\'s share and kept his secret.']),
@@ -471,13 +477,13 @@ export const FACTION_NAMES: Record<Faction, string> = { church: 'Church of the M
 // ---- Set-up ----------------------------------------------------------------
 
 function newMember(c: CampaignState, kind: SquadKind): Member {
-  const hp = SQUAD[kind].hp;
   const trait = pick(c, Object.keys(TRAITS) as TraitId[]);
+  const hp = SQUAD[kind].hp + (TRAITS[trait].maxHp ?? 0);
   // First names stay unique among the company and the candidates, so buttons and the Ledger are unambiguous.
   const taken = new Set([...c.members, ...(c.candidates ?? []), ...(c.starters ?? []), ...(c.founder ? [{ name: c.founder }] : [])].map((m) => m.name.split(' ')[0]));
   const free = FIRST.filter((f) => !taken.has(f));
   const first = pick(c, free.length ? free : FIRST);
-  return { id: c.nextId++, name: `${first} ${pick(c, LAST)}`, kind, hp, maxHp: hp, dread: 0, quieting: trait === 'refinery' ? 1 : 0, relic: null, battles: 0, trait, wounds: [] };
+  return { id: c.nextId++, name: `${first} ${pick(c, LAST)}`, kind, hp, maxHp: hp, dread: 0, quieting: TRAITS[trait].quieting ?? 0, relic: null, battles: 0, trait, wounds: [] };
 }
 
 /**
@@ -603,6 +609,16 @@ export function newCampaign(seed: number, known: SquadKind[] = [], unlocks: Unlo
   for (const kind of BASE_CLASSES) join(c, { ...c.starters.find((m) => m.kind === kind)! });
   c.runId = seed;
   for (const u of unlocks) c.flags[`unlocked:${u}`] = true;
+  // Five of the mother's ten trades are offered to each company, drawn from the seed on dice of their
+  // own, so the company's seeded future is the same whichever five come up.
+  let r = (Math.abs(Math.floor(seed)) % 2147483646) + 7;
+  const trades = EVENTS.origin.choices.map((ch) => ch.effect.flag!).filter(Boolean);
+  for (let i = trades.length - 1; i > 0; i--) {
+    r = (r * 48271) % 2147483647;
+    const j = r % (i + 1);
+    [trades[i], trades[j]] = [trades[j], trades[i]];
+  }
+  for (const f of trades.slice(0, CAMPAIGN.tradesOffered)) c.flags[`offer:${f}`] = true;
   // A keepsake of someone an earlier company lost, for whoever signs first.
   if (fallen && unlocks.includes('fallenKeepsake')) c.relics.push(`${pick(c, KEEPSAKES[fallen.kind])} of ${fallen.name}`);
   // Which clue points at the informer is drawn per company, so replays differ.
@@ -747,11 +763,11 @@ export function choose(c: CampaignState, index: number): boolean {
 /** A named person from the story joins: fixed name, class and trait. They can take the company past its usual size. */
 function joinStoryMember(c: CampaignState, id: StoryMemberId) {
   const s = STORY_MEMBERS[id];
-  const hp = SQUAD[s.kind].hp;
+  const hp = SQUAD[s.kind].hp + (TRAITS[s.trait].maxHp ?? 0);
   // A hired recruit with the same first name steps aside, so names stay unambiguous.
   const first = s.name.split(' ')[0];
   c.candidates = c.candidates.filter((m) => m.name.split(' ')[0] !== first);
-  const m: Member = { id: c.nextId++, name: s.name, kind: s.kind, hp, maxHp: hp, dread: 0, quieting: s.trait === 'refinery' ? 1 : 0, relic: null, battles: 0, trait: s.trait, wounds: [], story: id };
+  const m: Member = { id: c.nextId++, name: s.name, kind: s.kind, hp, maxHp: hp, dread: 0, quieting: TRAITS[s.trait].quieting ?? 0, relic: null, battles: 0, trait: s.trait, wounds: [], story: id };
   if (s.upgrade) {
     m.battles = RANKS[1].at;
     m.upgrades = [s.upgrade];
@@ -1072,7 +1088,7 @@ export function payTitheIchor(c: CampaignState): boolean {
 
 export function payTitheBlood(c: CampaignState, memberId: number): boolean {
   const m = c.members.find((x) => x.id === memberId);
-  if (!c.titheDue || !m || m.trait === 'faithless') return false;
+  if (!c.titheDue || !m || !takenAsTithe(m.trait)) return false;
   c.members = c.members.filter((x) => x.id !== m.id);
   remember(c, m, 'was given to the Church for the Tithe');
   log(c, `${m.name} is taken into Church service in payment of the Tithe.`, true);
@@ -1262,7 +1278,7 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
         // Trait and wounds become modifiers; some change the squad's starting Dread or actions.
         // Any Former Executioner in the squad unsettles the others by 1; more than one doesn't add up.
         const executioners = members.some((o) => o.id !== m.id && o.trait === 'executioner') ? 1 : 0;
-        const woundDread = m.wounds.reduce((n, w) => n + (WOUNDS[w].dread ?? 0), 0);
+        const woundDread = m.wounds.reduce((n, w) => n + (WOUNDS[w].dread ?? 0), 0) + (TRAITS[m.trait].dread ?? 0);
         c.battleDread[m.id] = executioners + woundDread;
         return {
           memberId: m.id,
@@ -1347,6 +1363,14 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
     m.hp = u.hp;
     m.dread = Math.max(0, u.dread - (c.battleDread?.[m.id] ?? 0));
     m.quieting = u.quieting;
+    // A Gambler back from a fight goes straight to the dice-houses with the company's purse.
+    if (m.trait === 'gambler') {
+      const d = rand(c) < 0.5 ? -1 : 1;
+      const was = c.ichor;
+      c.ichor = Math.max(0, c.ichor + d);
+      (report.dice ??= []).push({ name: m.name, ichor: c.ichor - was });
+      log(c, d > 0 ? `${m.name} wins 1 Ichor at dice in the Rib Quarter.` : c.ichor < was ? `${m.name} loses 1 Ichor at dice in the Rib Quarter.` : `${m.name} goes to the dice-houses with nothing to lose, and loses it.`);
+    }
     if (b.phase === 'won' && u.hp <= Math.ceil(u.maxHp * CAMPAIGN.woundAt)) {
       const had = m.wounds.length;
       addWound(c, m);
@@ -1401,6 +1425,16 @@ export function finishBattle(c: CampaignState, b: BattleState): void {
   // Salvage pays by the barrel brought out.
   if (contract.objective?.type === 'salvage') report.pay.base = contract.reward = (b.salvaged ?? []).length;
   let reward = contract.reward;
+  // A Grave-robber knows where the worth is in a wreck.
+  if (contract.objective?.type === 'salvage') {
+    const robbers = c.members.filter((m) => m.trait === 'graverobber' && b.units.some((u) => u.memberId === m.id && !u.dead));
+    if (robbers.length) {
+      const more = CAMPAIGN.graverobberSalvage * robbers.length;
+      reward += more;
+      report.pay.bonus += more;
+      log(c, `${robbers.map((m) => m.name.split(' ')[0]).join(' and ')} pry${robbers.length > 1 ? '' : 's'} the fittings off the wreck as well: +${more} Ichor.`);
+    }
+  }
   // Protected people come back in the battle in the order the contract lists them.
   const protectedUnits = b.units.filter((u) => u.side === 'neutral');
   (contract.neutrals ?? []).forEach((n, i) => {

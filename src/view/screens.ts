@@ -174,9 +174,9 @@ export function renderReport(el: HTMLElement, c: CampaignState): void {
       const w = r.wounded.find((x) => x.name === m.name);
       const mem = c.members.find((x) => x.name === m.name);
       const up = r.promoted?.find((x) => x.name === m.name);
-      return `<li><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}${mem ? rankMark(mem) : ''}</b><span class="note">${up ? `<b class="promoted">${up.rank}</b> ` : ''}${SQUAD[m.kind].name}</span></span><span class="cond">${hpBar(m.hp, m.maxHp)}<span class="note">${m.hp}/${m.maxHp} HP${m.dread >= RULES.shakenAt ? ' · shaken' : m.dread ? ` · Dread ${m.dread}` : ''}${m.quieting ? ` · <span class="q-note">Quieting ${m.quieting} of ${RULES.maxQuieting}</span>` : ''}</span>${w ? `<span class="wound-line">Injured: <b>${esc(w.wound)}.</b> ${esc(w.effect)}</span>` : ''}</span></li>`;
+      return `<li><img src="${spriteUrl(m.kind, m.name)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}${mem ? rankMark(mem) : ''}</b><span class="note">${up ? `<b class="promoted">${up.rank}</b> ` : ''}${SQUAD[m.kind].name}</span></span><span class="cond">${hpBar(m.hp, m.maxHp)}<span class="note">${m.hp}/${m.maxHp} HP${m.dread >= RULES.shakenAt ? ' · shaken' : m.dread ? ` · Dread ${m.dread}` : ''}${m.quieting ? ` · <span class="q-note">Quieting ${m.quieting} of ${RULES.maxQuieting}</span>` : ''}</span>${w ? `<span class="wound-line">Injured: <b>${esc(w.wound)}.</b> ${esc(w.effect)}</span>` : ''}</span></li>`;
     }),
-    ...r.fallen.map((m) => `<li class="fallen"><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}</b><span class="note">${SQUAD[m.kind].name}</span></span><span class="cond">${esc(m.how)}</span></li>`),
+    ...r.fallen.map((m) => `<li class="fallen"><img src="${spriteUrl(m.kind, m.name)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}</b><span class="note">${SQUAD[m.kind].name}</span></span><span class="cond">${esc(m.how)}</span></li>`),
   ].join('');
   const panes: Pane[] = [
     {
@@ -197,6 +197,7 @@ export function renderReport(el: HTMLElement, c: CampaignState): void {
           <tr><td>The contract pays</td><td>+${p.base} Ichor</td></tr>
           ${p.bonus ? `<tr><td>Bonus</td><td>+${p.bonus} Ichor</td></tr>` : ''}
           ${p.bottled ? `<tr><td>Unspent battle Ichor, bottled</td><td>+${p.bottled} Ichor</td></tr>` : ''}
+          ${(r.dice ?? []).map((d) => `<tr><td>${esc(d.name.split(' ')[0])}'s dice</td><td class="${d.ichor < 0 ? 'bad' : ''}">${d.ichor > 0 ? '+' : d.ichor < 0 ? '−' : '±'}${Math.abs(d.ichor)} Ichor</td></tr>`).join('')}
           ${p.docked ? `<tr><td>Docked: ${esc(r.lost.join(', '))} lost</td><td class="bad">−${p.docked} Ichor</td></tr>` : r.lost.length ? `<tr><td>${esc(r.lost.join(', '))} lost</td><td></td></tr>` : ''}
           <tr class="sum"><td>Company stock</td><td>${r.ichor.before} → <b>${r.ichor.after}</b> Ichor</td></tr>
         </table>
@@ -267,7 +268,7 @@ export function renderBriefing(el: HTMLElement, c: CampaignState, o: Contract, m
       tab: 2,
       area: 'going',
       html: `<h3>Going</h3>
-        <ul class="report-squad">${squad.map((m) => `<li><img src="${spriteUrl(m.kind)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}${rankMark(m)}</b><span class="note">${SQUAD[m.kind].name}</span></span><span class="cond">${hpBar(m.hp, m.maxHp)}<span class="note">${m.hp}/${m.maxHp} HP${m.quieting ? ` · <span class="q-note">Quieting ${m.quieting} of ${RULES.maxQuieting}</span>` : ''}${m.wounds.length ? ` · ${m.wounds.length} ${m.wounds.length > 1 ? 'injuries' : 'injury'}` : ''}</span></span></li>`).join('')}</ul>
+        <ul class="report-squad">${squad.map((m) => `<li><img src="${spriteUrl(m.kind, m.name)}" alt="" width="40" height="40"><span class="who"><b>${esc(m.name)}${rankMark(m)}</b><span class="note">${SQUAD[m.kind].name}</span></span><span class="cond">${hpBar(m.hp, m.maxHp)}<span class="note">${m.hp}/${m.maxHp} HP${m.quieting ? ` · <span class="q-note">Quieting ${m.quieting} of ${RULES.maxQuieting}</span>` : ''}${m.wounds.length ? ` · ${m.wounds.length} ${m.wounds.length > 1 ? 'injuries' : 'injury'}` : ''}</span></span></li>`).join('')}</ul>
         <p class="hint-line"><b>Quieting lasts.</b> It stays after the battle; at ${RULES.maxQuieting} a member turns to chalk for good. Gold abilities and Burn add it, and so do purple enemy strikes. A member who sits a battle out at the gate rests ${CAMPAIGN.benchCalm} off.</p>${squad.map(promotionPicker).join('')}
         <h3>What it pays</h3>
         <p>+${o.reward} Ichor to the stock, ${debtPaid(c)} marks off the debt; the days add about ${battleInterest(c)}${story ? '' : ` + ${CAMPAIGN.optionalInterest}`} marks of interest.</p>`,

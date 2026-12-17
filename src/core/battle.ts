@@ -3,7 +3,7 @@
 import { ABILITY_IMPL } from './abilities';
 import { dist, hasPos, inBounds, isOpen, key, living, neighbours, random, reachable, samePos, tileAt, unitAt, unitById } from './board';
 import { ABILITIES, ENEMIES, RULES, SQUAD } from './data';
-import { addQuieting, damage, displace, kill, makeUnit, type Ctx } from './effects';
+import { addDread, addQuieting, damage, displace, kill, makeUnit, type Ctx } from './effects';
 import { planEnemies } from './enemyAI';
 import type { AbilityId, BattleState, Elite, EnemyKind, GameEvent, NeutralKind, Objective, Pos, SquadKind, Strike, Tile, Unit, UnitMods, UpgradeId, Theme } from './types';
 
@@ -181,6 +181,8 @@ export function performAbility(s: BattleState, unitId: number, ability: AbilityI
     u.kills = (u.kills ?? 0) + killed;
   }
   if (cost && !u.dead) addQuieting(c, u, 1);
+  // A Zealot can't bear to watch the Sleeper's blood burnt.
+  if (cost) for (const z of living(s, 'squad')) if (z.mods?.ichorDread) addDread(z, z.mods.ichorDread);
   checkEnd(c);
   return c.events;
 }
@@ -266,8 +268,8 @@ export function endTurn(s: BattleState): GameEvent[] {
       damage(c, v, Math.max(0, st.damage - ward));
       if (st.quieting && !v.dead) {
         // Pilgrim beads: the first Quieting from an enemy in a battle slides off.
-        if (v.mods?.quietWard && !v.wardUsed) {
-          v.wardUsed = true;
+        if ((v.mods?.quietWard ?? 0) > (v.wardsUsed ?? (v.wardUsed ? 1 : 0))) {
+          v.wardsUsed = (v.wardsUsed ?? (v.wardUsed ? 1 : 0)) + 1;
           c.events.push({ type: 'warded', unit: v.id });
         } else addQuieting(c, v, st.quieting, true);
       }

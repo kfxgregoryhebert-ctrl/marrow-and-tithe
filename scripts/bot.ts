@@ -277,7 +277,7 @@ export function playCampaign(seed: number) {
     shop(c);
     if (st.kind === 'setup') pickStarters(c, c.starters!.filter(() => rand(c) < 0.5).map((m) => m.id));
     else if (st.kind === 'event') {
-      const open = EVENTS[st.id].choices.map((ch, i) => (ch.when && !ch.when(c.flags) ? -1 : i)).filter((i) => i >= 0);
+      const open = EVENTS[st.id].choices.map((ch, i) => ((ch.when && !ch.when(c.flags)) || (ch.shown && !ch.shown(c.flags)) ? -1 : i)).filter((i) => i >= 0);
       choose(c, open[Math.floor(rand(c) * open.length)]);
     }
     else if (st.kind === 'branch') {

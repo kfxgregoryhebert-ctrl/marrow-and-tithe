@@ -21,7 +21,7 @@ function slotCard(n: number, data: SaveData | null, replacing: boolean, asking?:
   const c = data.campaign;
   const done = c.phase === 'over' || c.phase === 'complete';
   const status = c.phase === 'complete' ? 'Act 1 complete' : c.phase === 'over' ? 'The Tally is gone' : `${chapterOf(c).title} · beat ${Math.min(c.step + 1, ACT_1.length)} of ${ACT_1.length}`;
-  const squad = c.members.slice(0, 6).map((m) => `<img src="${spriteUrl(m.kind)}" alt="${esc(SQUAD[m.kind].name)}" title="${esc(m.name)}" width="32" height="32">`).join('');
+  const squad = c.members.slice(0, 6).map((m) => `<img src="${spriteUrl(m.kind, m.name)}" alt="${esc(SQUAD[m.kind].name)}" title="${esc(m.name)}" width="32" height="32">`).join('');
   const ask = asking === n;
   return `<article class="slot ${done ? 'done' : ''}">
     <header><h3>${c.founder ? `${esc(c.founder)}'s Tally` : 'The Tally'}</h3><span class="chip">${esc(DIFFICULTIES[c.difficulty ?? 'hard'].name)}</span></header>

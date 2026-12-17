@@ -6,9 +6,9 @@ import { unitById } from '../core/board';
 import { barrelsLeft } from '../core/battle';
 import type { BattleState, EnemyKind, GameEvent, Pos, Unit } from '../core/types';
 import { makeUnitTextures, TEX } from './textures';
-import { PIXEL_SCALE, makePixelTextures, pixelTileKey } from './pixelTextures';
+import { PIXEL_SCALE, lookTextures, makePixelTextures, pixelTileKey } from './pixelTextures';
 import { paintBoard } from './boardPainter';
-import { toColors } from './pixelArt';
+import { lookOf, toColors } from './pixelArt';
 
 export const TILE = 80;
 const GAP = 2;
@@ -794,8 +794,13 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  /** Squad members' names by member id, for each one's own look (set by the app before a battle). */
+  memberNames: Record<number, string> = {};
+
   private textureFor(u: Unit): string {
-    return this.art === 'pixel' && this.textures.exists(`px-${u.kind}`) ? `px-${u.kind}` : `unit-${u.kind}`;
+    if (this.art !== 'pixel' || !this.textures.exists(`px-${u.kind}`)) return `unit-${u.kind}`;
+    const name = u.memberId !== undefined ? this.memberNames[u.memberId] : undefined;
+    return (name && lookTextures(this, u.kind, lookOf(name))) || `px-${u.kind}`;
   }
 
   /** Bosses stand a little larger than everyone else. Pixel sprites scale by whole pixels. */
@@ -1182,7 +1187,12 @@ export class BattleScene extends Phaser.Scene {
         }
         case 'warded': {
           const t = this.tokens.get(e.unit);
-          if (t) this.floatText(t.root.x, t.root.y - 30, 'The beads hold', '#e6d8fb');
+          if (t) this.floatText(t.root.x, t.root.y - 30, 'Slides off', '#e6d8fb');
+          break;
+        }
+        case 'grief': {
+          const t = this.tokens.get(e.unit);
+          if (t) this.floatText(t.root.x, t.root.y - 30, 'Grief: +1 damage', '#e08a7a');
           break;
         }
         case 'ichorGain': {

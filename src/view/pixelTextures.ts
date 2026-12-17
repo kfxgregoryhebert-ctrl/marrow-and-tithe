@@ -2,23 +2,38 @@
 import Phaser from 'phaser';
 import type { Theme, Tile } from '../core/types';
 import { THEMES, tileSet } from './places';
-import { UNIT_SPRITES, breathe, lunge, floorTile, pitTile, toColors, wallTile, type Grid } from './pixelArt';
+import { UNIT_SPRITES, breathe, lookSwap, lunge, floorTile, pitTile, toColors, wallTile, type Grid } from './pixelArt';
 
 /** Whole-number scales so every art pixel is the same size: 24px units ×3, 16px tiles ×5 (= one 80px tile). */
 export const PIXEL_SCALE = { unit: 3, tile: 5 };
 
-function addGrid(scene: Phaser.Scene, key: string, g: Grid): void {
+function addGrid(scene: Phaser.Scene, key: string, g: Grid, swap?: Record<string, string>): void {
   if (scene.textures.exists(key)) return;
   const tex = scene.textures.createCanvas(key, g.w, g.h);
   if (!tex) return;
   const ctx = tex.getContext();
-  toColors(g).forEach((c, i) => {
+  toColors(g, swap).forEach((c, i) => {
     if (!c) return;
     ctx.fillStyle = c;
     ctx.fillRect(i % g.w, Math.floor(i / g.w), 1, 1);
   });
   tex.refresh();
   tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+}
+
+/** A member's own look on the board: its three frames, made the first time they're needed. Returns the base key. */
+export function lookTextures(scene: Phaser.Scene, kind: string, look: number): string | null {
+  const make = UNIT_SPRITES[kind];
+  const swap = lookSwap(look);
+  if (!make || !swap) return null;
+  const key = `px-${kind}-v${look}`;
+  if (!scene.textures.exists(key)) {
+    const g = make();
+    addGrid(scene, key, g, swap);
+    addGrid(scene, `${key}-b`, breathe(g), swap);
+    addGrid(scene, `${key}-atk`, lunge(g), swap);
+  }
+  return key;
 }
 
 export function makePixelTextures(scene: Phaser.Scene): void {

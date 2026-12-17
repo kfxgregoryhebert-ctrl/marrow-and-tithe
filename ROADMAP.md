@@ -95,4 +95,13 @@ Stage 2, the voices:
 - [x] **People wait at the gate** (`GATE_VISITS`): Ness, Tam, Brannoc, Odile's people, Penn stand on the gate's picture; going to them opens their scene.
 - [x] **The company's own lines** (`core/barks.ts`, `view/chatter.ts`): at most one at a time, by trait and class; Settings has Company chatter (on, less, off); the house talks about the last fight that day.
 
-Stage 3, the look: a drawn scene for every story event, a gate that changes with the story, Ness's chalk wall in the Tally's house, one melody for the Tally and Ness carried through.
+## 12. Phone fixes and more variety (agreed 2026-12-16)
+
+- [x] **Phone fixes (0.14.1):** a story page's box grows with its words on a phone; Penn's book is laid out at one size and scaled as a picture (`scaleBook` in `view/signing.ts`), so a phone's text settings can't push its writing off the page.
+- [x] **Eight new traits,** fourteen in all (`core/traits.ts`), each with its own lines on the board.
+- [x] **Every member looks their own:** cloth, skin and leather drawn from a few ramps by name (`lookOf` in `view/pixelArt.ts`), the same on every page and on the board.
+- [x] **Ten mother's trades,** five offered to each company (`offer:` flags, drawn in `newCampaign`), each remembered by someone later in Act 1.
+
+## 13. The look (stage 3 of section 11, next)
+
+- [ ] A drawn scene for every story event, a gate that changes with the story, Ness's chalk wall in the Tally's house, one melody for the Tally and Ness carried through.

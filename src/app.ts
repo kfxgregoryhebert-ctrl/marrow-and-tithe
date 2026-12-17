@@ -355,6 +355,7 @@ export class App {
     document.body.removeAttribute('data-fit');
     $('where').textContent = this.battleName;
     this.ctl.names = Object.fromEntries(this.campaign.members.map((m) => [m.id, m.name]));
+    this.ctl.scene.memberNames = this.ctl.names;
     this.ctl.about = Object.fromEntries(
       this.campaign.members.map((m) => [m.id, [`${TRAITS[m.trait].name}: ${TRAITS[m.trait].effect}`, ...m.wounds.map((w) => `${WOUNDS[w].name}: ${WOUNDS[w].effect}`)].join(' ')]),
     );

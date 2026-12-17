@@ -37,8 +37,18 @@ export interface UnitMods {
   inquisitorWard?: number;
   /** No Dread from allies or protected people falling. */
   fearless?: boolean;
-  /** The first Quieting an enemy gives this unit in a battle is shrugged off (Pilgrim beads). */
+  /** The first Quieting an enemy gives this unit in a battle is shrugged off (Pilgrim beads, a Lapsed Pilgrim); each 1 is one more. */
   quietWard?: number;
+  /** Added to damage against Pilgrims (Zealot). */
+  vsPilgrim?: number;
+  /** Dread gained whenever the squad burns Ichor (Zealot). */
+  ichorDread?: number;
+  /** Quieting's damage bonus comes this many levels sooner (Sleep-talker). */
+  quietEarly?: number;
+  /** Added to move range while below half HP (Coward). */
+  fleeMove?: number;
+  /** When an ally falls, +1 damage for the rest of the battle and 1 more Dread (Mourner). */
+  grief?: boolean;
 }
 
 /** A class upgrade a member picks on reaching a rank (growth.ts). */
@@ -54,8 +64,12 @@ export interface Unit {
   id: number;
   /** Class upgrades this member has picked. */
   upgrades?: UpgradeId[];
-  /** The beads' ward has been used up this battle. */
+  /** The beads' ward has been used up this battle (older battles in progress). */
   wardUsed?: boolean;
+  /** How many Quieting wards have been used this battle. */
+  wardsUsed?: number;
+  /** A Mourner whose friend has fallen this battle: +1 damage. */
+  grieving?: boolean;
   /** The round enemies last added Quieting to this unit, and how much that round. */
   /** A protected person who, struck down, is carried off hurt rather than killed. */
   carriedOff?: boolean;
@@ -217,6 +231,8 @@ export type GameEvent =
   | { type: 'unmoved'; unit: number }
   | { type: 'valve'; at: Pos; /** Shut from below because the Spasms cut it off from the squad. */ cutOff?: boolean }
   | { type: 'warded'; unit: number }
+  /** A Mourner's friend has fallen: +1 damage for the rest of the battle. */
+  | { type: 'grief'; unit: number }
   | { type: 'hushed'; unit: number }
   | { type: 'strikeTurned'; by: number; from: Pos; to: Pos; carried?: boolean }
   | { type: 'snuffed'; at: Pos }

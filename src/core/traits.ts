@@ -3,7 +3,9 @@
 // Traits come from the World Bible; effects are adapted to the systems the game has so far.
 import type { UnitMods } from './types';
 
-export type TraitId = 'executioner' | 'refinery' | 'faithless' | 'gutter' | 'drunkard' | 'orphan';
+export type TraitId =
+  | 'executioner' | 'refinery' | 'faithless' | 'gutter' | 'drunkard' | 'orphan'
+  | 'lapsed' | 'gambler' | 'mourner' | 'veteran' | 'zealot' | 'coward' | 'graverobber' | 'sleeper';
 export type WoundId = 'brokenArm' | 'crackedRibs' | 'limp' | 'shakingHands';
 
 export interface Trait {
@@ -12,6 +14,14 @@ export interface Trait {
   origin: string;
   effect: string;
   mods?: UnitMods;
+  /** Change to max HP, given when they sign on. */
+  maxHp?: number;
+  /** Dread added at the start of every battle. */
+  dread?: number;
+  /** The Church will not take them as Tithe. */
+  refusedAsTithe?: boolean;
+  /** Quieting they sign on with. */
+  quieting?: number;
 }
 
 export const TRAITS: Record<TraitId, Trait> = {
@@ -26,12 +36,14 @@ export const TRAITS: Record<TraitId, Trait> = {
     origin: 'Years in the ichor works.',
     effect: 'Signs on at Quieting 1. Gold abilities deal +1 damage.',
     mods: { ichorDamage: 1 },
+    quieting: 1,
   },
   faithless: {
     name: 'Faithless',
     origin: 'Renounced the Church.',
     effect: 'Takes 1 less damage from Inquisitors. The Church will not take them as Tithe.',
     mods: { inquisitorWard: 1 },
+    refusedAsTithe: true,
   },
   gutter: {
     name: 'Gutter-Born',
@@ -50,7 +62,65 @@ export const TRAITS: Record<TraitId, Trait> = {
     effect: 'Deals +1 damage to Inquisitors. +2 Dread whenever the Tithe is paid in blood.',
     mods: { vsInquisitor: 1 },
   },
+  // Added in build 0.15 (not yet in the World Bible): more kinds of debtor at the gate.
+  lapsed: {
+    name: 'Lapsed Pilgrim',
+    origin: 'Took the chalk once, and spat it out.',
+    effect: 'Signs on at Quieting 1. The first Quieting an enemy gives them each battle slides off.',
+    mods: { quietWard: 1 },
+    quieting: 1,
+  },
+  gambler: {
+    name: 'Gambler',
+    origin: 'Owes three dice-houses in the Rib Quarter.',
+    effect: 'After each battle they come back from, the company wins or loses 1 Ichor on their dice.',
+  },
+  mourner: {
+    name: 'Mourner',
+    origin: 'Buried a whole family to the Quiet.',
+    effect: 'When a friend falls: +1 damage for the rest of that battle, and 1 Dread more than anyone else.',
+    mods: { grief: true },
+  },
+  veteran: {
+    name: 'Old Soldier',
+    origin: 'Twenty years on a Baron\'s wall.',
+    effect: '+2 max HP. Moves 1 tile less.',
+    mods: { move: -1 },
+    maxHp: 2,
+  },
+  zealot: {
+    name: 'Zealot',
+    origin: 'Prays the Sleeper back to sleep, every night, aloud.',
+    effect: '+1 damage to Pilgrims, but not the Chalk Mother. +1 Dread each time anyone in the squad burns Ichor.',
+    mods: { vsPilgrim: 1, ichorDread: 1 },
+  },
+  coward: {
+    name: 'Coward',
+    origin: 'Ran from a Baron\'s line once, and lived.',
+    effect: 'Starts each battle with +1 Dread. Below half HP, moves 2 tiles further.',
+    mods: { fleeMove: 2 },
+    dread: 1,
+  },
+  graverobber: {
+    name: 'Grave-robber',
+    origin: 'Dug up the Church\'s dead for their teeth.',
+    effect: 'Salvage jobs pay 2 Ichor more when they go. The Church will not take them as Tithe.',
+    refusedAsTithe: true,
+  },
+  sleeper: {
+    name: 'Sleep-talker',
+    origin: 'Talks to the Sleeper at night. Sometimes it answers.',
+    effect: 'Quieting\'s +1 damage comes at Quieting 1, not 2. Starts each battle with +1 Dread.',
+    mods: { quietEarly: 1 },
+    dread: 1,
+  },
 };
+
+/** The Pilgrims and their chalk-touched, for the Zealot (the Chalk Mother herself is beyond their prayers). */
+export const PILGRIM_KINDS = ['penitent', 'chanter', 'ringer'] as const;
+
+/** Whether the Church will take this member as Tithe. */
+export const takenAsTithe = (trait: TraitId): boolean => !TRAITS[trait].refusedAsTithe;
 
 export interface Wound {
   name: string;
@@ -74,8 +144,9 @@ export function mergeMods(...list: (UnitMods | undefined)[]): UnitMods {
   const out: UnitMods = {};
   for (const m of list) {
     if (!m) continue;
-    for (const k of ['damage', 'ichorDamage', 'vsInquisitor', 'move', 'inquisitorWard', 'quietWard'] as const) if (m[k]) out[k] = (out[k] ?? 0) + m[k]!;
+    for (const k of ['damage', 'ichorDamage', 'vsInquisitor', 'move', 'inquisitorWard', 'quietWard', 'vsPilgrim', 'ichorDread', 'quietEarly', 'fleeMove'] as const) if (m[k]) out[k] = (out[k] ?? 0) + m[k]!;
     if (m.fearless) out.fearless = true;
+    if (m.grief) out.grief = true;
   }
   return out;
 }

@@ -29,6 +29,11 @@ export const BARKS: Record<BarkWhen, BarkSet> = {
       executioner: ['Quicker than the Church does it.', 'Old work. Same hands.'],
       drunkard: ['That one\'s on me.'],
       faithless: ['Didn\'t pray. Didn\'t help it.'],
+      zealot: ['Sleep. Sleep, and stay asleep.'],
+      veteran: ['Same as on the wall. Over the top, down they go.'],
+      gambler: ['Ha! Who had money on that one?'],
+      graverobber: ['I\'ll have its teeth after.'],
+      coward: ['Is it — it\'s dead? Good. Good.'],
     },
   },
   allyFalls: {
@@ -40,6 +45,9 @@ export const BARKS: Record<BarkWhen, BarkSet> = {
     trait: {
       orphan: ['Not another one. Not again.'],
       faithless: ['No Sleeper wakes for {fallen}. Just us.'],
+      mourner: ['Not {fallen}. I\'ve buried enough. Someone pays for {fallen}.', 'I know this. I know exactly what this is.'],
+      coward: ['{fallen}\'s down — we should go, we should go now —'],
+      zealot: ['The Sleeper keep you, {fallen}.'],
     },
   },
   quiet3: {
@@ -47,6 +55,9 @@ export const BARKS: Record<BarkWhen, BarkSet> = {
     trait: {
       refinery: ['I\'ve seen hands go white like this. On the vats.'],
       drunkard: ['Can\'t even feel the drink any more.'],
+      lapsed: ['I know this taste. I spat it out once. I can again.'],
+      sleeper: ['It\'s talking louder now. In the daytime.', 'Shh. It\'s saying my name.'],
+      zealot: ['No. Not me. I pray every night —'],
     },
   },
   lowHp: {
@@ -57,6 +68,9 @@ export const BARKS: Record<BarkWhen, BarkSet> = {
     },
     trait: {
       gutter: ['Had worse in the gutters. Not much worse.'],
+      veteran: ['Had worse on the wall. Twice.'],
+      coward: ['I\'m out, I\'m out, get me out —'],
+      gambler: ['Bad hand. Still playing.'],
     },
   },
   won: {
@@ -65,6 +79,9 @@ export const BARKS: Record<BarkWhen, BarkSet> = {
       executioner: ['Quiet now. The proper kind.'],
       drunkard: ['First round\'s on the Church.'],
       orphan: ['Tell Ness we\'re coming back.'],
+      gambler: ['Told you. Never bet against us.'],
+      mourner: ['Count heads. Count them twice.'],
+      veteran: ['Stand down. Water first, then the dead.'],
     },
   },
   lostProtected: {
@@ -75,6 +92,8 @@ export const BARKS: Record<BarkWhen, BarkSet> = {
     trait: {
       refinery: ['Smells like the vats.'],
       faithless: ['The Church\'s holy oil. Tastes like rust.'],
+      zealot: ['Forgive me. Forgive us. It\'s His blood.'],
+      sleeper: ['It felt that. It\'s turning over.'],
     },
   },
 };
