@@ -146,6 +146,31 @@ const statue = (x: number, y: number): Protected => ({
   lost: 'A Quieted pilgrim breaks in the gallery. Whoever they were is gone now.',
 });
 
+/** Who speaks a line on the battle board. */
+export type Speaker =
+  /** A squad member: of that class if one stands, else the first still standing. */
+  | { squad: true | SquadKind }
+  /** A squad member by (the start of) their name, if they're on the board: Tam, Brannoc. */
+  | { named: string }
+  /** A protected person, by their place in the battle's `neutrals`. */
+  | { neutral: number }
+  /** The first of that kind of enemy still standing. */
+  | { enemy: EnemyKind }
+  /** Someone off the board, heard from its top or bottom edge. */
+  | { off: string; from?: 'top' | 'bottom' };
+
+/**
+ * One beat of a scene played on the battle board (view/speech.ts): a line spoken over whoever says it,
+ * the ground heaving, a wash of colour, a sound, a pause. In a line, {founder} is the founder's name
+ * and {me} the speaker's first name.
+ */
+export type Beat =
+  | { who: Speaker; say: string }
+  | { shake: number }
+  | { tint: 'chalk' | 'blood' | 'dark' | 'clear'; ms?: number }
+  | { sfx: string }
+  | { wait: number };
+
 export interface StoryBattle {
   title: string;
   giver: Faction;
@@ -169,6 +194,10 @@ export interface StoryBattle {
    * takes `title` and adds `line` to what happened in the fight.
    */
   finale?: { held: string; title: string; line: string };
+  /** Played on the board before round 1. */
+  opening?: (f: Flags) => Beat[];
+  /** Played on the board when the battle ends, before the aftermath. */
+  closing?: (f: Flags, won: boolean) => Beat[];
   /** The march out, shown over the map of the Limb as the company walks there: one or two sentences. */
   march?: string;
   /** The march home after a win, if this battle has its own words for it. */
@@ -182,6 +211,21 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'The first contract',
     giver: 'church',
     mapId: 'tapping-ledges',
+    opening: (f) => [
+      { who: { enemy: 'chanter' }, say: 'Hush now, tapper. Put down the hook. The Sleeper is so tired, and so are you.' },
+      { who: { neutral: 0 }, say: 'They\'re singing us under! I can\'t feel my hands!' },
+      { who: { neutral: 1 }, say: f.originTapper ? 'You\'re her child, aren\'t you? From the ledges? Then you know: get between us and them!' : 'Church sent you? Then earn it. Get between us and them!' },
+      { who: { squad: true }, say: 'First contract, {founder}. Let\'s not make it our last.' },
+    ],
+    closing: (f, won) =>
+      won
+        ? [
+            f.tamHurt
+              ? { who: { off: 'Tam Coyle', from: 'bottom' }, say: 'I\'m fine! It\'s only the arm. Is Abner — is Abner all right?' }
+              : { who: { neutral: 1 }, say: 'You came back for us. Uncle never once did.' },
+            { who: { squad: true }, say: 'That\'s one line in the Ledger. Only about a thousand to go.' },
+          ]
+        : [{ who: { squad: true }, say: 'Back. Back up the ledges. We\'ll come again.' }],
     march: 'Down from Lantern Gate onto Coyle\'s ledges, the first time the Tally walks out as a company. You can hear the singing a mile off.',
     home: (f) => (f.tamHurt ? 'Back up to the gate. Tam Coyle rides on a tapper\'s cart with his arm strapped to his chest and won\'t stop apologising.' : undefined),
     intro: 'Pilgrims have taken Baron Coyle\'s tapping ledges and are singing the tappers Quiet. The Church wants them gone before the next harvest.',
@@ -202,6 +246,16 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'The race for Rib Hollow',
     giver: 'church',
     mapId: 'rib-hollow',
+    opening: () => [
+      { sfx: 'bell' },
+      { who: { off: 'Ser Odile Vell', from: 'top' }, say: 'Good hunting, Tally! First to the far side drinks at the other\'s expense!' },
+      { who: { squad: true }, say: 'She means it, too. Six rounds, {founder}. Let\'s make her buy.' },
+      { who: { enemy: 'chanter' }, say: 'Two companies of debtors, racing to kill the faithful. The Sleeper weeps for you both.' },
+    ],
+    closing: (_f, won) =>
+      won
+        ? [{ who: { off: 'Ser Odile Vell', from: 'top' }, say: 'Well run! Lanterns, we\'re buying. Don\'t tell the Church.' }]
+        : [{ who: { off: 'Ser Odile Vell', from: 'top' }, say: 'Fall back to us, Tally! Nobody owes the Church a corpse today!' }],
     march: 'East along the rim road to Rib Hollow. Somewhere on the other track, Vell\'s Lanterns are marching for the same purse.',
     intro: 'Vell\'s Lanterns hold the same contract: whoever clears the Pilgrims out of Rib Hollow first is paid in full. Ser Odile Vell wishes you luck, and means it.',
     goal: 'Kill every enemy. Win within 6 rounds to beat the Lanterns for +1 Ichor.',
@@ -217,6 +271,21 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'Coyle\'s holdfast',
     giver: 'barons',
     mapId: 'coyles-holdfast',
+    opening: () => [
+      { sfx: 'quiet' },
+      { tint: 'dark', ms: 600 },
+      { who: { enemy: 'chanter' }, say: 'Come, little Wren. You are already halfway. We will carry you the rest.' },
+      { who: { neutral: 0 }, say: 'I can hear it in the walls. It sounds like my mother.' },
+      { who: { off: 'Baron Coyle', from: 'top' }, say: 'Whatever the Church pays you, I\'ll double it! Just keep them off her!' },
+      { tint: 'clear', ms: 600 },
+    ],
+    closing: (f, won) =>
+      won && !f.wrenTaken
+        ? [
+            { who: { neutral: 0 }, say: 'It stopped. The singing stopped. Is it gone, or am I?' },
+            { who: { off: 'Baron Coyle', from: 'top' }, say: 'Wren! Wren, here, come to me. Debtors, I won\'t forget this.' },
+          ]
+        : [{ who: { off: 'Baron Coyle', from: 'top' }, say: 'Where is she? Where is my daughter?' }],
     march: 'North across the rim to Coyle\'s holdfast, running the last mile. The singing comes over the wall before you see it.',
     home: () => 'Back across the rim. Behind you, Coyle stands in his gateway with Wren asleep against his shoulder, and watches you all the way to the bend.',
     intro: 'Pilgrims came over the wall of Baron Coyle\'s holdfast in the night, singing. They are not after his barrels. They are after his daughter Wren, who is already halfway to the Quiet, and whom they mean to carry the rest of the way.',
@@ -236,6 +305,14 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'The Lantern road',
     giver: 'church',
     mapId: 'lantern-road',
+    opening: (f) => [
+      { who: { enemy: 'pikeman' }, say: 'Reede! Step out and the rest of you walk on. Odile\'s word.' },
+      f.brannocJoined
+        ? { who: { named: 'Brannoc' }, say: 'Odile\'s word is good, sergeant. Yours never was.' }
+        : { who: { squad: true }, say: 'He signed a ledger once. So did all of us. Clear the road.' },
+      { who: { enemy: 'hireling' }, say: 'They\'re only paying us for one of them, lads. Mind that.' },
+    ],
+    closing: (_f, won) => (won ? [{ who: { squad: true }, say: 'Hired pikes. They run when the pay looks thin. Remember that about everyone on this Limb.' }] : []),
     march: 'South onto the Lantern road with Brannoc walking at the back, where he can see who follows.',
     intro: 'Two days out from the gate, pikes in Lantern coats step out of the scrub and block the road. "We\'re here for Reede," their sergeant calls. "Nobody else needs to bleed for him."',
     goal: 'Kill every enemy. Hirelings fight for pay, not for Odile: once five of them fall, the rest run.',
@@ -249,6 +326,14 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'The fouled line',
     giver: 'church',
     mapId: 'tapping-lines',
+    opening: () => [
+      { tint: 'chalk', ms: 1200 },
+      { who: { enemy: 'chanter' }, say: 'Do you hear how quiet it is? That is the Sleeper resting at last.' },
+      { who: { squad: true }, say: 'The tappers are still holding the wheels. They\'ve gone to chalk on the valves.' },
+      { who: { squad: true }, say: 'Shut all three, {founder}. Quick, before it reaches the gate.' },
+      { tint: 'clear', ms: 1500 },
+    ],
+    closing: (_f, won) => (won ? [{ sfx: 'chalk' }, { who: { squad: true }, say: 'Listen. The valves are hissing again. Somebody up the line just woke up.' }] : []),
     march: 'Down the Wound to the tapping lines. The valves have stopped hissing. Somebody is still holding every one of them.',
     intro: 'Chalk is coming up through Coyle\'s tapping lines. Tappers are going Quiet at their posts with their hands still on the valves. The Church wants the lines shut before the chalk reaches the gate.',
     goal: 'Shut all three valves: move a squad member onto each gold wheel. If an enemy stands on one, shove or hook it off. Chanters raise Quieting across the field while you work.',
@@ -269,6 +354,11 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'Down the tapping lines',
     giver: 'barons',
     mapId: 'tapping-lines-lower',
+    opening: () => [
+      { who: { neutral: 0 }, say: 'Below here the Baron doesn\'t pay us to go. Below here, you lead.' },
+      { who: { neutral: 1 }, say: 'Mind the scabs. They split when you hit them, and the halves bite.' },
+    ],
+    closing: (_f, won) => (won ? [{ who: { neutral: 1 }, say: 'The shrine\'s past that rib. We\'ll go no further, and I wouldn\'t either, in your place.' }] : []),
     march: 'Down past the last scaffold Coyle\'s men will climb, with two of his tappers leading and not talking.',
     intro: 'Coyle\'s men know the tapping lines like their own veins. Two of them lead the Tally down toward the shrine, and the Pilgrims are waiting on the lower terraces.',
     goal: 'Kill every enemy. Keep Coyle\'s two guides alive: each one lost costs 1 Ichor of the pay.',
@@ -286,6 +376,12 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'The joint assault',
     giver: 'church',
     mapId: 'pilgrim-shrine',
+    opening: () => [
+      { sfx: 'bell' },
+      { who: { off: 'Ser Odile Vell', from: 'top' }, say: 'East flank\'s yours, Tally! Try not to let the Church see you enjoy it!' },
+      { who: { squad: true }, say: 'Half pay for half a fight. Feels like a trick, {founder}.' },
+    ],
+    closing: (_f, won) => (won ? [{ who: { off: 'Ser Odile Vell', from: 'top' }, say: 'Clean work! The Church will take its half out of both of us by morning.' }] : []),
     march: 'To the shrine, the Lanterns half a mile to your right the whole way, their lamps bobbing through the scrub.',
     intro: 'Ser Odile\'s Lanterns take the west flank of the shrine, the Tally the east. You can hear them fighting through the rock. It is easier than it should be, and Odile will be paid half of it.',
     goal: 'Kill every enemy on the east flank. The Lanterns hold the rest. Half pay.',
@@ -299,6 +395,13 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'The deep path',
     giver: 'pilgrims',
     mapId: 'quieted-gallery',
+    opening: () => [
+      { tint: 'dark', ms: 800 },
+      { who: { squad: true }, say: 'They\'re all looking up. Every one of them, at the same spot on the ceiling.' },
+      { who: { enemy: 'chanter' }, say: 'Walk softly. They can hear you. They can hear everything, forever.' },
+      { tint: 'clear', ms: 800 },
+    ],
+    closing: (_f, won) => (won ? [{ who: { squad: true }, say: 'Don\'t look back at them. I mean it. Don\'t.' }] : []),
     march: 'Into the deep path under the shrine, where the light gives out and the walls are faces.',
     intro: 'The deep path runs through a gallery where the Pilgrims bring their Quieted to stand. Dozens of them, chalk-white, faces lifted. They say the Quieted are still aware. Pilgrims guard the far side.',
     goal: 'Bring the whole squad to the far edge (the gold row). The Quieted block your way like walls. Breaking one costs the Pilgrims\' trust.',
@@ -313,6 +416,19 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'The Chalk Mother',
     giver: 'church',
     mapId: 'pilgrim-shrine',
+    opening: (f) => [
+      { sfx: 'quiet' },
+      { tint: 'chalk', ms: 1600 },
+      { shake: 500 },
+      { who: { enemy: 'chalkMother' }, say: f.originPilgrim ? '{founder}. She mended our robes, your mother. She sang with us, at the end. Did no one tell you?' : '{founder}. Your mother\'s child. I can hear her in you, under all that debt.' },
+      { who: { squad: true }, say: 'Don\'t listen to her. That\'s how she does it.' },
+      { who: { enemy: 'chalkMother' }, say: 'Put down the Ledger, little debtor. Nothing you owe is real. Come and rest.' },
+      { tint: 'clear', ms: 1400 },
+    ],
+    closing: (_f, won) =>
+      won
+        ? [{ shake: 400 }, { who: { squad: true }, say: 'She\'s still smiling. Even now. Why is she still smiling?' }]
+        : [{ who: { enemy: 'chalkMother' }, say: 'Go, then. You will come back. Everyone comes back to me.' }],
     march: 'To the Pilgrim shrine, the last climb. Every tapper you pass on the lines has stopped working to watch you go by.',
     intro: 'The Pilgrims\' leader in the Wound is spreading the Quieting through the tapping lines. The Church wants her stopped. She is waiting at her altar, and she is not afraid.',
     goal: 'Bring down the Chalk Mother. Her followers scatter when she falls.',
@@ -326,6 +442,12 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'Wren\'s flight',
     giver: 'barons',
     mapId: 'limb-road',
+    opening: () => [
+      { who: { enemy: 'inquisitor' }, say: 'In the name of the Tithe-house: that cart and what\'s in it belong to the Church.' },
+      { who: { off: 'Wren Coyle', from: 'bottom' }, say: 'Don\'t let them take me back. Please. I\'d rather go Quiet.' },
+      { who: { squad: true }, say: 'Keep the wheels turning, {founder}. Everything else is noise.' },
+    ],
+    closing: (f, won) => (won && !f.wrenSeized ? [{ who: { off: 'Wren Coyle', from: 'bottom' }, say: 'I can see the edge of the Limb. I never saw it before. It\'s so big.' }] : []),
     march: 'Down the Limb road with the handcart, Wren under a tarpaulin and Coyle\'s barrels clinking at every rut.',
     intro: 'Coyle loads Wren into a handcart with the last of his barrels and puts the handles in your hands. "Get her off the Limb. There\'s a physician in the Gut who doesn\'t work for the Church." The Tithe-house guards are already on the road.',
     goal: 'Get Wren\'s cart to the far edge: it rolls 2 tiles east each enemy turn if the way is clear. If the cart is lost, survive 6 rounds instead.',
@@ -340,6 +462,12 @@ export const STORY: Record<StoryId, StoryBattle> = {
     title: 'The seizure',
     giver: 'church',
     mapId: 'coyles-holdfast',
+    opening: () => [
+      { who: { off: 'The inquisitor', from: 'bottom' }, say: 'Every barrel is tithed. Every one. Burn a single drop and you burn with it.' },
+      { who: { enemy: 'pikeman' }, say: 'Torches up, lads! Better the fire has it than the Church!' },
+      { who: { squad: true }, say: 'Both sides want the barrels gone, {founder}. Only one wants them gone into its own pocket.' },
+    ],
+    closing: (_f, won) => (won ? [{ who: { squad: true }, say: 'Smoke on the stairs. Coyle never came down. Not once.' }] : []),
     march: 'Back to Coyle\'s holdfast with the inquisitor\'s writ. The smoke is already rising from the cellar doors.',
     intro: 'The inquisitor has a writ for every barrel in Coyle\'s cellar. Coyle\'s pikemen have torches, and they would rather burn the Ichor than hand it over. Coyle is not with them. He is upstairs, with Wren.',
     goal: 'Kill every enemy. Coyle\'s men will try to burn the barrels: each one lost costs 1 Ichor of the pay.',
@@ -365,6 +493,16 @@ export const STORY: Record<StoryId, StoryBattle> = {
             intro: 'The Sleeper convulses as it has not in forty years. The Limb is splitting open, Coyle\'s men are fleeing through you, and the only way out is down. Ser Odile\'s hirelings already hold the high shelf, and in the chaos no one is asking who is on whose side.',
             enemies: ['pikeman', 'knife', 'husk', 'scab', 'inquisitor', 'penitent', 'hireling', 'hireling'],
           },
+    opening: () => [
+      { sfx: 'spasm' },
+      { shake: 900 },
+      { tint: 'blood', ms: 700 },
+      { who: { squad: true }, say: 'The whole Limb is moving! {founder}, the road\'s gone!' },
+      { shake: 600 },
+      { who: { squad: true }, say: 'Down, then. If the only way out is down, we go down.' },
+      { tint: 'clear', ms: 1200 },
+    ],
+    closing: (_f, won) => (won ? [{ shake: 700 }, { sfx: 'crack' }, { who: { squad: true }, say: 'Hold on to each other. Whatever is under the Limb, we\'re about to owe it too.' }] : []),
     march: 'Down to the split as the Limb heaves. The ground is moving under the road and the road is moving with it.',
     intro: 'The Sleeper convulses as it has not in forty years. The Limb is splitting open, Coyle\'s men are fleeing through you, and the only way out is down.',
     goal: 'Survive 6 rounds. The ground gives way every 2 rounds.',

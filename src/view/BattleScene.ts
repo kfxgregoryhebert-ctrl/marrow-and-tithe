@@ -345,6 +345,19 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  /** A story scene's beats on the board: the ground heaves. */
+  quake(ms: number, amount = 0.008): void {
+    this.shake(ms, amount);
+  }
+
+  /** A story scene's beats on the board: a wash of colour over everything (alpha 0 lifts it). */
+  tint(color: number, alpha: number, ms: number): void {
+    if (!this.sceneTint) this.sceneTint = this.add.rectangle(0, 0, 4000, 4000, color, 0).setOrigin(0).setDepth(24);
+    this.sceneTint.setFillStyle(color, 1);
+    this.tweens.add({ targets: this.sceneTint, alpha, duration: this.calm() ? 0 : ms, ease: 'Sine.easeInOut' });
+  }
+  private sceneTint?: Phaser.GameObjects.Rectangle;
+
   /** How dark the finished board sits under the end card (lighter while the player looks at the field). */
   endDimTo(alpha: number): void {
     if (this.endDim) this.tweens.add({ targets: this.endDim, alpha, duration: 300 });
@@ -353,6 +366,8 @@ export class BattleScene extends Phaser.Scene {
   reset(): void {
     this.endDim?.destroy();
     this.endDim = undefined;
+    this.sceneTint?.destroy();
+    this.sceneTint = undefined;
     for (const t of this.tokens.values()) t.root.destroy();
     this.tokens.clear();
     for (const st of this.statues.values()) st.destroy();

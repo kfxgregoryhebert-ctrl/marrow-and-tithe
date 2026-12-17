@@ -31,7 +31,7 @@ export class Controller {
   /** Told about each action the player takes, for the battle guide. */
   onAction: (kind: 'move' | 'ability' | 'endTurn') => void = () => {};
 
-  constructor(private scene: BattleScene) {}
+  constructor(readonly scene: BattleScene) {}
 
   onChange(fn: () => void) {
     this.listeners.push(fn);
@@ -180,6 +180,12 @@ export class Controller {
   }
 
   /** Back out of aiming: first the tap's forecast, then the ability, back to Move. */
+  /** A line from outside the rules (speech on the board) into the battle log. */
+  note(line: string): void {
+    this.addLog(line);
+    this.changed();
+  }
+
   /** While the enemy turn (or any action) is playing out: hurry the rest of it along. */
   hurry(): boolean {
     if (!this.busy) return false;

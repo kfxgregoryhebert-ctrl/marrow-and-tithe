@@ -9,6 +9,7 @@ import { renderBriefing, renderReport } from './view/screens';
 import { ACT_1, CHAPTERS, STORY, type StoryId } from './core/act1';
 import { playChapterCard } from './view/chapterCard';
 import { playLedgerPage } from './view/ledgerPage';
+import { hush, playBeats, type SpeechCtx } from './view/speech';
 
 /** The opening ends with the Ledger signed (the arrival); chapter cards start after it. */
 const ARRIVAL_STEP = ACT_1.findIndex((st) => st.kind === 'event' && st.id === 'arrival');
@@ -354,15 +355,34 @@ export class App {
     this.ctl.about = Object.fromEntries(
       this.campaign.members.map((m) => [m.id, [`${TRAITS[m.trait].name}: ${TRAITS[m.trait].effect}`, ...m.wounds.map((w) => `${WOUNDS[w].name}: ${WOUNDS[w].effect}`)].join(' ')]),
     );
+    hush();
     this.ctl.start(params);
     // Each place has its music; the Chalk Mother's shrine has hers.
     sound.setScore(this.ctl.state.theme ?? 'flesh');
+    // A story battle opens with its people speaking on the board, before round 1 (not on a resumed battle).
+    const story = this.campaign.active?.story;
+    const opening = story && !('saved' in params) ? STORY[story].opening?.(this.campaign.flags) : undefined;
+    // (The scene holds every click and key itself while it plays.)
+    if (opening?.length) requestAnimationFrame(() => void playBeats(this.speechCtx(), opening));
     // The guide runs in the first contract only.
     if (this.campaign.active?.story === 'ledges') this.guide.begin();
     else this.guide.stop();
     this.guide.tip(battleTip(this.ctl.state));
     this.save();
     window.scrollTo({ top: 0 });
+  }
+
+  /** What speech on the board needs to know about this battle. */
+  private speechCtx(): SpeechCtx {
+    const c = this.campaign;
+    return {
+      scene: this.ctl.scene,
+      state: this.ctl.state,
+      names: this.ctl.names,
+      neutralNames: (c.active?.neutrals ?? []).map((n) => n.name),
+      founder: c.founder ?? 'the founder',
+      log: (line) => this.ctl.note(line),
+    };
   }
 
   /** The board's part in the end of a battle, set up by main.ts. */
@@ -375,6 +395,7 @@ export class App {
   private endBattle() {
     const s = this.ctl.state;
     const ending = endingOf(s, this.ctl.names);
+    const storyId = this.campaign.active?.story;
     // The act's last battle, won, ends on its own words.
     const finale = this.campaign.active?.story ? STORY[this.campaign.active.story].finale : undefined;
     if (finale && ending.won) {
@@ -389,6 +410,11 @@ export class App {
     this.save();
     sound.play(ending.won ? 'win' : 'lose');
     const k = this.board?.speed() ?? 1;
+    const closing = storyId ? STORY[storyId].closing?.(this.campaign.flags, ending.won) : undefined;
+    void (closing?.length ? playBeats(this.speechCtx(), closing) : Promise.resolve()).then(() => this.aftermath(ending, k));
+  }
+
+  private aftermath(ending: ReturnType<typeof endingOf>, k: number) {
     playAftermath($('end'), ending, this.campaign.report ?? null, k, {
       moment: (won, ms) => this.board?.moment(won, ms),
       dim: (a) => this.board?.dim(a),

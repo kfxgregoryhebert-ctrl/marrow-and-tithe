@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest';
+import { STORY, type Beat, type Flags, type StoryId } from '../src/core/act1';
+
+// Every flag a scene might read, on and off, so each line any company could see gets checked.
+const FLAG_SETS: Flags[] = [{}, { tamHurt: true, tamJoined: true, brannocJoined: true, originPilgrim: true, originTapper: true, wrenTaken: true, wrenSeized: true }];
+
+describe('the story battles\' scenes on the board', () => {
+  for (const id of Object.keys(STORY) as StoryId[]) {
+    const b = STORY[id];
+    it(`${id}: every speaker is on that board, and every line has words`, () => {
+      const beats: Beat[] = FLAG_SETS.flatMap((f) => [...(b.opening?.(f) ?? []), ...(b.closing?.(f, true) ?? []), ...(b.closing?.(f, false) ?? [])]);
+      const kinds = new Set([...b.enemies, ...b.spawnKinds, ...Object.values(b.vary?.({}) ?? {}).flat()]);
+      for (const beat of beats) {
+        if (!('say' in beat)) continue;
+        expect(beat.say.trim().length).toBeGreaterThan(3);
+        if ('enemy' in beat.who) expect(kinds.has(beat.who.enemy), `${beat.who.enemy} in ${id}`).toBe(true);
+        if ('neutral' in beat.who) expect(b.neutrals?.[beat.who.neutral], `neutral ${beat.who.neutral} in ${id}`).toBeTruthy();
+      }
+    });
+  }
+});
