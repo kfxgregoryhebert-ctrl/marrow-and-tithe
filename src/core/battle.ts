@@ -268,7 +268,9 @@ export function endTurn(s: BattleState): GameEvent[] {
       damage(c, v, Math.max(0, st.damage - ward));
       if (st.quieting && !v.dead) {
         // Pilgrim beads: the first Quieting from an enemy in a battle slides off.
-        if ((v.mods?.quietWard ?? 0) > (v.wardsUsed ?? (v.wardUsed ? 1 : 0))) {
+        // A Lapsed Pilgrim knows the Chanters' hymns.
+        if (v.mods?.chantWard && by.kind === 'chanter') c.events.push({ type: 'warded', unit: v.id, by: 'hymn' });
+        else if ((v.mods?.quietWard ?? 0) > (v.wardsUsed ?? (v.wardUsed ? 1 : 0))) {
           v.wardsUsed = (v.wardsUsed ?? (v.wardUsed ? 1 : 0)) + 1;
           c.events.push({ type: 'warded', unit: v.id });
         } else addQuieting(c, v, st.quieting, true);

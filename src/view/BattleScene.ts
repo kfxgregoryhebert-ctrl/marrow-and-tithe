@@ -1187,7 +1187,7 @@ export class BattleScene extends Phaser.Scene {
         }
         case 'warded': {
           const t = this.tokens.get(e.unit);
-          if (t) this.floatText(t.root.x, t.root.y - 30, 'Slides off', '#e6d8fb');
+          if (t) this.floatText(t.root.x, t.root.y - 30, e.by === 'hymn' ? 'Knows that hymn' : 'Slides off', '#e6d8fb');
           break;
         }
         case 'grief': {

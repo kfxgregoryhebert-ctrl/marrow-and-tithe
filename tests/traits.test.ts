@@ -16,7 +16,7 @@ import {
   type CampaignState, chooseGate, promote, promotionChoices } from '../src/core/campaign';
 import { ENEMIES, RULES, SQUAD } from '../src/core/data';
 import { kill } from '../src/core/effects';
-import { TRAITS, mergeMods } from '../src/core/traits';
+import { TRAITS } from '../src/core/traits';
 import type { BattleState, GameEvent, UnitMods } from '../src/core/types';
 
 /** A new company past the signing (suggested name, Hard), standing at its mother's trade, as before the opening existed. */
@@ -108,18 +108,17 @@ describe('trait and wound modifiers in battle', () => {
     expect(moveTargets(lame, unit(lame).id)).not.toContainEqual({ x: 3, y: 0 });
   });
 
-  it('a Lapsed Pilgrim with the beads shrugs off two Quietings, not one', () => {
-    const s = duel('UH......', 'warden', mergeMods(TRAITS.lapsed.mods, { quietWard: 1 }));
+  it('a Lapsed Pilgrim is not Quieted by a Chanter, though other Quieting still lands', () => {
+    const s = duel('UH......', 'warden', TRAITS.lapsed.mods!);
     const u = unit(s);
     const e = enemy(s);
-    const chant = () => {
-      s.strikes = [{ by: e.id, from: { x: e.x, y: e.y }, target: { x: u.x, y: u.y }, damage: 0, quieting: 1 }];
-      return endTurn(s);
-    };
-    chant();
-    chant();
+    e.kind = 'chanter';
+    s.strikes = [{ by: e.id, from: { x: e.x, y: e.y }, target: { x: u.x, y: u.y }, damage: 0, quieting: 1 }];
+    expect(endTurn(s).some((ev) => ev.type === 'warded')).toBe(true);
     expect(u.quieting).toBe(0);
-    chant();
+    e.kind = 'husk';
+    s.strikes = [{ by: e.id, from: { x: e.x, y: e.y }, target: { x: u.x, y: u.y }, damage: 0, quieting: 1 }];
+    endTurn(s);
     expect(u.quieting).toBe(1);
   });
 
@@ -144,11 +143,11 @@ describe('trait and wound modifiers in battle', () => {
     expect(enemy(plain).hp).toBe(ENEMIES.inquisitor.hp - 2);
   });
 
-  it('a Coward runs 2 tiles further once below half HP', () => {
+  it('a Coward runs 1 tile further once below half HP', () => {
     const s = duel('U.......', 'warden', TRAITS.coward.mods!);
     expect(moveTargets(s, unit(s).id)).not.toContainEqual({ x: 4, y: 0 });
     unit(s).hp = 5;
-    expect(moveTargets(s, unit(s).id)).toContainEqual({ x: 5, y: 0 });
+    expect(moveTargets(s, unit(s).id)).toContainEqual({ x: 4, y: 0 });
   });
 
   it('a Mourner hits 1 harder for the rest of the battle once a friend falls, and takes it harder', () => {
@@ -322,10 +321,16 @@ describe('traits and wounds in the company', () => {
     expect(payTitheBlood(c, c.members[0].id)).toBe(false);
   });
 
-  it('a Sleep-talker starts each battle with +1 Dread, which does not stick', () => {
-    const c = atLedges('sleeper');
+  it('a Sleep-talker keeps the rest of the squad awake: +1 Dread each battle, not more with an Executioner too', () => {
+    const c = atLedges();
+    c.members[0].trait = 'sleeper';
+    c.members[1].trait = 'executioner';
+    for (const m of c.members.slice(2)) m.trait = 'faithless';
     const b = battleOf(c);
-    expect(b.units.filter((u) => u.side === 'squad').every((u) => u.dread === 1)).toBe(true);
+    const of = (i: number) => b.units.find((u) => u.memberId === c.members[i].id)!;
+    expect(of(0).dread).toBe(1); // the Executioner unsettles the Sleep-talker
+    expect(of(1).dread).toBe(1);
+    for (let i = 2; i < c.members.length; i++) if (b.units.some((u) => u.memberId === c.members[i].id)) expect(of(i).dread).toBe(1);
     finishBattle(c, win(b));
     expect(c.members.every((m) => m.dread === 0)).toBe(true);
   });

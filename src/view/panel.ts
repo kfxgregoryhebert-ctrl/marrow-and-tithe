@@ -211,6 +211,7 @@ export function statusCard(ctl: Controller, id: number): string {
     const wards = (u.mods?.quietWard ?? 0) - (u.wardsUsed ?? (u.wardUsed ? 1 : 0));
     if (wards > 0) extra.push(`<b>Warded:</b> the next ${wards > 1 ? `${wards} Quietings an enemy gives` : 'Quieting an enemy gives'} this battle slide${wards > 1 ? '' : 's'} off.`);
     if (u.grieving) extra.push('<b>Grieving:</b> +1 damage for the rest of this battle.');
+    if (u.mods?.chantWard) extra.push('<b>Knows the hymns:</b> a Chanter\'s song can\'t Quiet them.');
     if (u.mods?.fleeMove && u.hp * 2 < u.maxHp) extra.push(`<b>Running scared:</b> moves ${u.mods.fleeMove} tiles further while below half HP.`);
     const aimed = s.strikes.filter((st) => [st.target, ...(st.area ?? [])].some((p) => p.x === u.x && p.y === u.y));
     if (aimed.length) extra.push(`<span class="warn">Under attack: ${aimed.map((st) => (st.damage ? `${st.damage} damage` : `+${st.quieting} Quieting`)).join(' and ')} next enemy turn unless moved or stopped.</span>`);

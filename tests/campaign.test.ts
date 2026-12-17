@@ -25,6 +25,7 @@ import {
   treatCost,
   jobRate,
   relicHp,
+  storyContract,
   recruitCost,
   debtPaid,
   battleFor,
@@ -1187,7 +1188,7 @@ describe('striking a member from the Ledger', () => {
 });
 
 describe('elites', () => {
-  it('side work late in the act has an elite, Cruel more; story battles on Hard never do; never the Chalk Mother', () => {
+  it('side work late in the act has an elite, Cruel more; never the Chalk Mother', () => {
     const c = fresh(41);
     makeOffers(c);
     expect(c.offers.every((o) => !o.elites?.length)).toBe(true);
@@ -1200,6 +1201,20 @@ describe('elites', () => {
     // The elite is placed with its extra on the battle's enemy.
     const { scenario } = battleFor(c, c.offers[0]);
     expect(scenario.enemies.filter((e) => e.elite)).toHaveLength(2);
+  });
+
+  it('story battles later in the act have one elite on Hard and Cruel, none on Gentle, never the Chalk Mother', () => {
+    const c = fresh(41);
+    expect(storyContract(c, 'lanternRoad').elites ?? []).toHaveLength(0);
+    c.contractsDone = CAMPAIGN.eliteFrom;
+    for (const d of ['hard', 'cruel'] as const) {
+      c.difficulty = d;
+      expect(storyContract(c, 'lanternRoad').elites).toHaveLength(1);
+      const mother = storyContract(c, 'mother');
+      for (const e of mother.elites ?? []) expect(mother.enemies[e.at]).not.toBe('chalkMother');
+    }
+    c.difficulty = 'gentle';
+    expect(storyContract(c, 'lanternRoad').elites ?? []).toHaveLength(0);
   });
 });
 

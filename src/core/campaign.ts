@@ -324,10 +324,10 @@ function tune(c: CampaignState, o: Contract): Contract {
     o.enemies.push(o.spawnKinds?.[0] ?? 'husk');
     more(2);
   }
-  // Elites: side work later in the act has one; Cruel adds one to side work, and one to story battles
-  // after the first few. Never the Chalk Mother.
+  // Elites: side work later in the act has one; Cruel adds one to side work. Story battles after the
+  // first few have one on Hard and Cruel. Never the Chalk Mother.
   const late = c.contractsDone >= CAMPAIGN.eliteFrom;
-  const n = o.story ? (d === 'cruel' && late ? 1 : 0) : (late ? 1 : 0) + (d === 'cruel' ? 1 : 0) - (d === 'gentle' ? 1 : 0);
+  const n = o.story ? (d !== 'gentle' && late ? 1 : 0) : (late ? 1 : 0) + (d === 'cruel' ? 1 : 0) - (d === 'gentle' ? 1 : 0);
   const open = o.enemies.map((k, i) => (k === 'chalkMother' ? -1 : i)).filter((i) => i >= 0);
   const kinds: Elite[] = ['armoured', 'enraged', 'chanting'];
   o.elites = [];
@@ -695,7 +695,7 @@ export function storyDef(c: CampaignState, id: StoryId) {
   return { ...b, ...(b.vary?.(c.flags) ?? {}) };
 }
 
-function storyContract(c: CampaignState, id: StoryId): Contract {
+export function storyContract(c: CampaignState, id: StoryId): Contract {
   const b = storyDef(c, id);
   return tune(c, { id: c.nextId++, title: b.title, giver: b.giver, mapId: b.mapId, enemies: [...b.enemies], neutrals: b.neutrals, reward: b.reward, spawnRounds: [...b.spawnRounds], spawnKinds: b.spawnKinds, objective: b.objective, spasmInterval: b.spasmInterval, story: id });
 }
@@ -1276,8 +1276,8 @@ export function battleFor(c: CampaignState, contract: Contract): { scenario: Sce
       members: members.map((m) => {
         c.battleDread ??= {};
         // Trait and wounds become modifiers; some change the squad's starting Dread or actions.
-        // Any Former Executioner in the squad unsettles the others by 1; more than one doesn't add up.
-        const executioners = members.some((o) => o.id !== m.id && o.trait === 'executioner') ? 1 : 0;
+        // Any Former Executioner or Sleep-talker in the squad unsettles the others by 1; more than one doesn't add up.
+        const executioners = members.some((o) => o.id !== m.id && TRAITS[o.trait].unsettles) ? 1 : 0;
         const woundDread = m.wounds.reduce((n, w) => n + (WOUNDS[w].dread ?? 0), 0) + (TRAITS[m.trait].dread ?? 0);
         c.battleDread[m.id] = executioners + woundDread;
         return {

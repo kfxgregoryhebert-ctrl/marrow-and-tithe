@@ -22,6 +22,8 @@ export interface Trait {
   refusedAsTithe?: boolean;
   /** Quieting they sign on with. */
   quieting?: number;
+  /** The rest of the squad starts each battle with +1 Dread (not more, however many unsettle them). */
+  unsettles?: boolean;
 }
 
 export const TRAITS: Record<TraitId, Trait> = {
@@ -30,6 +32,7 @@ export const TRAITS: Record<TraitId, Trait> = {
     origin: 'Served the Church scaffold.',
     effect: 'No Dread when allies fall. The rest of the squad starts each battle with +1 Dread.',
     mods: { fearless: true },
+    unsettles: true,
   },
   refinery: {
     name: 'Refinery Hand',
@@ -66,8 +69,8 @@ export const TRAITS: Record<TraitId, Trait> = {
   lapsed: {
     name: 'Lapsed Pilgrim',
     origin: 'Took the chalk once, and spat it out.',
-    effect: 'Signs on at Quieting 1. The first Quieting an enemy gives them each battle slides off.',
-    mods: { quietWard: 1 },
+    effect: 'Signs on at Quieting 1. Knows the hymns: a Pilgrim Chanter\'s song can\'t Quiet them.',
+    mods: { chantWard: true },
     quieting: 1,
   },
   gambler: {
@@ -97,8 +100,8 @@ export const TRAITS: Record<TraitId, Trait> = {
   coward: {
     name: 'Coward',
     origin: 'Ran from a Baron\'s line once, and lived.',
-    effect: 'Starts each battle with +1 Dread. Below half HP, moves 2 tiles further.',
-    mods: { fleeMove: 2 },
+    effect: 'Starts each battle with +1 Dread. Below half HP, moves 1 tile further.',
+    mods: { fleeMove: 1 },
     dread: 1,
   },
   graverobber: {
@@ -110,9 +113,9 @@ export const TRAITS: Record<TraitId, Trait> = {
   sleeper: {
     name: 'Sleep-talker',
     origin: 'Talks to the Sleeper at night. Sometimes it answers.',
-    effect: 'Quieting\'s +1 damage comes at Quieting 1, not 2. Starts each battle with +1 Dread.',
+    effect: 'Quieting\'s +1 damage comes at Quieting 1, not 2. Talks all night: the rest of the squad starts each battle with +1 Dread.',
     mods: { quietEarly: 1 },
-    dread: 1,
+    unsettles: true,
   },
 };
 
@@ -147,6 +150,7 @@ export function mergeMods(...list: (UnitMods | undefined)[]): UnitMods {
     for (const k of ['damage', 'ichorDamage', 'vsInquisitor', 'move', 'inquisitorWard', 'quietWard', 'vsPilgrim', 'ichorDread', 'quietEarly', 'fleeMove'] as const) if (m[k]) out[k] = (out[k] ?? 0) + m[k]!;
     if (m.fearless) out.fearless = true;
     if (m.grief) out.grief = true;
+    if (m.chantWard) out.chantWard = true;
   }
   return out;
 }

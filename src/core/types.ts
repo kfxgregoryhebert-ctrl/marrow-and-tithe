@@ -37,8 +37,10 @@ export interface UnitMods {
   inquisitorWard?: number;
   /** No Dread from allies or protected people falling. */
   fearless?: boolean;
-  /** The first Quieting an enemy gives this unit in a battle is shrugged off (Pilgrim beads, a Lapsed Pilgrim); each 1 is one more. */
+  /** The first Quieting an enemy gives this unit in a battle is shrugged off (Pilgrim beads); each 1 is one more. */
   quietWard?: number;
+  /** A Pilgrim Chanter's song adds no Quieting (Lapsed Pilgrim). */
+  chantWard?: boolean;
   /** Added to damage against Pilgrims (Zealot). */
   vsPilgrim?: number;
   /** Dread gained whenever the squad burns Ichor (Zealot). */
@@ -230,7 +232,7 @@ export type GameEvent =
   | { type: 'quieting'; unit: number; level: number; byEnemy?: boolean }
   | { type: 'unmoved'; unit: number }
   | { type: 'valve'; at: Pos; /** Shut from below because the Spasms cut it off from the squad. */ cutOff?: boolean }
-  | { type: 'warded'; unit: number }
+  | { type: 'warded'; unit: number; by?: 'hymn' }
   /** A Mourner's friend has fallen: +1 damage for the rest of the battle. */
   | { type: 'grief'; unit: number }
   | { type: 'hushed'; unit: number }
