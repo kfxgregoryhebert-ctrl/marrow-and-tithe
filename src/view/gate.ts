@@ -566,7 +566,37 @@ function finalPage(c: CampaignState): string {
   return fitScreen(`final-fit ${won ? 'won' : 'lost'}`, head, [won ? 'The end' : 'How it went', 'The company', 'The debt', 'The Ledger'], panes, '<span></span><button class="btn primary big" type="button" data-new>Found a new company</button>');
 }
 
-export function renderGate(el: HTMLElement, c: CampaignState, notice = ''): void {
+/**
+ * Story scenes that happen at Lantern Gate: the person stands on the gate's picture by that place,
+ * and the scene opens when the player goes to them, instead of taking over the page.
+ */
+export const GATE_VISITS: Partial<Record<string, HubRoom>> = {
+  foundling: 'chapel',
+  tamAsk: 'road',
+  deserter: 'road',
+  lanternsFirst: 'board',
+  leak: 'house',
+  brannocFate: 'house',
+  pennLedger: 'ledger',
+};
+
+/** Who is waiting at the gate, if anyone (and the scene isn't already open). */
+function visitorOf(c: CampaignState, open?: string): { id: string; who: string; at: HubRoom } | null {
+  const id = currentEvent(c);
+  const at = id ? GATE_VISITS[id] : undefined;
+  const who = id ? EVENT_PORTRAIT[id] : undefined;
+  return id && at && who && open !== id ? { id, who, at } : null;
+}
+
+/** The card at the top of every room while someone waits: who, the first of what they're about, and the way to them. */
+function visitCard(c: CampaignState, v: { id: string; who: string }): string {
+  const ev = EVENTS[v.id as keyof typeof EVENTS];
+  const firstLine = (ev.text(c.flags, eventVars(c)).find(Boolean) ?? '').split(/(?<=[.!?])\s/)[0];
+  const name = PORTRAIT_NAMES[v.who].split(',')[0];
+  return `<aside class="visit-card"><img class="portrait face" src="${gridUrl(`face-${v.who}`, PORTRAITS[v.who])}" alt="" width="56" height="56"><div><b>${esc(name)} is waiting</b><p>${gloss(firstLine)}</p></div><button class="btn primary" type="button" data-visit="${v.id}">Go to ${esc(name.split(' ')[0] === 'Ness' ? 'Ness' : name)}</button></aside>`;
+}
+
+export function renderGate(el: HTMLElement, c: CampaignState, notice = '', visitOpen?: string): void {
   glossPage();
   if (c.phase === 'over' || c.phase === 'complete') {
     el.innerHTML = finalPage(c);
@@ -583,7 +613,8 @@ export function renderGate(el: HTMLElement, c: CampaignState, notice = ''): void
     el.innerHTML = tithePage(c);
     return;
   }
-  if (currentEvent(c)) {
+  const visitor = visitorOf(c, visitOpen);
+  if (currentEvent(c) && !visitor) {
     el.innerHTML = scenePage(c);
     return;
   }
@@ -596,6 +627,8 @@ export function renderGate(el: HTMLElement, c: CampaignState, notice = ''): void
   const squad = new Set(fielded(c).map((m) => m.id));
   // A promotion waiting sends the player to the house first; the board would only say so.
   if (waitingPromotion(c) && room === 'board' && !roomChosen) room = 'house';
+  // Someone waiting: the gate opens where they stand.
+  if (visitor && !roomChosen) room = visitor.at;
   const r = room;
   keepOpen(el, () => {
     const tip = gateTip(c);
@@ -622,10 +655,12 @@ export function renderGate(el: HTMLElement, c: CampaignState, notice = ''): void
         ${HUB_SPOTS.map((s) => {
           // A tip waiting in another place shows on that place's button, not as a banner over everything.
           const note = tip && (tip.room ?? 'board') === s.id && s.id !== r ? { text: tip.title, urgent: true } : spotNote(c, s.id);
-          return `<button type="button" class="spot ${s.id === r ? 'on' : ''} ${note.urgent ? 'urgent' : ''}" data-room-go="${s.id}" aria-pressed="${s.id === r}" style="left:${s.x}%;top:${s.y}%">${esc(s.name)}${note.text ? `<small>${esc(note.text)}</small>` : ''}</button>`;
+          const here = visitor?.at === s.id ? { text: `${PORTRAIT_NAMES[visitor.who].split(',')[0]} is here`, urgent: true } : note;
+          return `<button type="button" class="spot ${s.id === r ? 'on' : ''} ${here.urgent ? 'urgent' : ''}" data-room-go="${s.id}" aria-pressed="${s.id === r}" style="left:${s.x}%;top:${s.y}%">${esc(s.name)}${here.text ? `<small>${esc(here.text)}</small>` : ''}</button>`;
         }).join('')}
+        ${visitor ? (() => { const at = HUB_SPOTS.find((s) => s.id === visitor.at)!; return `<button type="button" class="visitor" data-visit="${visitor.id}" style="left:${at.x}%;top:${at.y - 30}%" aria-label="${esc(PORTRAIT_NAMES[visitor.who])} is waiting: go to them"><img src="${gridUrl(`face-${visitor.who}`, PORTRAITS[visitor.who])}" alt="" width="48" height="48"></button>`; })() : ''}
       </nav>
-      <div class="room room-${r}">${tip && (tip.room ?? 'board') === r ? tipNote(tip) : ''}${rooms[r]}</div>
+      <div class="room room-${r}">${visitor ? visitCard(c, visitor) : ''}${!visitor && tip && (tip.room ?? 'board') === r ? tipNote(tip) : ''}${rooms[r]}</div>
     </div>`;
   });
 }

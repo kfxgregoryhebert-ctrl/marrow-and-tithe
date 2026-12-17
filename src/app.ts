@@ -197,6 +197,8 @@ export class App {
   private slotsReplacing = false;
   /** Where the battle under way is (from the march out), for the march home. */
   private battlePlace: { place: PlaceId; story?: StoryId } | null = null;
+  /** The gate scene the player went to (someone waiting at the gate). */
+  private visitOpen?: string;
   /** Penn's Ledger page is showing. */
   private penning = false;
   /** A chapter card is showing. */
@@ -329,11 +331,11 @@ export class App {
         });
       }
     } else if (storyFirst) {
-      renderGate($('gate'), c, this.gateNotice);
+      renderGate($('gate'), c, this.gateNotice, this.visitOpen);
       typeOutScene($('gate'));
     } else if (brief) renderBriefing($('gate'), c, brief, mapThumb(mapOf(brief), brief));
     else {
-      renderGate($('gate'), c, this.gateNotice);
+      renderGate($('gate'), c, this.gateNotice, this.visitOpen);
       typeOutScene($('gate'));
     }
     // Pages built to fit the window (report, briefing, a scene, the end) turn off page scrolling.
@@ -593,6 +595,12 @@ export class App {
     }
     if (d.onward !== undefined) {
       dismissReport(c);
+      this.showGate();
+      return;
+    }
+    if (d.visit) {
+      // Going to whoever is waiting at the gate opens their scene.
+      this.visitOpen = d.visit;
       this.showGate();
       return;
     }
