@@ -17,13 +17,49 @@ export interface SigningWords {
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/**
+ * The open Ledger is laid out at one size, SHEET_W pixels wide, and the whole picture is scaled to the
+ * window. Its writing then shrinks with the book, and a phone that keeps text above a smallest size
+ * can't push the words off the page.
+ */
+export const SHEET_W = 1000;
+
+/** Keeps the book's sheet scaled to the book's width; returns a function that stops. */
+export function scaleBook(book: HTMLElement): () => void {
+  const sheet = book.querySelector<HTMLElement>('.sg-sheet')!;
+  const fit = () => sheet.style.setProperty('--k', String(book.clientWidth / SHEET_W || 1));
+  fit();
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+  ro?.observe(book);
+  return () => ro?.disconnect();
+}
+
+/** Writes each line smaller where it is wider than its room on the sheet, now and once the fonts are in. */
+export function fitInk(els: HTMLElement[], room: (el: HTMLElement) => number): void {
+  const fit = () => {
+    for (const el of els) {
+      el.style.fontSize = '';
+      const r = room(el);
+      if (el.scrollWidth > r) el.style.fontSize = `${((parseFloat(getComputedStyle(el).fontSize) / SHEET_W) * 100 * (r / el.scrollWidth)).toFixed(2)}cqw`;
+    }
+  };
+  fit();
+  document.fonts?.ready.then(fit).catch(() => {});
+}
+
+/** The quill at the end of what has been written of `el` so far (`t` of it), on the sheet. */
+export function quillAt(quill: HTMLElement, el: HTMLElement, t: number, now: number): void {
+  quill.style.left = `${el.offsetLeft + el.offsetWidth * t}px`;
+  quill.style.top = `${el.offsetTop + el.offsetHeight * 0.78 + Math.sin(now / 45) * 2}px`;
+}
+
 export function playSigning(w: SigningWords): Promise<void> {
   const root = document.createElement('div');
   root.className = 'signing';
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-label', `The Ledger is signed: ${w.founder}, owing ${w.debt} marks. The Tally is founded.`);
   root.innerHTML = `
-    <div class="sg-book">
+    <div class="sg-book"><div class="sg-sheet">
       <img class="sg-art" src="${gridUrl('ledger-open', sceneLedgerOpen)}" alt="">
       <p class="sg-print sg-church">The Church of the Sleeper<br>Lantern Gate</p>
       <p class="sg-ink sg-company" data-ink>The Tally</p>
@@ -37,7 +73,7 @@ export function playSigning(w: SigningWords): Promise<void> {
       <p class="sg-print sg-l-surety">Held as surety</p>
       <p class="sg-ink sg-surety" data-ink>Ness, aged nine</p>
       <img class="sg-quill" src="${gridUrl('quill', quillSprite)}" alt="">
-    </div>
+    </div></div>
     <p class="sg-caption">The Tally is founded.</p>
     <p class="sg-skip">Click or press any key</p>`;
   document.body.append(root);
@@ -45,10 +81,10 @@ export function playSigning(w: SigningWords): Promise<void> {
   const quill = root.querySelector<HTMLElement>('.sg-quill')!;
   const q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
 
+  const unscale = scaleBook(book);
   // A long name is written smaller, to leave room for the thumb.
   const name = q('.sg-name');
-  const room = book.clientWidth * 0.205;
-  if (name.scrollWidth > room) name.style.fontSize = `${((3.6 * room) / name.scrollWidth).toFixed(2)}cqw`;
+  fitInk([name], () => SHEET_W * 0.205);
 
   let hurry = document.body.classList.contains('reduce-motion');
   let wake: (() => void) | null = null;
@@ -70,10 +106,7 @@ export function playSigning(w: SigningWords): Promise<void> {
       const step = (now: number) => {
         const t = hurry ? 1 : Math.min(1, (now - start) / ms);
         el.style.setProperty('--shown', `${(t * 100).toFixed(1)}%`);
-        const r = el.getBoundingClientRect();
-        const b = book.getBoundingClientRect();
-        quill.style.left = `${r.left - b.left + r.width * t}px`;
-        quill.style.top = `${r.top - b.top + r.height * 0.78 + Math.sin(now / 45) * 2}px`;
+        quillAt(quill, el, t, now);
         if (scratch && now - lastScratch > 70 + Math.random() * 60 && t < 1) {
           sound.play('quill');
           lastScratch = now;
@@ -140,6 +173,7 @@ export function playSigning(w: SigningWords): Promise<void> {
     root.classList.add('out');
     await new Promise((res) => setTimeout(res, 450));
     window.removeEventListener('click', eat, true);
+    unscale();
     root.remove();
   })();
 }

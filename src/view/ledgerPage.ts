@@ -6,6 +6,7 @@ import { sound } from '../audio';
 import type { CampaignState, Report } from '../core/campaign';
 import { gridUrl } from './pixelArt';
 import { quillSprite, sceneLedgerOpen } from './pixelScenes';
+import { fitInk, quillAt, scaleBook, SHEET_W } from './signing';
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -31,7 +32,7 @@ export function playLedgerPage(c: CampaignState, r: Report): Promise<'accounts' 
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-label', `The Ledger: ${r.title}. ${lines.map((l) => l.text).join(' ')}`);
   root.innerHTML = `
-    <div class="sg-book">
+    <div class="sg-book"><div class="sg-sheet">
       <img class="sg-art" src="${gridUrl('ledger-open', sceneLedgerOpen)}" alt="">
       <span class="lp-cover" aria-hidden="true"></span>
       <p class="sg-print sg-church">The Church of the Sleeper<br>Lantern Gate</p>
@@ -40,18 +41,16 @@ export function playLedgerPage(c: CampaignState, r: Report): Promise<'accounts' 
       <p class="sg-print lp-tally">The Tally${c.founder ? `, ${esc(c.founder)}` : ''}</p>
       ${lines.map((l, i) => `<p class="sg-ink lp-line${l.red ? ' red' : ''}${l.struck ? ' struck' : ''}" data-ink style="bottom:${rows[i]}%">${esc(l.text)}</p>`).join('')}
       <img class="sg-quill" src="${gridUrl('quill', quillSprite)}" alt="">
-    </div>
+    </div></div>
     <ul class="lp-read" aria-hidden="true">${lines.map((l) => `<li class="${l.red ? 'red' : ''}${l.struck ? ' struck' : ''}">${esc(l.text)}</li>`).join('')}</ul>
     <div class="lp-btns"><button class="btn big" type="button" data-lp="accounts">The full accounts</button><button class="btn primary big" type="button" data-lp="gate">On to Lantern Gate</button></div>
     <p class="sg-skip">Click or press any key</p>`;
   document.body.append(root);
   const book = root.querySelector<HTMLElement>('.sg-book')!;
   const quill = root.querySelector<HTMLElement>('.sg-quill')!;
+  const unscale = scaleBook(book);
   // Lines too long for the page are written smaller.
-  for (const el of root.querySelectorAll<HTMLElement>('.lp-line, .lp-title')) {
-    const room = book.clientWidth * (el.classList.contains('lp-title') ? 0.33 : 0.31);
-    if (el.scrollWidth > room) el.style.fontSize = `${((parseFloat(getComputedStyle(el).fontSize) / book.clientWidth) * 100 * (room / el.scrollWidth)).toFixed(2)}cqw`;
-  }
+  fitInk([...root.querySelectorAll<HTMLElement>('.lp-line, .lp-title')], (el) => SHEET_W * (el.classList.contains('lp-title') ? 0.34 : 0.31));
 
   let hurry = document.body.classList.contains('reduce-motion');
   let wake: (() => void) | null = null;
@@ -69,10 +68,7 @@ export function playLedgerPage(c: CampaignState, r: Report): Promise<'accounts' 
       const step = (now: number) => {
         const t = hurry ? 1 : Math.min(1, (now - start) / ms);
         el.style.setProperty('--shown', `${(t * 100).toFixed(1)}%`);
-        const rr = el.getBoundingClientRect();
-        const b = book.getBoundingClientRect();
-        quill.style.left = `${rr.left - b.left + rr.width * t}px`;
-        quill.style.top = `${rr.top - b.top + rr.height * 0.78 + Math.sin(now / 45) * 2}px`;
+        quillAt(quill, el, t, now);
         if (now - last > 90 + Math.random() * 60 && t < 1) {
           sound.play('quill');
           last = now;
@@ -121,6 +117,7 @@ export function playLedgerPage(c: CampaignState, r: Report): Promise<'accounts' 
     root.classList.remove('in');
     root.classList.add('out');
     await new Promise((res) => setTimeout(res, 400));
+    unscale();
     root.remove();
     return pick;
   })();
